@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "first-infra-ansible"
@@ -45,27 +45,30 @@ def _tf(*args: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]
     )
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def applique() -> Iterator[None]:
     exiger_workdir(WORKDIR, LAB_ID)
 
     init = _tf("init", "-input=false", "-no-color")
     if init.returncode != 0:
-        pytest.fail(message(
+        yield EtapeEnEchec(message(
             en=f"`terraform init` failed.\n{init.stderr[-1200:]}",
             fr=f"`terraform init` a échoué.\n{init.stderr[-1200:]}",
         ))
+        return
 
     app = _tf("apply", "-auto-approve", "-input=false", "-no-color")
     if app.returncode != 0:
-        pytest.fail(
-            message(
+        yield EtapeEnEchec(message(
             en="`terraform apply` failed. Are there leftover `???`?\n"
             f"{(app.stderr or app.stdout)[-1800:]}",
             fr="`terraform apply` a échoué. Des `???` subsistent-ils ?\n"
             f"{(app.stderr or app.stdout)[-1800:]}",
-        )
-        )
+        ))
+        return
     try:
         yield
     finally:

@@ -38,7 +38,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "first-infra-vm-libvirt"
@@ -102,7 +102,7 @@ def _exiger_libvirt() -> None:
             "faire :\n  - " + "\n  - ".join(manques),
     )
     if os.environ.get("LAB_WORKDIR"):
-        pytest.fail(explication)
+        raise EtapeEnEchec(explication)
     pytest.skip(explication)
 
 
@@ -118,34 +118,41 @@ def _temps_cpu(domaine: str) -> float:
     return 0.0
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def applique() -> Iterator[None]:
-    exiger_workdir(WORKDIR, LAB_ID)
-    _exiger_libvirt()
-
-    init = _tf("init", "-input=false", "-no-color")
-    if init.returncode != 0:
-        pytest.fail(message(
-            en=f"`terraform init` failed.\n{init.stderr[-1500:]}",
-            fr=f"`terraform init` a échoué.\n{init.stderr[-1500:]}",
-        ))
-
-    app = _tf("apply", "-auto-approve", "-input=false", "-no-color")
-    if app.returncode != 0:
-        pytest.fail(
-            message(
-            en="`terraform apply` failed. Are there leftover `???`?\n"
-            f"{(app.stderr or app.stdout)[-1800:]}",
-            fr="`terraform apply` a échoué. Des `???` subsistent-ils ?\n"
-            f"{(app.stderr or app.stdout)[-1800:]}",
-        )
-        )
     try:
-        yield
-    finally:
-        # Une VM et un volume laisses derriere soi occupent de la memoire et du
-        # disque sur la machine de l'apprenant. On detruit quoi qu'il arrive.
-        _tf("destroy", "-auto-approve", "-input=false", "-no-color")
+        exiger_workdir(WORKDIR, LAB_ID)
+        _exiger_libvirt()
+
+        init = _tf("init", "-input=false", "-no-color")
+        if init.returncode != 0:
+            yield EtapeEnEchec(message(
+                en=f"`terraform init` failed.\n{init.stderr[-1500:]}",
+                fr=f"`terraform init` a échoué.\n{init.stderr[-1500:]}",
+            ))
+            return
+
+        app = _tf("apply", "-auto-approve", "-input=false", "-no-color")
+        if app.returncode != 0:
+            yield EtapeEnEchec(message(
+                en="`terraform apply` failed. Are there leftover `???`?\n"
+                f"{(app.stderr or app.stdout)[-1800:]}",
+                fr="`terraform apply` a échoué. Des `???` subsistent-ils ?\n"
+                f"{(app.stderr or app.stdout)[-1800:]}",
+            ))
+            return
+        try:
+            yield
+        finally:
+            # Une VM et un volume laisses derriere soi occupent de la memoire et du
+            # disque sur la machine de l'apprenant. On detruit quoi qu'il arrive.
+            _tf("destroy", "-auto-approve", "-input=false", "-no-color")
+    except EtapeEnEchec as echec:
+        yield echec
+        return
 
 
 def _etat() -> dict:
