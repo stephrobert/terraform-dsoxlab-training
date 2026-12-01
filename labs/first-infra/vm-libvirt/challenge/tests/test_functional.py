@@ -67,9 +67,16 @@ def _tf(*args: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]
 
 
 def _virsh(*args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["virsh", "-c", URI, *args], capture_output=True, text=True, check=False
-    )
+    # Sans virsh installé, on rend un échec lisible au lieu de lever : le
+    # message de _exiger_libvirt dit alors ce qui manque.
+    try:
+        return subprocess.run(
+            ["virsh", "-c", URI, *args], capture_output=True, text=True, check=False
+        )
+    except FileNotFoundError:
+        return subprocess.CompletedProcess(
+            ["virsh", *args], 127, "", "virsh: command not found / commande introuvable"
+        )
 
 
 def _exiger_libvirt() -> None:
