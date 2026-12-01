@@ -1,234 +1,257 @@
-# Compose values with HCL functions
+# Split a network, avoid a perpetual diff, watch a function fail too late
 
-**Exam objective targeted: 2c**, compute and interpolate data with HCL functions.
+The lesson goes through the families of functions and how to test them in
+`terraform console`. This course makes you practise three points it mentions
+without making you practise them: derive an addressing plan from a single
+prefix, neutralise a function that changes on every plan, and see that a
+function applied to a value unknown at plan time only fails at apply, after
+resources have been created.
 
-Functions look like the easy part of the exam, until the day an out-of-range
-index, a missing key or a badly escaped template makes a plan fail. This lab
-chains those traps, then adds what almost no tutorial covers: the functions a
-provider exposes.
+You work in scratch directories in your home directory, with an addressing
+plan and `terraform_data` resources, without any provider to download. The
+challenge is about other functions, which you will combine on your own at the
+end.
 
-Reference guide:
-[Terraform functions](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/fonctions-terraform/) (in French)
+Related lesson: [Terraform functions](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/fonctions-terraform/) (in French)
 
-## Prerequisites
+## 🔧 Before you start
 
-- `terraform` on the PATH, version **1.8 or later** (provider functions do not
-  exist before that).
-- Network access for the first `terraform init` only, long enough to download the
-  `hashicorp/local` provider.
-
-Check your version:
-
-```bash
-terraform version
-```
-
-## 1. The console, before writing anything
-
-`terraform console` works **in an empty directory, with no `terraform init`**.
-That is the reflex to acquire: test the expression, then write it.
+Start the lab:
 
 ```bash
-echo 'upper("lab")' | terraform console
+dsoxlab run write-code-functions
 ```
 
-```
-"LAB"
-```
-
-Initialisation only becomes necessary when the expression touches a provider, a
-module or a data source. A provider function is one of those.
-
-## 2. Splitting, deduplicating, and why it matters
-
-A CSV string often comes from a CI variable. `split()` turns it into a list:
+You are now in `challenge/work`, the challenge directory. Leave it alone during
+the course. This course uses `jq` to read JSON:
 
 ```bash
-echo 'split(",", "prod,dev,prod,staging")' | terraform console
+jq --version
 ```
 
-```
-tolist([
-  "prod",
-  "dev",
-  "prod",
-  "staging",
-])
+```text
+jq-1.7
 ```
 
-That list holds a duplicate. Passing it as-is to a `for_each` fails, because
-`for_each` requires a **set** or a **map**. `toset()` does the conversion and
-removes the duplicate along the way:
+The outputs were captured on 1 December 2026 with Terraform 1.17.2 and jq 1.7.
+
+## 🌐 Exercise 1: derive an addressing plan from a single prefix
+
+Declare a `/16` network and three zones. `cidrsubnet` carves one subnet per
+zone, `cidrhost` gives the gateway address, `cidrnetmask` the mask:
 
 ```bash
-echo 'toset(split(",", "prod,dev,prod,staging"))' | terraform console
-```
-
-```
-toset([
-  "dev",
-  "prod",
-  "staging",
-])
-```
-
-The stake is not cosmetic. With a set, each instance is addressed in state by
-**its value** (`["dev"]`), and not by a position (`[0]`). Inserting an
-environment later therefore shifts nothing.
-
-## 3. element: modulo wrap-around
-
-This is the first trap. `element()` does not behave like a classic index access.
-
-```bash
-echo 'element(["dev","staging","prod"], 5)' | terraform console
-```
-
-```
-"prod"
-```
-
-Index 5 over three elements gives `5 % 3 = 2`, hence the third element.
-**`element()` does not fall back on the first element**, it computes a modulo.
-Two more behaviours to remember: `element(list, -1)` returns the last element,
-and `element([], 0)` raises an error.
-
-For a strict access that fails out of range, use `list[index]`.
-
-## 4. lookup: the fallback value is not optional
-
-Second trap. Many tutorials claim `lookup()` returns `null` when the key is
-missing. It does not:
-
-```bash
-echo 'lookup({dev = "small"}, "qa")' | terraform console
-```
-
-```
-Error: Invalid function argument
-  the given object has no attribute "qa"
-```
-
-The two-argument form is moreover **deprecated since Terraform 0.7**. Always pass
-the third argument:
-
-```bash
-echo 'lookup({dev = "small"}, "qa", "small")' | terraform console
-```
-
-```
-"small"
-```
-
-## 5. merge: the last map wins
-
-```bash
-echo 'merge({projet = "demo"}, {env = "qa"})' | terraform console
-```
-
-```
-{
-  "env" = "qa"
-  "projet" = "demo"
+mkdir -p ~/essai-reseau && cd ~/essai-reseau
+cat > main.tf <<'EOF'
+variable "reseau" {
+  type    = string
+  default = "10.40.0.0/16"
 }
+
+locals {
+  zones = ["front", "back", "admin"]
+
+  sous_reseaux = {
+    for i, z in local.zones : z => cidrsubnet(var.reseau, 8, i)
+  }
+}
+
+output "plan_adressage" {
+  value = {
+    for z, plage in local.sous_reseaux : z => {
+      plage      = plage
+      passerelle = cidrhost(plage, 1)
+      masque     = cidrnetmask(plage)
+    }
+  }
+}
+EOF
+terraform init -input=false | grep successfully
+terraform apply -auto-approve | sed -n '/^Outputs:/,$p'
 ```
 
-When a key is present on both sides, the **last** one prevails. That is what lets
-you define a base of common tags and override one value at the last moment.
+```text
+Terraform has been successfully initialized!
+Outputs:
 
-## 6. ceil: rounding the right way
-
-Terraform only knows one `number` type, which accepts decimals. A division
-therefore returns a float:
-
-```bash
-echo '1536 / 1024' | terraform console        # 1.5
-echo 'ceil(1536 / 1024)' | terraform console
-```
-
-```
-2
-```
-
-For sizing memory or disk, `floor()` would produce a resource that is too small.
-`ceil()` guarantees it stays sufficient.
-
-## 7. templatefile: only escape `${`
-
-Third trap, and the most expensive. In a template, **only the `${` sequence has
-to be escaped as `$${`**. A literal `$` followed by anything else passes through
-untouched.
-
-The lab's `node.yaml.tftpl` file holds all four cases:
-
-```
-hostname: ${hostname}
-litteral: $${AUTRE}
-script: |
-  echo "home=$HOME"
-  echo "date=$(date)"
-```
-
-After rendering, `${hostname}` is substituted, `$${AUTRE}` becomes the text
-`${AUTRE}`, and `$HOME` as well as `$(date)` stay intact so that bash interprets
-them at runtime.
-
-Systematically escaping every `$` as `$$`, as many tutorials recommend,
-**corrupts the script**: bash reads `$$` as the process PID, and `$$HOME` prints
-as `786103HOME`.
-
-## 8. Provider functions
-
-You cannot define your own functions in HCL, but a provider can expose some.
-Since **Terraform 1.8**, they are called like this:
-
-```
-provider::<local_name>::<function>(...)
-```
-
-The catch: `<local_name>` is the name declared in `required_providers`, not the
-provider's name. The **built-in** `terraform` provider lets you try without
-downloading anything:
-
-```hcl
-terraform {
-  required_providers {
-    terraform = { source = "terraform.io/builtin/terraform" }
+plan_adressage = {
+  "admin" = {
+    "masque" = "255.255.255.0"
+    "passerelle" = "10.40.2.1"
+    "plage" = "10.40.2.0/24"
+  }
+  "back" = {
+    "masque" = "255.255.255.0"
+    "passerelle" = "10.40.1.1"
+    "plage" = "10.40.1.0/24"
+  }
+  "front" = {
+    "masque" = "255.255.255.0"
+    "passerelle" = "10.40.0.1"
+    "plage" = "10.40.0.0/24"
   }
 }
 ```
 
-It exposes `encode_tfvars`, `decode_tfvars` and `encode_expr`:
-
-```hcl
-provider::terraform::encode_tfvars({ env = "qa", gib = 2 })
-# returns the string: env = "qa"\ngib = 2\n
-```
-
-After adding a provider to `required_providers`, you must **re-run
-`terraform init`**, otherwise the call fails with `Unknown provider`.
-
-## 9. When is a function evaluated?
-
-Not every function error falls at plan time. A function applied to a value
-**unknown at plan time**, because it comes from a resource not yet created, is
-only evaluated at `apply` time. The error then arises **after** resources have
-been created, and you have to reconcile the partial state afterwards.
-
-That is why an explicit validation beats a function that may fail too late.
-
-## Over to you
-
-The challenge awaits in `challenge/README.md`. The supplied configuration does not
-validate: seven `locals` and two resource attributes are to be completed.
+The `8` adds 8 bits to the prefix: a `/16` gives `/24` subnets. The position of
+the zone in the list picks the subnet. Change the starting network:
 
 ```bash
-dsoxlab run write-code-functions
+terraform apply -auto-approve -var reseau=172.18.0.0/20 > /dev/null; terraform output -json plan_adressage | jq -c 'map_values(.plage)'
+```
+
+```text
+{"admin":"172.18.0.32/28","back":"172.18.0.16/28","front":"172.18.0.0/28"}
+```
+
+Everything follows: a `/20` plus 8 bits gives `/28` subnets. One value to
+change, instead of three ranges and three gateways written by hand. Be careful:
+the number comes from the position in the list, so inserting a zone in the
+middle shifts the ranges of the zones after it.
+
+## ⏰ Exercise 2: a function that changes on every plan
+
+`timestamp()` returns the current time. Put it in a resource:
+
+```bash
+mkdir -p ~/essai-horodatage && cd ~/essai-horodatage
+cat > main.tf <<'EOF'
+resource "terraform_data" "livraison" {
+  input = "deploye le ${timestamp()}"
+}
+EOF
+terraform init -input=false | grep successfully
+terraform apply -auto-approve | tail -1
+terraform plan -detailed-exitcode | grep -E "^  # |input|^Plan:"; echo "code : ${PIPESTATUS[0]}"
+```
+
+```text
+Terraform has been successfully initialized!
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+  # terraform_data.livraison will be updated in-place
+      ~ input  = "deploye le 2026-12-01T16:38:05Z" -> (known after apply)
+Plan: 0 to add, 1 to change, 0 to destroy.
+code : 2
+```
+
+Right after the apply, the plan already proposes a change. `timestamp()` has a
+new value on every run, so the plan is never empty. In a CI, the permanent code
+2 hides the real changes. `${PIPESTATUS[0]}` reads the exit code of
+`terraform`, not the one of `grep`. If the value must only be set at creation,
+tell Terraform to ignore its changes:
+
+```bash
+cat > main.tf <<'EOF'
+resource "terraform_data" "livraison" {
+  input = "deploye le ${timestamp()}"
+
+  lifecycle {
+    ignore_changes = [input]
+  }
+}
+EOF
+terraform plan -detailed-exitcode > /dev/null; echo "code : $?"
+```
+
+```text
+code : 0
+```
+
+The date of the first creation stays in the state, and the plan is empty
+again. Your date will differ.
+
+## 💥 Exercise 3: a function that fails at apply
+
+Convert the output of a resource to a number. This output only exists after
+creation:
+
+```bash
+mkdir -p ~/essai-tardif && cd ~/essai-tardif
+cat > main.tf <<'EOF'
+resource "terraform_data" "ticket" {
+  input = "TCK-42"
+}
+
+output "numero" {
+  value = tonumber(terraform_data.ticket.output)
+}
+EOF
+terraform init -input=false | grep successfully
+terraform plan -detailed-exitcode | grep -E "^  # |numero|^Plan:"; echo "code : ${PIPESTATUS[0]}"
+```
+
+```text
+Terraform has been successfully initialized!
+  # terraform_data.ticket will be created
+Plan: 1 to add, 0 to change, 0 to destroy.
+  + numero = (known after apply)
+code : 2
+```
+
+The plan succeeds: it proposes a creation, without any error. Yet `TCK-42`
+cannot become a number. At plan time, `terraform_data.ticket.output` is
+unknown, so `tonumber` is not evaluated yet. Apply:
+
+```bash
+terraform apply -auto-approve 2>&1 | grep -E "Creating|Creation complete|Error|Invalid value"
+terraform state list
+```
+
+```text
+terraform_data.ticket: Creating...
+terraform_data.ticket: Creation complete after 0s [id=ba7dc857-d19e-3ccf-f943-e76170eaa618]
+Error: Invalid function argument
+Invalid value for "v" parameter: cannot convert "TCK-42" to number; given
+terraform_data.ticket
+```
+
+The resource is created, then the output fails. The apply stops with an error,
+but the state keeps the resource: on real infrastructure, you would have a
+half-done deployment. A `precondition` or a `validation` on a value known at
+plan time stops this kind of error before anything is created. Your ID will
+differ.
+
+## 🧹 Clean up
+
+Everything these exercises created lives in the three scratch directories.
+Remove them. The last command counts the scratch directories left:
+
+```bash
+cd ~
+rm -rf ~/essai-reseau ~/essai-horodatage ~/essai-tardif; ls -d ~/essai-* 2>/dev/null | wc -l
+```
+
+```text
+0
+```
+
+Then leave the lab session and reset the lab. `dsoxlab reset` copies the
+challenge starting files back into `challenge/work`. It asks you to confirm:
+answer `y`.
+
+```bash
+exit
+dsoxlab reset write-code-functions
 dsoxlab check write-code-functions
 ```
 
-If you get stuck, three hints of increasing cost are available:
+```text
+╭─── Result: write-code-functions ───╮
+│  0 / 100 pts                       │
+│  ░░░░░░░░░░░░░░░░░░░░  0/12 tests  │
+╰────────────────────────────────────╯
+```
+
+0 out of 12: this is the expected result. The challenge is waiting for you,
+untouched.
+
+## 🎯 The challenge
+
+Your turn, on your own this time: turn a CSV into files addressed by
+environment, read a table with a fallback value, merge tags, round a size up,
+and produce a file where some sequences stay literal.
 
 ```bash
-dsoxlab hint write-code-functions
+dsoxlab run write-code-functions
+dsoxlab challenge write-code-functions
 ```
