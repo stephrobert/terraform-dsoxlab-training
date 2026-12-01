@@ -30,7 +30,8 @@ unit that matters is the lab.
   `write-code-*` labs, the six `environments-*` labs, the nine
   `hcp-terraform-*` labs, `getting-started-providers-resources-data-sources`
   and `getting-started-terraform-project-structure`, and the seven
-  certification exams (`certifications-*`). The 12 other labs
+  certification exams (`certifications-*`) and the six `aws-*` labs. The
+  6 other labs
   concerned are listed in `tests/test_etape_en_echec_nommee.py`, which refuses
   any new fixture that calls `pytest.fail` **or contains an `assert`** (a
   failing assert in a fixture is the same setup error), and plays each

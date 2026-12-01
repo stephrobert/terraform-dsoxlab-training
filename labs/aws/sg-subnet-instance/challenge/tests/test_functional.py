@@ -33,7 +33,7 @@ from collections.abc import Iterator
 
 import pytest
 
-from conftest import exiger_workdir, message, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "aws-sg-subnet-instance"
@@ -122,64 +122,70 @@ def _exiger_floci() -> None:
         "service s'arrête quand vous la quittez.",
     )
     if os.environ.get("LAB_WORKDIR"):
-        pytest.fail(explication)
+        raise EtapeEnEchec(explication)
     pytest.skip(explication)
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module", autouse=True)
 def applique() -> Iterator[None]:
     """Initialise et applique une fois pour tout le module."""
-    exiger_workdir(WORKDIR, LAB_ID)
-    _exiger_floci()
+    try:
+        exiger_workdir(WORKDIR, LAB_ID)
+        _exiger_floci()
 
-    # La sonde est reessayee : un emulateur conteneurise refuse parfois une
-    # requete isolee alors qu'il est sain.
-    sonde = None
-    for _ in range(6):
-        sonde = _aws("ec2", "describe-vpcs")
-        if sonde.returncode == 0:
-            break
-        time.sleep(2)
-    if sonde is None or sonde.returncode != 0:
-        pytest.fail(
-            message(
-            en=f"The EC2 emulator does not answer on {ENDPOINT}. The lab declares it "
-            "under `runtime.services`: `dsoxlab run` and `dsoxlab check` start "
-            f"it on their own.\n{sonde.stderr[-400:] if sonde else ''}",
-            fr=f"L'émulateur EC2 ne répond pas sur {ENDPOINT}. Le lab le déclare "
-            "en `runtime.services` : `dsoxlab run` et `dsoxlab check` le "
-            f"démarrent tout seuls.\n{sonde.stderr[-400:] if sonde else ''}",
-        )
-        )
+        # La sonde est reessayee : un emulateur conteneurise refuse parfois une
+        # requete isolee alors qu'il est sain.
+        sonde = None
+        for _ in range(6):
+            sonde = _aws("ec2", "describe-vpcs")
+            if sonde.returncode == 0:
+                break
+            time.sleep(2)
+        if sonde is None or sonde.returncode != 0:
+            yield EtapeEnEchec(message(
+                en=f"The EC2 emulator does not answer on {ENDPOINT}. The lab declares it "
+                "under `runtime.services`: `dsoxlab run` and `dsoxlab check` start "
+                f"it on their own.\n{sonde.stderr[-400:] if sonde else ''}",
+                fr=f"L'émulateur EC2 ne répond pas sur {ENDPOINT}. Le lab le déclare "
+                "en `runtime.services` : `dsoxlab run` et `dsoxlab check` le "
+                f"démarrent tout seuls.\n{sonde.stderr[-400:] if sonde else ''}",
+            ))
+            return
 
-    init = _tf("init", "-input=false", "-no-color")
-    if init.returncode != 0:
-        pytest.fail(message(
-            en=f"`terraform init` failed:\n{init.stderr[-800:]}",
-            fr=f"`terraform init` a échoué :\n{init.stderr[-800:]}",
-        ))
+        init = _tf("init", "-input=false", "-no-color")
+        if init.returncode != 0:
+            yield EtapeEnEchec(message(
+                en=f"`terraform init` failed:\n{init.stderr[-800:]}",
+                fr=f"`terraform init` a échoué :\n{init.stderr[-800:]}",
+            ))
+            return
 
-    app = _tf("apply", "-auto-approve", "-input=false", "-no-color")
-    if app.returncode != 0:
-        pytest.fail(
-            message(
-            en="`terraform apply` failed. Are any blocks still set to `???`?\n"
-            f"{(app.stderr or app.stdout)[-1500:]}",
-            fr="`terraform apply` a échoué. Des blocs sont-ils encore à `???` ?\n"
-            f"{(app.stderr or app.stdout)[-1500:]}",
-        )
-        )
+        app = _tf("apply", "-auto-approve", "-input=false", "-no-color")
+        if app.returncode != 0:
+            yield EtapeEnEchec(message(
+                en="`terraform apply` failed. Are any blocks still set to `???`?\n"
+                f"{(app.stderr or app.stdout)[-1500:]}",
+                fr="`terraform apply` a échoué. Des blocs sont-ils encore à `???` ?\n"
+                f"{(app.stderr or app.stdout)[-1500:]}",
+            ))
+            return
 
-    yield
+        yield
 
-    # Teardown : detruire PENDANT que l'emulateur repond encore.
-    #
-    # Floci lance un conteneur Docker par instance EC2, et ces conteneurs
-    # survivent a son propre arret. Sans ce destroy, chaque execution de la
-    # suite en abandonne quelques-uns, indefiniment.
-    #
-    # Volontairement tolerant : une configuration d'apprenant incomplete fera
-    # echouer le destroy, et ce n'est pas au teardown de faire echouer la suite.
-    _tf("destroy", "-auto-approve", "-input=false", "-no-color")
+        # Teardown : detruire PENDANT que l'emulateur repond encore.
+        #
+        # Floci lance un conteneur Docker par instance EC2, et ces conteneurs
+        # survivent a son propre arret. Sans ce destroy, chaque execution de la
+        # suite en abandonne quelques-uns, indefiniment.
+        #
+        # Volontairement tolerant : une configuration d'apprenant incomplete fera
+        # echouer le destroy, et ce n'est pas au teardown de faire echouer la suite.
+        _tf("destroy", "-auto-approve", "-input=false", "-no-color")
+    except EtapeEnEchec as echec:
+        yield echec
+        return
 
 
 # ── 1. Le subnet est designe, pas tire au sort ──────────────────────────────

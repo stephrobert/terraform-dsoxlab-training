@@ -26,7 +26,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "aws-iam-role-policy-instance-profile"
@@ -85,7 +85,7 @@ def _exiger_floci() -> None:
             "session.",
     )
     if os.environ.get("LAB_WORKDIR"):
-        pytest.fail(explication)
+        raise EtapeEnEchec(explication)
     pytest.skip(explication)
 
 
@@ -111,34 +111,41 @@ def _aws(*args: str) -> dict:
     return json.loads(proc.stdout or "{}")
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module", autouse=True)
 def applique() -> Iterator[None]:
-    exiger_workdir(WORKDIR, LAB_ID)
-    _exiger_floci()
+    try:
+        exiger_workdir(WORKDIR, LAB_ID)
+        _exiger_floci()
 
-    init = _tf("init", "-input=false", "-no-color")
-    if init.returncode != 0:
-        pytest.fail(message(
-            en=f"`terraform init` failed:\n{init.stderr[-1000:]}",
-            fr=f"`terraform init` a échoué :\n{init.stderr[-1000:]}",
-        ))
+        init = _tf("init", "-input=false", "-no-color")
+        if init.returncode != 0:
+            yield EtapeEnEchec(message(
+                en=f"`terraform init` failed:\n{init.stderr[-1000:]}",
+                fr=f"`terraform init` a échoué :\n{init.stderr[-1000:]}",
+            ))
+            return
 
-    app = _tf("apply", "-auto-approve", "-input=false", "-no-color")
-    if app.returncode != 0:
-        pytest.fail(
-            message(
-            en="`terraform apply` failed. Are any blocks still set to `???`?\n"
-            f"{(app.stderr or app.stdout)[-1800:]}",
-            fr="`terraform apply` a échoué. Des blocs sont-ils encore à `???` ?\n"
-            f"{(app.stderr or app.stdout)[-1800:]}",
-        )
-        )
+        app = _tf("apply", "-auto-approve", "-input=false", "-no-color")
+        if app.returncode != 0:
+            yield EtapeEnEchec(message(
+                en="`terraform apply` failed. Are any blocks still set to `???`?\n"
+                f"{(app.stderr or app.stdout)[-1800:]}",
+                fr="`terraform apply` a échoué. Des blocs sont-ils encore à `???` ?\n"
+                f"{(app.stderr or app.stdout)[-1800:]}",
+            ))
+            return
 
-    yield
+        yield
 
-    # Teardown : detruire PENDANT que l'emulateur repond encore. Floci lance un
-    # conteneur Docker par instance EC2, et ils survivent a son propre arret.
-    _tf("destroy", "-auto-approve", "-input=false", "-no-color")
+        # Teardown : detruire PENDANT que l'emulateur repond encore. Floci lance un
+        # conteneur Docker par instance EC2, et ils survivent a son propre arret.
+        _tf("destroy", "-auto-approve", "-input=false", "-no-color")
+    except EtapeEnEchec as echec:
+        yield echec
+        return
 
 
 def _etat() -> dict:

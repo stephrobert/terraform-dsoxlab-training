@@ -46,12 +46,6 @@ LABS = REPO / "labs"
 #: Labs dont une fixture lève encore `pytest.fail` ou contient un `assert`, par chemin sous labs/
 #: À reprendre par lots ; un lab repris se retire d'ici.
 RESTANTS = frozenset({
-    "aws/backend-s3-remote-state",
-    "aws/iam-role-policy-instance-profile",
-    "aws/import-moved-drift",
-    "aws/launch-template-autoscaling",
-    "aws/provider-aws-first-ec2",
-    "aws/sg-subnet-instance",
     "first-infra/ansible",
     "first-infra/debug-apply",
     "first-infra/first-infrastructure",
@@ -63,6 +57,12 @@ RESTANTS = frozenset({
 #: Labs repris dont les tests se jouent sans service extérieur : le faux
 #: terraform suffit à prouver qu'un refus ne produit aucune erreur.
 REPRIS = (
+    "aws/backend-s3-remote-state",
+    "aws/iam-role-policy-instance-profile",
+    "aws/import-moved-drift",
+    "aws/launch-template-autoscaling",
+    "aws/provider-aws-first-ec2",
+    "aws/sg-subnet-instance",
     "certifications/associate/mock-004",
     "certifications/professional/capstone1-resource-lifecycle",
     "certifications/professional/capstone2-dynamic-config",
