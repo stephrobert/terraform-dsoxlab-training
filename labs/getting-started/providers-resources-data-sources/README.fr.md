@@ -1,114 +1,228 @@
-# Ce que Terraform gère, ce qu'il se contente de lire
+# Ce qu'une data source lit, et quand elle le lit
 
-Un mot sépare les deux natures de blocs, et il décide de tout : `resource` crée
-et gère, `data` lit. Tant qu'on n'a pas vu un `destroy` effacer les objets gérés
-sans toucher à ce que la data source lisait, on croit qu'un bloc `data` est une
-resource en lecture seule.
+La leçon présente les trois blocs de base : le provider, la resource qui crée,
+la data source qui lit. Ce cours vous fait constater quand la lecture a lieu.
+Vous verrez une data source échouer dès le `plan`, une valeur lue déjà connue
+à côté d'une valeur générée qui ne l'est pas encore, et un fichier lu qui fait
+bouger le plan sans être touché par le `destroy`.
 
-Ce lab impose les deux conséquences réelles, et elles ne sont pas symétriques.
+Vous travaillez dans un répertoire d'essai de votre dossier personnel, avec un
+fichier `consignes.txt`, un `random_pet` et un `terraform_data`. Le challenge
+porte sur un autre fichier et d'autres blocs, que vous écrirez seul, à la fin.
 
-## La preuve tient dans un champ du state
+Page associée : [Providers, resources et data sources](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/providers-resources-data-sources/)
 
-```console
-$ terraform show -json | jq -r '.values.root_module.resources[] | "\(.mode)\t\(.address)"'
-data     data.local_file.catalogue
-managed  local_file.resume
-managed  null_resource.sceau
-managed  random_pet.empreinte
-```
+## 🔧 Avant de commencer
 
-`mode` ne se discute pas : un bloc créé sort en `managed`, un bloc de lecture en
-`data`. C'est ce champ, et non la lecture des `.tf`, que le lab interroge.
-
-La référence change avec la nature, et le préfixe est le seul indice :
-
-| Nature | Référence |
-| --- | --- |
-| `resource "local_file" "resume"` | `local_file.resume.filename` |
-| `data "local_file" "catalogue"` | `data.local_file.catalogue.content` |
-
-## Première conséquence : le destroy ne touche pas ce qu'il n'a pas créé
-
-```console
-$ terraform destroy -auto-approve
-$ ls resume.txt catalogue.txt
-ls: cannot access 'resume.txt': No such file or directory
-catalogue.txt
-```
-
-Le fichier géré disparaît, celui qui était seulement lu reste, **octet pour
-octet**. C'est ce qui rend un bloc `data` utilisable sur une ressource dont on
-n'est pas propriétaire.
-
-## Seconde conséquence : une data source est relue à chaque plan
-
-C'est celle qu'on ne voit pas venir. Sans toucher une ligne de HCL :
-
-```console
-$ terraform plan -detailed-exitcode ; echo $?
-0
-$ echo "revision=4" >> catalogue.txt
-$ terraform plan -detailed-exitcode ; echo $?
-2
-```
-
-Une data source n'est pas un cache. Elle est relue à chaque plan, et ce qu'elle
-irrigue bouge avec elle. Un `0` dans ce second cas voudrait dire que la valeur
-lue n'alimente rien.
-
-C'est la cause la plus fréquente d'un plan qui bouge « tout seul » : quelqu'un a
-modifié, ailleurs, une donnée que la configuration lit.
-
-## La dépendance vient de la référence, jamais d'un `depends_on`
-
-```hcl
-resource "null_resource" "sceau" {
-  triggers = {
-    empreinte = random_pet.empreinte.id
-    catalogue = data.local_file.catalogue.content
-  }
-}
-```
-
-Deux dépendances, zéro `depends_on`. Terraform construit son graphe à partir des
-références qu'il trouve dans les expressions : citer un attribut suffit, et c'est
-la forme que la documentation préfère.
-
-Notez que `random_pet.empreinte.id` n'existe **qu'après création**. La référencer
-est la seule façon de l'obtenir : aucune valeur écrite à la main ne pourrait la
-deviner.
-
-## La contrainte de version, et son piège à deux composants
-
-```hcl
-local = { source = "hashicorp/local", version = "~> 2.5" }
-```
-
-L'opérateur pessimiste laisse flotter le composant le plus à **droite** de ce qui
-est écrit :
-
-| Contrainte | Accepte | Refuse |
-| --- | --- | --- |
-| `~> 2.5` | 2.9 | 3.0 |
-| `~> 2.5.0` | 2.5.9 | 2.6.0 |
-
-Avec deux composants, c'est donc le **mineur** qui flotte, ce qui n'est pas ce
-que la plupart des gens croient écrire.
-
-## À vous de jouer
+Lancez le lab :
 
 ```bash
 dsoxlab run getting-started-providers-resources-data-sources
-dsoxlab check getting-started-providers-resources-data-sources
-dsoxlab hint getting-started-providers-resources-data-sources
 ```
 
-Il se joue **hors ligne**, sur `local`, `null` et `random`, `local` fournissant
-justement une resource **et** une data source du même nom.
+Vous êtes maintenant dans `challenge/work`, le répertoire du challenge. N'y
+touchez pas pendant le cours. Les sorties ont été relevées le 1er décembre 2026
+avec Terraform 1.17.2 et les providers `hashicorp/local` 2.9.1 et
+`hashicorp/random` 3.9.1.
 
-Sept tests. Le dernier joue le `destroy` dans une **copie** du répertoire : le
-lab reste ainsi rejouable sans tout réappliquer.
+## 📖 Exercice 1 : une data source lit pendant le plan
 
-Sous-objectif d'examen visé : **2b**, avec appui sur **5b**.
+Déclarez deux providers et une data source `local_file` qui lit un fichier
+`consignes.txt`. Ce fichier n'existe pas encore :
 
-Référence : [providers, ressources et data sources](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/providers-resources-data-sources/)
+```bash
+mkdir -p ~/essai-data && cd ~/essai-data
+cat > main.tf <<'EOF'
+terraform {
+  required_providers {
+    local = {
+      source  = "hashicorp/local"
+      version = "~> 2.5"
+    }
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.6"
+    }
+  }
+}
+
+data "local_file" "consignes" {
+  filename = "${path.module}/consignes.txt"
+}
+EOF
+terraform init -input=false | grep -E "Installed|successfully"
+terraform plan
+```
+
+```text
+- Installed hashicorp/random v3.9.1 (signed by HashiCorp)
+- Installed hashicorp/local v2.9.1 (signed by HashiCorp)
+Terraform has been successfully initialized!
+data.local_file.consignes: Reading...
+
+Planning failed. Terraform encountered an error while generating this plan.
+
+
+Error: Read local file data source error
+
+  with data.local_file.consignes,
+  on main.tf line 14, in data "local_file" "consignes":
+  14: data "local_file" "consignes" {
+
+The file at given path cannot be read.
+
++Original Error: open ./consignes.txt: no such file or directory
+```
+
+Le `plan` échoue, avant tout `apply`. Une data source est lue pendant le
+plan : l'objet qu'elle désigne doit déjà exister. Elle ne le crée jamais, même
+quand il manque. Créez le fichier à la main, et relancez :
+
+```bash
+echo "porte nord" > consignes.txt
+terraform plan | tail -2
+```
+
+```text
+Terraform has compared your real infrastructure against your configuration
+and found no differences, so no changes are needed.
+```
+
+La lecture réussit, et le plan ne propose rien : une data source seule ne
+crée aucun objet.
+
+## ⏳ Exercice 2 : ce qui est connu au plan, ce qui ne l'est qu'après
+
+Ajoutez un nom tiré au hasard, et une affiche qui combine ce nom avec le
+contenu lu :
+
+```bash
+cat >> main.tf <<'EOF'
+
+resource "random_pet" "mascotte" {
+  length = 1
+}
+
+resource "terraform_data" "affiche" {
+  input = "${random_pet.mascotte.id} : ${trimspace(data.local_file.consignes.content)}"
+}
+
+output "affiche" {
+  value = terraform_data.affiche.output
+}
+EOF
+terraform plan | grep -E "data.local_file|^  # |id +=|input +=|affiche +="
+```
+
+```text
+data.local_file.consignes: Reading...
+data.local_file.consignes: Read complete after 0s [id=5f2c7a86a7a41db8055cba73d2b4d3dec94d3260]
+  # random_pet.mascotte will be created
+      + id        = (known after apply)
+  # terraform_data.affiche will be created
+      + id     = (known after apply)
+      + input  = (known after apply)
+  + affiche = (known after apply)
+```
+
+La data source est lue pendant le plan (`Read complete`) : son contenu est
+connu. Le nom, lui, n'existera qu'une fois le `random_pet` créé : `(known after
+apply)`. L'affiche dépend des deux, donc elle reste inconnue jusqu'à l'`apply`.
+Appliquez :
+
+```bash
+terraform apply -auto-approve | grep -E "Apply complete|^affiche"
+terraform state list
+```
+
+```text
+Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
+affiche = "squid : porte nord"
+data.local_file.consignes
+random_pet.mascotte
+terraform_data.affiche
+```
+
+`2 added` : seules les deux resources sont créées. La data source figure aussi
+dans le state, avec le préfixe `data.`, mais Terraform ne l'a pas créée. Votre
+nom sera différent, il est tiré au hasard.
+
+## 🔁 Exercice 3 : modifier le fichier lu, puis tout détruire
+
+Changez le contenu de `consignes.txt` sans toucher au code :
+
+```bash
+echo "porte sud" > consignes.txt
+terraform plan | grep -E "^  # |input +=|^Plan:"
+terraform apply -auto-approve | grep -E "Apply complete|^affiche"
+```
+
+```text
+  # terraform_data.affiche will be updated in-place
+      ~ input  = "squid : porte nord" -> "squid : porte sud"
+Plan: 0 to add, 1 to change, 0 to destroy.
+Apply complete! Resources: 0 added, 1 changed, 0 destroyed.
+affiche = "squid : porte sud"
+```
+
+Le code n'a pas changé, et pourtant le plan propose une modification. La data
+source est relue à chaque plan, et ce qui en dépend suit. Un plan qui bouge
+« tout seul » a souvent cette cause : une donnée lue a changé ailleurs.
+Détruisez maintenant tout ce que Terraform gère :
+
+```bash
+terraform destroy -auto-approve | tail -1
+cat consignes.txt; terraform state list | wc -l
+```
+
+```text
+Destroy complete! Resources: 2 destroyed.
+porte sud
+0
+```
+
+`2 destroyed` : les deux resources. `consignes.txt` est toujours là, avec son
+contenu, et le state est vide. Terraform ne détruit que ce qu'il a créé.
+
+## 🧹 Nettoyage
+
+Supprimez le répertoire d'essai. La dernière commande compte les répertoires
+d'essai qui restent :
+
+```bash
+cd ~
+rm -rf ~/essai-data; ls -d ~/essai-* 2>/dev/null | wc -l
+```
+
+```text
+0
+```
+
+Quittez ensuite la session du lab et remettez le lab à zéro. `dsoxlab reset`
+recopie les fichiers de départ du challenge dans `challenge/work`. Il vous
+demande de confirmer : répondez `y`.
+
+```bash
+exit
+dsoxlab reset getting-started-providers-resources-data-sources
+dsoxlab check getting-started-providers-resources-data-sources
+```
+
+```text
+╭─ Résultat : getting-started-providers-resources-data-sources ─╮
+│  0 / 100 pts                                                  │
+│  ░░░░░░░░░░░░░░░░░░░░  0/7 tests                              │
+╰───────────────────────────────────────────────────────────────╯
+```
+
+0 sur 7 : c'est le résultat attendu. Le challenge vous attend, intact.
+
+## 🎯 Le challenge
+
+À vous, seul cette fois : déclarer trois providers, choisir pour chaque bloc
+s'il crée ou s'il lit, et relier les blocs par des références.
+
+```bash
+dsoxlab run getting-started-providers-resources-data-sources
+dsoxlab challenge getting-started-providers-resources-data-sources
+```
