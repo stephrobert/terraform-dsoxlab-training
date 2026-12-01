@@ -1,163 +1,267 @@
-# depends_on: the last resort, not the reflex
+# Read the graph, see the parallelism, measure the cost of a depends_on
 
-Terraform orders resources by itself, from the **references** you write.
-`depends_on` is only for the handful of cases no reference can express. Adding it
-for comfort, duplicating a reference that is already there, orders nothing more
-and damages the plan. This tutorial shows where the line runs, on a **throwaway**
-network/server example, before the challenge has you decide block by block.
+The lesson sets the criterion: a resource that uses data from upstream
+references it, and `depends_on` is only for a dependency no reference can
+express. It also says that a needless `depends_on` makes the plan more
+conservative. This course makes you see those three facts: read the graph
+Terraform builds, watch two resources run in parallel then in order, and
+measure what an extra `depends_on` costs in a plan.
 
-Everything runs on the `local` and `null` providers, locally.
+You work in a scratch directory in your home directory, with a network, a
+server, two copies and a web page. The challenge is about a delivery whose
+dependencies you will sort out on your own, at the end.
 
-## A reference already creates a dependency
+Related lesson: [depends_on in Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/depends-on/) (in French)
 
-When a resource **references** another's attribute, Terraform infers the order.
-Here, the server quotes the network's name:
+## 🔧 Before you start
 
-```hcl
-resource "local_file" "reseau" {
-  filename = "reseau.txt"
-  content  = "cidr 10.0.0.0/24"
-}
-
-resource "local_file" "serveur" {
-  filename = "serveur.txt"
-  content  = "rattache a : ${local_file.reseau.filename}"
-}
-```
-
-The JSON plan exposes that dependency. The `configuration` section lists each
-expression's references:
-
-```bash
-terraform plan -out=tfplan
-terraform show -json tfplan | jq '.configuration.root_module.resources[] | select(.address=="local_file.serveur") | .expressions.content.references'
-```
-
-```json
-["local_file.reseau.filename", "local_file.reseau"]
-```
-
-And `serveur` has **no** `depends_on`:
-
-```json
-"ABSENT"
-```
-
-The order is guaranteed all the same. Adding `depends_on = [local_file.reseau]`
-here would change nothing about the order, but would make the plan more
-conservative. That is the comfort `depends_on` never to write.
-
-## A reference waits for the upstream to finish, not for a name
-
-A false idea circulates: that a reference only waits for a value to be known, not
-for the resource to be really available. That is inaccurate. **A reference waits
-for the upstream to have finished being applied.**
-
-The proof takes one example where the upstream is slow. The `base` waits two
-seconds before writing a marker; the `app` reads it, and declares a dependency
-through `triggers`:
-
-```hcl
-resource "null_resource" "base" {
-  provisioner "local-exec" {
-    command = "sleep 2 && echo pret > marqueur.txt"
-  }
-}
-
-resource "null_resource" "app" {
-  triggers = { base = null_resource.base.id }
-
-  provisioner "local-exec" {
-    command = "cat marqueur.txt"
-  }
-}
-```
-
-```bash
-terraform apply
-```
-
-The apply succeeds. Had the reference only waited for a "known name",
-`cat marqueur.txt` would have run before `base` wrote it, and would have failed.
-The success proves the reference did wait for `base` to **finish**.
-
-## When a reference is not enough: depends_on
-
-There remain cases where a resource depends on another's **behaviour**, without
-using any of its data. A service preparing state on disk, for instance, without
-exposing a usable attribute. There, there is nothing to reference, and
-`depends_on` becomes necessary:
-
-```hcl
-resource "null_resource" "service" {
-  provisioner "local-exec" {
-    command = "sleep 1 && touch pret.flag"
-  }
-}
-
-resource "null_resource" "consommateur" {
-  depends_on = [null_resource.service]
-
-  provisioner "local-exec" {
-    command = "test -f pret.flag"
-  }
-}
-```
-
-```bash
-terraform apply
-```
-
-The apply succeeds: `pret.flag` exists when `consommateur` looks for it. Without
-the `depends_on`, Terraform would launch both in parallel and the check would
-fail, with not a single reference to order them.
-
-The plan confirms the explicit dependency:
-
-```bash
-terraform show -json tfplan | jq '.configuration.root_module.resources[] | select(.address=="null_resource.consommateur") | .depends_on'
-```
-
-```json
-["null_resource.service"]
-```
-
-## The criterion that settles it
-
-The rule is not "might the resource start too early?" (a reference already
-handles that), but:
-
-> **Does the resource use any of the upstream's data in its arguments?**
-
-- **Yes**: a reference is enough, and it is preferable. No `depends_on`.
-- **No**, and the dependency exists anyway (behaviour, side effect): then, and
-  only then, `depends_on`.
-
-The documentation sums it up: "You should only use `depends_on` as a last resort
-because it can cause Terraform to create more conservative plans that replace
-more resources than necessary."
-
-## An alternative: replace_triggered_by
-
-When the need is not to order but to **replace** a resource as soon as another
-changes, `depends_on` is not the right tool: `replace_triggered_by` is, inside
-the `lifecycle` block. The subject is covered in
-[the Terraform lifecycle block](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/lifecycle-terraform/) (in French).
-
-## Over to you
-
-You can now tell a dependency already expressed by a reference from a genuinely
-hidden one. The challenge has you clean up a configuration mixing both: a
-redundant `depends_on` to remove, a hard-coded path to replace with a reference,
-and the only legitimate `depends_on` to add.
+Start the lab:
 
 ```bash
 dsoxlab run write-code-depends-on
-dsoxlab check write-code-depends-on
-dsoxlab hint write-code-depends-on
 ```
 
-Exam objective targeted: **2d** (Terraform Authoring and Operations
-Professional).
+You are now in `challenge/work`, the challenge directory. Leave it alone during
+the course. The outputs were captured on 1 December 2026 with Terraform 1.17.2
+and the `hashicorp/local` 2.9.1 provider.
 
-Reference: [depends_on in Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/depends-on/) (in French)
+## 🕸️ Exercise 1: read the dependency graph
+
+Declare three `terraform_data` resources, built into Terraform. The server
+quotes the network output, the backup quotes nothing:
+
+```bash
+mkdir -p ~/essai-ordre && cd ~/essai-ordre
+cat > main.tf <<'EOF'
+resource "terraform_data" "reseau" {
+  input = "10.0.0.0/24"
+}
+
+resource "terraform_data" "serveur" {
+  input = "rattache a ${terraform_data.reseau.output}"
+}
+
+resource "terraform_data" "sauvegarde" {
+  input = "quotidienne"
+}
+EOF
+terraform init -input=false | grep successfully
+terraform graph | grep -- '->'
+```
+
+```text
+Terraform has been successfully initialized!
+  "terraform_data.serveur" -> "terraform_data.reseau";
+```
+
+`terraform graph` writes the graph in DOT format, which Graphviz can draw. Each
+line with an arrow is a dependency: the server (`serveur`) waits for the network
+(`reseau`). The reference `terraform_data.reseau.output` was enough to create
+that link. The backup (`sauvegarde`) has no arrow, so Terraform creates it in
+parallel with the other two.
+
+Add a `depends_on` to the backup, then read the graph again:
+
+```bash
+cat > main.tf <<'EOF'
+resource "terraform_data" "reseau" {
+  input = "10.0.0.0/24"
+}
+
+resource "terraform_data" "serveur" {
+  input = "rattache a ${terraform_data.reseau.output}"
+}
+
+resource "terraform_data" "sauvegarde" {
+  input      = "quotidienne"
+  depends_on = [terraform_data.serveur]
+}
+EOF
+terraform graph | grep -- '->'
+```
+
+```text
+  "terraform_data.sauvegarde" -> "terraform_data.serveur";
+  "terraform_data.serveur" -> "terraform_data.reseau";
+```
+
+One more arrow. In the graph, a reference and a `depends_on` give the same
+link. The difference shows elsewhere, in exercise 3.
+
+## ⏱️ Exercise 2: in parallel, then in order
+
+Two resources write to a log at the start and at the end of their work, with a
+two-second pause in between:
+
+```bash
+cat > journal.tf <<'EOF'
+resource "terraform_data" "copie_a" {
+  provisioner "local-exec" {
+    command = "echo debut-a >> journal.txt; sleep 2; echo fin-a >> journal.txt"
+  }
+}
+
+resource "terraform_data" "copie_b" {
+  provisioner "local-exec" {
+    command = "echo debut-b >> journal.txt; sleep 2; echo fin-b >> journal.txt"
+  }
+}
+EOF
+terraform apply -auto-approve -input=false | grep -E "^Apply"
+head -2 journal.txt | cut -d- -f1
+```
+
+```text
+Apply complete! Resources: 5 added, 0 changed, 0 destroyed.
+debut
+debut
+```
+
+The 5 resources are the three from exercise 1 and the two copies. The first two
+lines of the log are two `debut` (start): both copies started before either one
+finished. With no link between them, Terraform runs them at the same time. The
+order between `debut-a` and `debut-b` changes from one run to the next, which
+is why the command only shows the first word.
+
+Now link `copie_b` to `copie_a` with a reference. `triggers_replace` replaces
+`copie_b` when the quoted value changes, which runs its provisioner again.
+Empty the log and replace `copie_a`:
+
+```bash
+sed -i "/copie_b/a\\  triggers_replace = terraform_data.copie_a.id" journal.tf; grep -A1 copie_b journal.tf
+rm journal.txt; terraform apply -auto-approve -input=false -replace=terraform_data.copie_a | grep -E "^Apply"
+cat journal.txt
+```
+
+```text
+resource "terraform_data" "copie_b" {
+  triggers_replace = terraform_data.copie_a.id
+Apply complete! Resources: 2 added, 0 changed, 2 destroyed.
+debut-a
+fin-a
+debut-b
+fin-b
+```
+
+`copie_b` only starts once `copie_a` has finished (`fin`). A reference does not
+only wait for the value to be known: it waits for upstream to finish being
+applied. The new `id` of `copie_a` replaced `copie_b` in the same apply, hence
+the 2 replaced resources.
+
+## 💸 Exercise 3: what an extra depends_on costs
+
+A web page is generated from a template read by a data source. A deployment
+(`deploiement`) carries the application version number. The data source
+declares a `depends_on` on that deployment, although it uses none of its data:
+
+```bash
+cat > page.tf <<'EOF'
+variable "version_app" {
+  type    = string
+  default = "1.0"
+}
+
+resource "terraform_data" "deploiement" {
+  input = var.version_app
+}
+
+data "local_file" "gabarit" {
+  filename   = "${path.module}/gabarit.html"
+  depends_on = [terraform_data.deploiement]
+}
+
+resource "local_file" "page" {
+  filename = "${path.module}/page.html"
+  content  = data.local_file.gabarit.content
+}
+EOF
+echo "<h1>Accueil</h1>" > gabarit.html
+terraform init -input=false | grep -E "Installed|successfully"
+terraform apply -auto-approve -input=false | grep -E "^Apply"
+```
+
+```text
+- Installed hashicorp/local v2.9.1 (signed by HashiCorp)
+Terraform has been successfully initialized!
+Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
+```
+
+Move to version 1.1. The template does not change:
+
+```bash
+terraform plan -input=false -var version_app=1.1 | grep -E "^  # |^Plan"
+```
+
+```text
+  # data.local_file.gabarit will be read during apply
+  # (depends on a resource or a module with changes pending)
+  # local_file.page must be replaced
+  # terraform_data.deploiement will be updated in-place
+Plan: 1 to add, 1 to change, 1 to destroy.
+```
+
+The deployment changes, so Terraform defers reading the template until the
+apply. The page content becomes unknown at plan time, and Terraform plans to
+replace the page. The file will still be identical. Remove the `depends_on` and
+run the same plan again:
+
+```bash
+sed -i '/depends_on = \[terraform_data.deploiement\]/d' page.tf; grep -c depends_on page.tf
+terraform plan -input=false -var version_app=1.1 | grep -E "^  # |^Plan"
+```
+
+```text
+0
+  # terraform_data.deploiement will be updated in-place
+Plan: 0 to add, 1 to change, 0 to destroy.
+```
+
+Only the deployment changes. The template is read at plan time, the page stays
+in place. On real infrastructure, the page would be a machine or a database: a
+`depends_on` without a reason can replace a resource every time its neighbour
+changes.
+
+## 🧹 Clean up
+
+Everything these exercises created lives in the scratch directory. Remove it.
+The last command counts the scratch directories left:
+
+```bash
+cd ~
+rm -rf ~/essai-ordre; ls -d ~/essai-* 2>/dev/null | wc -l
+```
+
+```text
+0
+```
+
+Then leave the lab session and reset the lab. `dsoxlab reset` copies the
+challenge starting files back into `challenge/work`. It asks you to confirm:
+answer `y`.
+
+```bash
+exit
+dsoxlab reset write-code-depends-on
+dsoxlab check write-code-depends-on
+```
+
+```text
+╭── Result: write-code-depends-on ──╮
+│  0 / 100 pts                      │
+│  ░░░░░░░░░░░░░░░░░░░░  0/8 tests  │
+╰───────────────────────────────────╯
+```
+
+0 out of 8: this is the expected result. The challenge is waiting for you,
+untouched.
+
+## 🎯 The challenge
+
+Your turn, on your own this time: in a delivery that fails, remove the
+`depends_on` that duplicates a reference, and add the ones no reference can
+replace.
+
+```bash
+dsoxlab run write-code-depends-on
+dsoxlab challenge write-code-depends-on
+```

@@ -1,267 +1,310 @@
-# The lifecycle block decides the order, not you
+# A protection that also blocks a replacement, a removal without destruction, a provisioner that no longer runs
 
-The `lifecycle` block reorders Terraform's dependency graph, propagates in a
-counter-intuitive direction, and refuses some values people think legitimate.
-This tutorial lays out its rules one by one on a **throwaway** example: a build
-chain producing a versioned artefact. The challenge then has you apply those same
-rules to another setting.
+The lesson presents the rules of the `lifecycle` block: `create_before_destroy`,
+`prevent_destroy`, `ignore_changes`, `replace_triggered_by`, the conditions,
+and the `removed` block. This course makes you check three of their effects
+that people often find out too late: `prevent_destroy` also blocks a
+replacement and refuses a variable, a `removed` block destroys by default, and
+`create_before_destroy` stops a destroy-time provisioner from running.
 
-The proof of a behaviour is always read from the JSON plan's `actions` array:
-`["delete", "create"]` is the default order, `["create", "delete"]` proves a rule
-reversed it. Everything runs on `local`, `random` and `terraform_data`, with no
-cloud.
+You work in a scratch directory in your home directory, with archives, drafts
+and a service. The challenge is about an application and its files, to which
+you will add the lifecycle rules on your own, at the end.
 
-## Setting up the example
+Related lesson: [The Terraform lifecycle block](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/lifecycle-terraform/) (in French)
 
-In a separate directory, a `main.tf` with no `lifecycle` block at all, so as to
-start from the default behaviour:
+## 🔧 Before you start
 
-```hcl
-variable "build" {
-  type    = number
-  default = 1
-}
-
-resource "random_pet" "empreinte" {
-  length  = 2
-  keepers = { build = var.build }
-}
-
-resource "local_file" "artefact" {
-  filename = "${path.module}/out/artefact-${random_pet.empreinte.id}.txt"
-  content  = "build=${var.build}\n"
-}
-```
-
-The artefact's name depends on the fingerprint, so changing `build` forces a
-**replacement**. After `init` and `apply`, look at the default order:
+Start the lab:
 
 ```bash
-terraform plan -var 'build=2' -out=tf.plan
-terraform show -json tf.plan | jq -c '.resource_changes[] | select(.address=="local_file.artefact") | .change.actions'
+dsoxlab run write-code-lifecycle
+```
+
+You are now in `challenge/work`, the challenge directory. Leave it alone during
+the course. This course uses `jq` to read JSON:
+
+```bash
+jq --version
 ```
 
 ```text
-["delete","create"]
+jq-1.7
 ```
 
-Terraform **destroys before creating**. There is therefore a moment when the
-artefact no longer exists.
+The outputs were captured on 1 December 2026 with Terraform 1.17.2, the
+`hashicorp/local` 2.9.1 provider and jq 1.7.
 
-## create_before_destroy: removing the outage window
+## 🔒 Exercise 1: a protection that also blocks a replacement
 
-Add a `lifecycle` block to the artefact:
-
-```hcl
-  lifecycle {
-    create_before_destroy = true
-  }
-```
+An invoice archive carries the year in its file name, and it is protected by
+`prevent_destroy`:
 
 ```bash
-terraform apply -auto-approve
-terraform plan -var 'build=2' -out=tf.plan
-terraform show -json tf.plan | jq -c '.resource_changes[] | {a: .address, actions: .change.actions}'
-```
+mkdir -p ~/essai-cycle && cd ~/essai-cycle
+cat > archive.tf <<'EOF'
+variable "annee" {
+  type    = string
+  default = "2025"
+}
 
-```text
-{"a":"local_file.artefact","actions":["create","delete"]}
-{"a":"random_pet.empreinte","actions":["create","delete"]}
-```
-
-The artefact switches to `["create", "delete"]`: the window is gone. Look at the
-second line, that is the central trap: `random_pet.empreinte` switched too,
-although you wrote nothing on it. The rule propagates towards the resource's
-**dependencies**, not towards its dependents. The artefact depends on the
-fingerprint, so in order to create the new artefact first, the new fingerprint
-must exist first. Had you put the rule on `random_pet.empreinte`, the artefact
-would have stayed at `["delete", "create"]`.
-
-## prevent_destroy: refusing a destructive plan
-
-Add a protected resource:
-
-```hcl
 resource "local_file" "archive" {
-  filename = "${path.module}/out/archive.txt"
-  content  = "donnees a conserver"
+  filename = "${path.module}/archives/${var.annee}.txt"
+  content  = "factures ${var.annee}\n"
 
   lifecycle {
     prevent_destroy = true
   }
 }
+EOF
+terraform init -input=false | grep -E "Installed|successfully"
+terraform apply -auto-approve -input=false | grep -E "^Apply"
 ```
 
+```text
+- Installed hashicorp/local v2.9.1 (signed by HashiCorp)
+Terraform has been successfully initialized!
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+```
+
+Change the year (`annee`). The new file name forces Terraform to replace the
+archive:
+
 ```bash
-terraform apply -auto-approve
-terraform plan -destroy
+terraform plan -input=false -var annee=2026 2>&1 | sed -n "/^Error/,\$p"
 ```
 
 ```text
 Error: Instance cannot be destroyed
 
-  on main.tf line 15:
-  15: resource "local_file" "archive" {
+  on archive.tf line 6:
+   6: resource "local_file" "archive" {
+
+Resource local_file.archive has lifecycle.prevent_destroy set, but the plan
+calls for this resource to be destroyed. To avoid this error and continue
+with the plan, either disable lifecycle.prevent_destroy or reduce the scope
+of the plan using the -target option.
 ```
 
-The plan fails before any action. Mind the limit, it is essential: that
-protection only holds while the `resource` block exists. Delete the
-`local_file.archive` lines, and Terraform will destroy the object without
-protest, because the rule is not recorded in state. No block, no protection.
+You did not ask for any destruction. A replacement still starts by destroying
+the old object, and the protection refuses the whole plan. A protected
+resource can therefore only change in place.
 
-## ignore_changes: ignoring an attribute, not the resource
+Now try to make the protection configurable through a variable:
 
-A resource one of whose attributes is driven elsewhere. Here, the content is
-ignored while permissions stay under control:
+```bash
+sed -i "s/prevent_destroy = true/prevent_destroy = var.protege/" archive.tf; terraform plan -input=false 2>&1 | grep -E "^Error|Variables"
+```
 
-```hcl
-variable "note" {
-  type    = string
-  default = "v1"
+```text
+Error: Variables not allowed
+Variables may not be used here.
+Error: Unsuitable value type
+```
+
+Terraform reads the `lifecycle` rules while it builds the graph, before it
+evaluates variables. They therefore only accept hardcoded values. Put the
+literal value back:
+
+```bash
+sed -i "s/prevent_destroy = var.protege/prevent_destroy = true/" archive.tf; terraform plan -input=false 2>&1 | grep -E "^(Error|No changes)"
+```
+
+```text
+No changes. Your infrastructure matches the configuration.
+```
+
+## 🗑️ Exercise 2: remove resources without destroying them
+
+Create two drafts (`brouillon`), then decide that Terraform must no longer
+manage them, without deleting the files:
+
+```bash
+cat > brouillons.tf <<'EOF'
+resource "local_file" "brouillon" {
+  for_each = toset(["devis", "relance"])
+  filename = "${path.module}/brouillons/${each.key}.txt"
+  content  = "a relire\n"
 }
+EOF
+terraform apply -auto-approve -input=false | grep -E "^Apply"
+```
 
-variable "droits" {
-  type    = string
-  default = "0644"
+```text
+Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
+```
+
+Replace the `resource` block with a `removed` block, with no other argument:
+
+```bash
+cat > brouillons.tf <<'EOF'
+removed {
+  from = local_file.brouillon
 }
+EOF
+terraform plan -input=false -out=retrait.plan | grep -E "^  # |^Plan"
+terraform show -json retrait.plan | jq -c '.resource_changes[] | {address, actions: .change.actions}'
+```
 
-resource "local_file" "config" {
-  filename        = "${path.module}/out/config.txt"
-  content         = var.note
-  file_permission = var.droits
+```text
+  # local_file.brouillon["devis"] will be destroyed
+  # (because local_file.brouillon is not in configuration)
+  # local_file.brouillon["relance"] will be destroyed
+  # (because local_file.brouillon is not in configuration)
+Plan: 0 to add, 0 to change, 2 to destroy.
+{"address":"local_file.archive","actions":["no-op"]}
+{"address":"local_file.brouillon[\"devis\"]","actions":["delete"]}
+{"address":"local_file.brouillon[\"relance\"]","actions":["delete"]}
+```
+
+The plan would destroy both files: with nothing more, a `removed` block
+destroys. Do not apply this plan. Add `destroy = false`:
+
+```bash
+cat > brouillons.tf <<'EOF'
+removed {
+  from = local_file.brouillon
 
   lifecycle {
-    ignore_changes = [content]
+    destroy = false
   }
 }
-```
-
-Note the syntax: `[content]`, without quotes. Try both attributes:
-
-```bash
-terraform apply -auto-approve
-terraform plan -var 'note=v2' -out=tf.plan
-terraform show -json tf.plan | jq -c '.resource_changes[] | select(.address=="local_file.config") | .change.actions'
+EOF
+terraform plan -input=false -out=retrait.plan | grep -E "^  # |^Plan"
+terraform show -json retrait.plan | jq -c '.resource_changes[] | {address, actions: .change.actions}'
 ```
 
 ```text
-["no-op"]
+Plan: 0 to add, 0 to change, 0 to destroy.
+{"address":"local_file.archive","actions":["no-op"]}
+{"address":"local_file.brouillon[\"devis\"]","actions":["forget"]}
+{"address":"local_file.brouillon[\"relance\"]","actions":["forget"]}
 ```
 
+The plan summary shows 0 everywhere and says nothing about the drafts. The
+JSON shows the `forget` action: Terraform will remove both drafts from its
+state without touching the files. Apply this plan and check:
+
 ```bash
-terraform plan -var 'droits=0600' -out=tf.plan
-terraform show -json tf.plan | jq -c '.resource_changes[] | select(.address=="local_file.config") | .change.actions'
+terraform apply -input=false retrait.plan | grep -E "^Apply"
+terraform state list; ls brouillons
 ```
 
 ```text
-["delete","create"]
+Apply complete! Resources: 0 added, 0 changed, 0 destroyed.
+local_file.archive
+devis.txt
+relance.txt
 ```
 
-The content change is absorbed (`no-op`), the permissions change goes through.
-Had you written `ignore_changes = all`, that second plan would be empty too: you
-would have blinded the whole resource. A deeper trap: `ignore_changes` compares
-the **configuration with state**, not with the real file. Changing the file by
-hand, outside Terraform, would not be absorbed.
+The drafts have left the state, the files are still there. Unlike
+`terraform state rm`, this removal goes through a plan you can review before
+applying it.
 
-## replace_triggered_by: replacing from a bare value
+## 🔄 Exercise 3: a destroy-time provisioner that no longer runs
 
-You want a resource replaced when `build` changes, without any of its attributes
-moving. First reflex, point at the variable:
-
-```hcl
-lifecycle {
-  replace_triggered_by = [var.build]
-}
-```
+A service writes a line to a log when it is destroyed, thanks to a
+`when = destroy` provisioner. Create it, then force its replacement:
 
 ```bash
-terraform validate
-```
+cat > service.tf <<'EOF'
+resource "terraform_data" "service" {
+  input = "v1"
 
-```text
-Error: Invalid reference in replace_triggered_by expression
-```
-
-`replace_triggered_by` only accepts **managed resources**, never a variable nor a
-local. The remedy is `terraform_data`, a built-in provider-less resource carrying
-the value and becoming referenceable:
-
-```hcl
-resource "terraform_data" "jeton" {
-  input = var.build
-}
-
-resource "local_file" "sceau" {
-  filename = "${path.module}/out/sceau.txt"
-  content  = "sceau"
-
-  lifecycle {
-    replace_triggered_by = [terraform_data.jeton]
+  provisioner "local-exec" {
+    when    = destroy
+    command = "echo arret-${self.output} >> journal.txt"
   }
 }
-```
-
-```bash
-terraform apply -auto-approve
-terraform plan -var 'build=2' -out=tf.plan
-terraform show -json tf.plan | jq -c '.resource_changes[] | select(.address=="local_file.sceau") | {actions: .change.actions, reason: .action_reason}'
+EOF
+terraform apply -auto-approve -input=false | grep -E "^Apply"
+terraform apply -auto-approve -input=false -replace=terraform_data.service | grep -oE "(Creating|Destroying)\.\.\."
+cat journal.txt
 ```
 
 ```text
-{"actions":["delete","create"],"reason":"replace_by_triggers"}
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+Destroying...
+Creating...
+arret-v1
 ```
 
-`action_reason: "replace_by_triggers"` is the exact signature: it is the only
-value proving a `replace_triggered_by`. Another one would betray a replacement
-coming from an attribute change.
+By default, Terraform destroys first, then creates. The provisioner ran and the
+log holds its line (`arret` means stop). Add `create_before_destroy` and
+replace the service a second time:
 
-## precondition and postcondition
+```bash
+cat > service.tf <<'EOF'
+resource "terraform_data" "service" {
+  input = "v1"
 
-Two checks also live in the `lifecycle` block. The `precondition` verifies an
-assumption **before** the action; the `postcondition` reads the result back
-through `self` **after** it. On our artefact, you could require a strictly
-positive build and a non-empty file:
-
-```hcl
   lifecycle {
     create_before_destroy = true
-
-    precondition {
-      condition     = var.build > 0
-      error_message = "build doit etre strictement positif."
-    }
-
-    postcondition {
-      condition     = length(self.content) > 0
-      error_message = "L'artefact ecrit est vide."
-    }
   }
+
+  provisioner "local-exec" {
+    when    = destroy
+    command = "echo arret-${self.output} >> journal.txt"
+  }
+}
+EOF
+terraform apply -auto-approve -input=false -replace=terraform_data.service | grep -oE "(Creating|Destroying)\.\.\."
+cat journal.txt
 ```
 
-`self` only exists in a postcondition: it is the only mechanism able to read the
-produced object back. The subject is explored in
-[validating a Terraform configuration's inputs](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/conditions-terraform/) (in French).
+```text
+Creating...
+Destroying...
+arret-v1
+```
 
-## Over to you
+The order is reversed: the new service exists before the old one goes away.
+The log, however, did not get a second line. With `create_before_destroy`,
+Terraform no longer runs destroy-time provisioners. If such a provisioner
+removes a machine from a load balancer or an inventory, that step no longer
+happens, without any error message.
 
-You can now read a replacement's order and cause in the JSON plan. The challenge
-applies these rules to another setting and checks every behaviour:
+## 🧹 Clean up
+
+Everything these exercises created lives in the scratch directory. Remove it.
+The last command counts the scratch directories left:
+
+```bash
+cd ~
+rm -rf ~/essai-cycle; ls -d ~/essai-* 2>/dev/null | wc -l
+```
+
+```text
+0
+```
+
+Then leave the lab session and reset the lab. `dsoxlab reset` copies the
+challenge starting files back into `challenge/work`. It asks you to confirm:
+answer `y`.
+
+```bash
+exit
+dsoxlab reset write-code-lifecycle
+dsoxlab check write-code-lifecycle
+```
+
+```text
+╭─── Result: write-code-lifecycle ───╮
+│  0 / 100 pts                       │
+│  ░░░░░░░░░░░░░░░░░░░░  0/10 tests  │
+╰────────────────────────────────────╯
+```
+
+0 out of 10: this is the expected result. The challenge is waiting for you,
+untouched.
+
+## 🎯 The challenge
+
+Your turn, on your own this time: add the right lifecycle rules to an
+application and its files, each one on the right resource, and prove it in the
+plan JSON.
 
 ```bash
 dsoxlab run write-code-lifecycle
-dsoxlab check write-code-lifecycle
-dsoxlab hint write-code-lifecycle
+dsoxlab challenge write-code-lifecycle
 ```
-
-| Rule | Effect | The trap |
-|---|---|---|
-| `create_before_destroy` | create before destroying | propagates towards **dependencies** |
-| `prevent_destroy` | rejects the destruction plan | bypassed by deleting the block |
-| `ignore_changes` | ignores an attribute | compares config and state, not reality |
-| `replace_triggered_by` | replaces when a target moves | refuses variables: go through `terraform_data` |
-| `precondition` / `postcondition` | validate at plan time | `self` only in a postcondition |
-
-Exam objective targeted: **2d** (Terraform Authoring and Operations
-Professional).
-
-Reference: [the Terraform lifecycle block](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/lifecycle-terraform/) (in French)

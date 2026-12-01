@@ -1,136 +1,260 @@
-# Le style guide : ce que la CI vérifie, et pourquoi
+# Ce que fmt corrige, renommer sans détruire, lire validate en JSON
 
-Un style guide ne se relit pas, il se **fait rejeter par une CI**. Les noms de
-fichiers ne changent rien au comportement de Terraform, donc les vérifier ne
-prouve rien ; ce qui prouve, c'est le code retour de `terraform fmt -check` et le
-JSON de `terraform validate`. Ce tutoriel parcourt les règles officielles sur
-des exemples **génériques** ; le challenge vous fera reprendre une configuration
-dégradée et la rendre conforme.
+La leçon présente le style guide officiel : nommage des fichiers et des
+ressources, ordre des arguments, commentaires, typage des variables et des
+outputs, `.gitignore`, et l'outillage `fmt` et `validate`. Ce cours vous fait
+voir ce que `terraform fmt` corrige et ce qu'il laisse, renommer une ressource
+déjà créée sans la détruire, et lire le verdict de `terraform validate` comme
+le ferait une CI.
 
-## Le nommage des fichiers, et ses exceptions
+Vous travaillez dans un répertoire d'essai de votre dossier personnel, avec le
+serveur d'une vitrine web. Le challenge porte sur une configuration
+d'application que vous rendrez conforme seul, à la fin.
 
-Terraform **concatène tous les `.tf`** d'un dossier : la découpe est une
-convention de lisibilité, sans effet technique... à deux exceptions près. Le
-style guide officiel recommande :
+Page associée : [Le style guide Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/style-guide-terraform/)
 
-- **`terraform.tf`** : le bloc `terraform` (`required_version`,
-  `required_providers`). Attention, le nom officiel est `terraform.tf`, pas
-  `versions.tf`.
-- **`providers.tf`** : tous les blocs `provider`.
-- **`variables.tf`** : toutes les variables, **en ordre alphabétique**.
-- **`main.tf`** : ressources et data sources.
-- **`outputs.tf`** : tous les outputs, **en ordre alphabétique**.
+## 🔧 Avant de commencer
 
-Les deux exceptions où le nom **a** un effet : les fichiers `*_override.tf` (et
-`override.tf`) sont chargés **en dernier** et fusionnés par-dessus le reste ; et
-un dépôt de module publié doit s'appeler `terraform-<PROVIDER>-<NOM>`.
-
-## Nommer une ressource
-
-Une ressource se nomme avec un **nom descriptif en snake_case**, sans répéter le
-type que l'adresse porte déjà :
-
-```hcl
-# bien : l'adresse est random_pet.serveur
-resource "random_pet" "serveur" {}
-
-# mal : camelCase, et le nom repete le type
-resource "random_pet" "randomPetServeur" {}
-```
-
-Le nom `this` pour la ressource unique d'un module est une convention
-**communautaire** répandue, mais le style guide officiel ne la mentionne pas :
-il demande seulement un nom descriptif.
-
-## L'ordre à l'intérieur d'un fichier, et d'une ressource
-
-Deux ordres officiels sont souvent inversés. D'abord, **les ressources
-dépendantes se déclarent APRÈS celles qu'elles référencent** (« let your code
-build on itself »), et **une data source avant la ressource qui la consomme**.
-
-Ensuite, à l'intérieur d'un bloc `resource`, l'ordre des paramètres est :
-
-1. `count` ou `for_each` (si présent) ;
-2. les arguments non-bloc de la ressource ;
-3. les arguments de type bloc ;
-4. un bloc `lifecycle` (si besoin) ;
-5. **`depends_on` en DERNIER** (si besoin).
-
-Beaucoup de guides placent `depends_on` en tête avec les autres meta-arguments :
-c'est l'inverse de la règle officielle.
-
-## Les commentaires : # est idiomatique
-
-HCL accepte `#`, `//` et `/* */`, mais la doc tranche : **seul `#` est
-idiomatique**, en une ligne comme en plusieurs. « The `//` and `/* */` comment
-syntaxes are not considered idiomatic. » Les deux autres ne survivent que par
-compatibilité ascendante.
-
-## Typer les variables ET les outputs
-
-Depuis Terraform 1.15, le style guide demande un **`type`** et une
-**`description`** sur chaque **output**, comme pour les variables. Le type n'est
-pas cosmétique : il documente le contrat et corrige les valeurs. Un output
-`type = number` dont la valeur vient d'un `terraform.tfvars` qui l'écrit `"3"`
-(entre guillemets) ressort en **nombre** :
-
-```hcl
-output "nombre_noeuds" {
-  type        = number
-  description = "Nombre de noeuds."
-  value       = var.nombre_noeuds
-}
-```
-
-L'ordre officiel des paramètres est `type`, `description`, `default`,
-`sensitive`, `validation` pour une variable ; `type`, `description`, `value`,
-`sensitive` pour un output.
-
-## Formater et valider, avant la CI
-
-Deux commandes, deux rôles distincts :
-
-- **`terraform fmt`** normalise l'indentation, aligne les `=`, espace les maps
-  inline. `terraform fmt -check` sort en **code 3** (pas 1) quand un fichier
-  n'est pas formaté.
-- **`terraform validate`** vérifie la cohérence interne et les **types**, mais
-  **ne** valide **pas** les valeurs auprès du provider et **n'**évalue **pas**
-  le state.
-
-Le linting va plus loin : Terraform n'a pas de linter intégré, la doc recommande
-**TFLint**. Et le bon endroit pour lancer `fmt` et `validate` est un **hook de
-pré-commit** Git, là où l'erreur se corrige le moins cher, avant même la CI.
-
-## Le .gitignore : le state dehors, le lock dedans
-
-C'est la seule règle du style guide dont l'oubli a des conséquences de sécurité
-immédiates. On **n'committe jamais** : le répertoire `.terraform/`, les fichiers
-`terraform.tfstate*`, `.terraform.tfstate.lock.info`, les plans sauvegardés par
-`-out`, et tout `.tfvars` sensible. On **committe** en revanche
-**`.terraform.lock.hcl`**, le fichier de verrouillage des versions de providers.
-
-<Aside type="caution" title="Le piège du .terraform*">
-Ignorer le répertoire par `.terraform/` (avec le slash) est correct. Écrire
-`.terraform*` (avec l'étoile) ignore **aussi** `.terraform.lock.hcl`, qui doit
-pourtant être committé. Le slash final restreint le motif au répertoire.
-</Aside>
-
-## À vous de jouer
-
-Vous savez que le bloc `terraform` va dans `terraform.tf`, que les ressources se
-nomment en snake_case sans répéter le type, que `depends_on` va en dernier, que
-`#` est le seul commentaire idiomatique, que les outputs se typent depuis la
-1.15, et qu'un `.gitignore` sort le state mais garde le lock. Le challenge vous
-fait reprendre une configuration dégradée, et les tests prouvent sa conformité
-par `fmt -check`, `validate` et le JSON.
+Lancez le lab :
 
 ```bash
 dsoxlab run write-code-style-guide
-dsoxlab check write-code-style-guide
-dsoxlab hint write-code-style-guide
 ```
 
-Sous-objectifs d'examen visés : **2a** (valider la configuration) et **2e**
-(typage des variables et outputs).
+Vous êtes maintenant dans `challenge/work`, le répertoire du challenge. N'y
+touchez pas pendant le cours. Ce cours utilise `jq` pour lire du JSON :
 
-Référence : [Le style guide Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/style-guide-terraform/)
+```bash
+jq --version
+```
+
+```text
+jq-1.7
+```
+
+Les sorties ont été relevées le 1er décembre 2026 avec Terraform 1.17.2 et
+jq 1.7.
+
+## 📐 Exercice 1 : ce que fmt corrige, et ce qu'il laisse
+
+Écrivez un fichier mal indenté, avec un commentaire `//` et un nom de
+ressource en camelCase :
+
+```bash
+mkdir -p ~/essai-style && cd ~/essai-style
+cat > main.tf <<'EOF'
+// serveur de la vitrine
+resource "terraform_data" "ServeurWeb" {
+    input = {
+        port = 8080
+        nom = "vitrine"
+    }
+}
+EOF
+terraform fmt -check; echo "code=$?"
+```
+
+```text
+main.tf
+code=3
+```
+
+`-check` ne modifie rien. Il liste les fichiers à reformater et sort en code 3,
+ce qui fait échouer une étape de CI. `-diff` montre les changements, puis les
+applique :
+
+```bash
+terraform fmt -diff
+```
+
+```text
+main.tf
+--- old/main.tf
++++ new/main.tf
+@@ -1,7 +1,7 @@
+ // serveur de la vitrine
+ resource "terraform_data" "ServeurWeb" {
+-    input = {
+-        port = 8080
+-        nom = "vitrine"
+-    }
++  input = {
++    port = 8080
++    nom  = "vitrine"
++  }
+ }
+```
+
+L'indentation passe à deux espaces et les `=` s'alignent. Relancez le contrôle
+et relisez le fichier :
+
+```bash
+terraform fmt -check; echo "code=$?"
+cat main.tf
+```
+
+```text
+code=0
+// serveur de la vitrine
+resource "terraform_data" "ServeurWeb" {
+  input = {
+    port = 8080
+    nom  = "vitrine"
+  }
+}
+```
+
+Le contrôle passe, mais le commentaire `//` et le nom `ServeurWeb` sont
+restés. `fmt` ne touche qu'aux espaces et à l'alignement. Le nommage et le
+style des commentaires restent à votre charge.
+
+## 🔀 Exercice 2 : renommer une ressource sans la détruire
+
+Créez le serveur, puis corrigez son nom en snake_case et passez le commentaire
+en `#` :
+
+```bash
+terraform init -input=false | grep successfully
+terraform apply -auto-approve -input=false | grep -E "^Apply"
+sed -i "s/\"ServeurWeb\"/\"vitrine\"/; s|^// serveur de la vitrine|# Serveur de la vitrine|" main.tf; head -2 main.tf
+terraform plan -input=false | grep -E "^  # |^Plan"
+```
+
+```text
+Terraform has been successfully initialized!
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+# Serveur de la vitrine
+resource "terraform_data" "vitrine" {
+  # terraform_data.ServeurWeb will be destroyed
+  # (because terraform_data.ServeurWeb is not in configuration)
+  # terraform_data.vitrine will be created
+Plan: 1 to add, 0 to change, 1 to destroy.
+```
+
+Pour Terraform, le nom fait partie de l'adresse. Changer le nom, c'est retirer
+une ressource et en déclarer une autre : il détruirait le serveur pour en
+créer un nouveau. Un bloc `moved` lui indique qu'il s'agit du même objet :
+
+```bash
+cat > moved.tf <<'EOF'
+moved {
+  from = terraform_data.ServeurWeb
+  to   = terraform_data.vitrine
+}
+EOF
+terraform plan -input=false | grep -E "^  # |^Plan"
+```
+
+```text
+  # terraform_data.ServeurWeb has moved to terraform_data.vitrine
+Plan: 0 to add, 0 to change, 0 to destroy.
+```
+
+Plus aucune destruction. Appliquez, puis lisez l'état :
+
+```bash
+terraform apply -auto-approve -input=false | grep -E "^Apply"; terraform state list
+```
+
+```text
+Apply complete! Resources: 0 added, 0 changed, 0 destroyed.
+terraform_data.vitrine
+```
+
+L'état ne connaît plus que la nouvelle adresse. Sur une configuration déjà
+déployée, une mise en conformité du nommage passe donc par un bloc `moved`
+pour chaque ressource renommée. Gardez ces blocs tant que d'autres copies de
+l'état, chez des collègues ou dans d'autres environnements, n'ont pas été
+appliquées.
+
+## 🧪 Exercice 3 : lire validate comme une CI
+
+Ajoutez un output qui lit un attribut qui n'existe pas :
+
+```bash
+cat > sortie.tf <<'EOF'
+output "port" {
+  value = terraform_data.vitrine.port
+}
+EOF
+terraform validate -json | jq -c '{valid, error_count, ligne: .diagnostics[0].range.start.line, resume: .diagnostics[0].summary}'
+terraform validate > /dev/null 2>&1; echo "code=$?"
+```
+
+```text
+{"valid":false,"error_count":1,"ligne":2,"resume":"Unsupported attribute"}
+code=1
+```
+
+`-json` donne le verdict, le nombre d'erreurs et la ligne fautive dans un
+format qu'un script peut lire. Le code de sortie 1 suffit à arrêter une CI.
+`terraform_data` range sa valeur dans `output`, pas dans un attribut `port`.
+Corrigez la référence, et ajoutez au passage une variable obligatoire :
+
+```bash
+cat > sortie.tf <<'EOF'
+variable "region" {
+  type = string
+}
+
+output "port" {
+  value = terraform_data.vitrine.output.port
+}
+EOF
+terraform validate | grep Success
+terraform plan -input=false 2>&1 | grep -E "^(Error|Plan)"
+```
+
+```text
+Success! The configuration is valid.
+Error: No value for required variable
+```
+
+`validate` accepte une configuration dont une variable obligatoire n'a pas de
+valeur, et le plan la refuse. `validate` contrôle le code : syntaxe, types
+déclarés, références. Il ne lit aucune valeur de variable. Une CI joue donc
+`validate`, puis un `plan` avec les vraies valeurs.
+
+## 🧹 Nettoyage
+
+Tout ce que ces exercices ont créé se trouve dans le répertoire d'essai.
+Supprimez-le. La dernière commande compte les répertoires d'essai qui
+restent :
+
+```bash
+cd ~
+rm -rf ~/essai-style; ls -d ~/essai-* 2>/dev/null | wc -l
+```
+
+```text
+0
+```
+
+Quittez ensuite la session du lab et remettez le lab à zéro. `dsoxlab reset`
+recopie les fichiers de départ du challenge dans `challenge/work`. Il vous
+demande de confirmer : répondez `y`.
+
+```bash
+exit
+dsoxlab reset write-code-style-guide
+dsoxlab check write-code-style-guide
+```
+
+```text
+╭─ Résultat : write-code-style-guide ─╮
+│  0 / 100 pts                        │
+│  ░░░░░░░░░░░░░░░░░░░░  0/10 tests   │
+╰─────────────────────────────────────╯
+```
+
+0 sur 10 : c'est le résultat attendu. Le challenge vous attend, intact.
+
+## 🎯 Le challenge
+
+À vous, seul cette fois : rendre conforme une configuration qui fonctionne
+mais que la CI refuserait, du formatage jusqu'au `.gitignore`.
+
+```bash
+dsoxlab run write-code-style-guide
+dsoxlab challenge write-code-style-guide
+```
