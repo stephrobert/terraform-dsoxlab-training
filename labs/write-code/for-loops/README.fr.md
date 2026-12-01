@@ -1,209 +1,251 @@
-# Transformer une collection avec les expressions for
+# Parcourir une liste avec son index, remodeler une map, indexer une liste d'objets
 
-Une **expression `for`** transforme une collection en une autre : filtrer,
-renommer, regrouper, croiser deux niveaux. C'est l'outil qui remplace le
-copier-coller quand une même donnée doit ressortir sous plusieurs formes. Ce
-tutoriel l'enseigne sur un exemple **jetable**, une poignée d'équipes, puis vous
-laisse l'appliquer à un autre catalogue dans le challenge.
+La leçon présente l'expression `for` : tuple ou object selon les délimiteurs,
+filtre `if`, groupement par ellipsis, boucles imbriquées, piège du splat sur
+une map, et `for_each` alimenté par un `for`. Ce cours vous fait pratiquer
+trois gestes qu'elle suppose acquis : parcourir une liste avec son index,
+changer les clés et les valeurs d'une map, et transformer une liste d'objets en
+map pour la donner à `for_each`.
 
-Tout se teste dans `terraform console`, sans écrire une seule ressource. C'est le
-réflexe à prendre : on éprouve l'expression, puis on l'écrit. Montez d'abord la
-donnée de travail dans un répertoire à part :
+Vous travaillez dans un répertoire d'essai de votre dossier personnel, avec des
+disques, des ports et des comptes. Le challenge porte sur un catalogue de
+serveurs, que vous filtrerez, regrouperez et aplatirez seul, à la fin.
 
-```hcl
-locals {
-  equipes = {
-    alpha = { pole = "produit", effectif = 4, competences = ["go", "k8s"] }
-    bravo = { pole = "produit", effectif = 6, competences = ["go"] }
-    delta = { pole = "data", effectif = 3, competences = [] }
-  }
-}
-```
+Page associée : [Les boucles for en Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/boucles-for-terraform/)
 
-```bash
-terraform console
-```
+## 🔧 Avant de commencer
 
-## Crochets ou accolades : tuple ou object
-
-C'est la distinction la plus importante du sujet, et elle décide de tout le
-reste. **Des crochets `[ ]` produisent un tuple, des accolades `{ }` produisent
-un object.** Terraform ne confond jamais les deux, et la fonction `type()` le
-montre :
-
-```hcl
-> type([for k, v in local.equipes : k])
-tuple([string, string, string])
-
-> type({for k, v in local.equipes : k => v.effectif})
-object({alpha: number, bravo: number, delta: number})
-```
-
-Retenez-le : la forme des délimiteurs dicte la forme du résultat. Un tuple est
-une suite ordonnée ; un object associe des clés à des valeurs. La syntaxe object
-porte une flèche `k => v` que le tuple n'a pas.
-
-## Filtrer une liste
-
-La forme la plus courante extrait une sous-liste. Entre crochets, on itère la
-map et on ne garde que les clés voulues :
-
-```hcl
-> [for k, v in local.equipes : k]
-[
-  "alpha",
-  "bravo",
-  "delta",
-]
-```
-
-L'ordre n'est pas un hasard : une expression `for` sur une map **itère les clés
-triées lexicalement**. Inutile de réordonner à la main. Une clause `if`, placée
-après l'expression, filtre l'itération :
-
-```hcl
-> [for k, v in local.equipes : k if v.pole == "produit"]
-[
-  "alpha",
-  "bravo",
-]
-```
-
-La condition voit les deux variables d'itération, la clé comme la valeur. On
-peut donc tout aussi bien filtrer sur la clé :
-
-```hcl
-> [for k, v in local.equipes : k if k != "delta"]
-[
-  "alpha",
-  "bravo",
-]
-```
-
-## Construire une map
-
-Avec des accolades et une flèche, la même itération produit un object. Ici, le
-nom de l'équipe devient la clé, l'effectif la valeur :
-
-```hcl
-> {for k, v in local.equipes : k => v.effectif}
-{
-  "alpha" = 4
-  "bravo" = 6
-  "delta" = 3
-}
-```
-
-## Regrouper avec l'ellipsis
-
-Que se passe-t-il quand deux entrées produisent la **même clé** ? Par défaut,
-Terraform refuse. `alpha` et `bravo` sont toutes deux du pôle `produit` :
-
-```hcl
-> {for k, v in local.equipes : v.pole => k}
-
-Error: Duplicate object key
-
-Two different items produced the key "produit" in this 'for' expression. If
-duplicates are expected, use the ellipsis (...) after the value expression to
-enable grouping by key.
-```
-
-Le message donne lui-même la parade : **l'ellipsis `...`** après l'expression de
-valeur active le mode groupement. Chaque clé porte alors la **liste** des
-valeurs, au lieu de les écraser :
-
-```hcl
-> {for k, v in local.equipes : v.pole => k...}
-{
-  "data" = [
-    "delta",
-  ]
-  "produit" = [
-    "alpha",
-    "bravo",
-  ]
-}
-```
-
-L'ellipsis n'existe qu'avec des accolades. L'appliquer à un tuple
-(`[for ... : k...]`) échoue avec « Grouping ellipsis (...) cannot be used when
-building a tuple » : grouper n'a de sens que par clé.
-
-## Le splat, et son piège sur une map
-
-Terraform propose une forme courte, le **splat `[*]`**, qui remplace un `for`
-simple sur une liste : `var.liste[*].id` équivaut à `[for o in var.liste : o.id]`.
-Pratique, tant qu'on l'applique à une liste.
-
-Sur une **map**, le splat devient un piège, parce qu'il **ne lève aucune
-erreur**. Il enveloppe la map entière dans un tuple d'un seul élément :
-
-```hcl
-> length(local.equipes[*])
-1
-```
-
-`1`, pas `3`. La configuration continue de valider, et casse plus loin, là où on
-attendait trois entrées. Une ressource pilotée par `for_each` étant elle-même
-une map, le splat lui est tout aussi inadapté. **Sur une map, écrivez toujours
-une expression `for` explicite**, jamais un splat.
-
-## Croiser deux niveaux : flatten
-
-Dès qu'il faut combiner deux dimensions, chaque équipe et chacune de ses
-compétences, on imbrique deux `for`. Le résultat est une liste de listes, qu'on
-aplatit avec `flatten` :
-
-```hcl
-> flatten([for k, v in local.equipes : [for comp in v.competences : "${k}:${comp}"]])
-[
-  "alpha:go",
-  "alpha:k8s",
-  "bravo:go",
-]
-```
-
-Remarquez `delta` : sa liste de compétences est vide, la boucle interne ne
-produit rien, et `flatten` l'absorbe naturellement. Aucune entrée `delta:` dans
-le résultat, sans une seule clause `if` pour l'exclure.
-
-## Valider une collection entière
-
-Combinée à `alltrue`, une expression `for` vérifie une propriété sur **chaque**
-élément d'une collection, ce qu'un test simple ne sait pas faire :
-
-```hcl
-> alltrue([for k, v in local.equipes : v.effectif > 0])
-true
-```
-
-C'est le motif pour valider une variable de type complexe : la fonction rend
-`true` seulement si la condition tient pour toutes les entrées.
-
-## Ce qu'une expression for ne sait pas faire
-
-Une expression `for` ne génère que des **valeurs de collection**. Elle **ne peut
-pas** produire des blocs de configuration imbriqués : pour répéter un bloc
-`ingress` ou `setting` à l'intérieur d'une ressource, c'est un bloc `dynamic`
-qu'il faut, pas un `for`. Confondre les deux est une impasse fréquente.
-
-## À vous de jouer
-
-Vous savez filtrer, construire une map, regrouper, aplatir, et éviter le splat
-sur une map. Le challenge applique tout cela à un autre catalogue, et vérifie
-chaque forme dans `terraform output -json` :
+Lancez le lab :
 
 ```bash
 dsoxlab run write-code-for-loops
-dsoxlab check write-code-for-loops
-dsoxlab hint write-code-for-loops
 ```
 
-Gardez le réflexe de la console : une expression `for` se valide en trois
-secondes avant d'entrer dans un `local`.
+Vous êtes maintenant dans `challenge/work`, le répertoire du challenge. N'y
+touchez pas pendant le cours. Les sorties ont été relevées le 1er décembre 2026
+avec Terraform 1.17.2 et le provider `hashicorp/local` 2.9.1.
 
-Sous-objectif d'examen visé : **2c** (Terraform Authoring and Operations
-Professional).
+## 🔢 Exercice 1 : une liste, son index et ses valeurs
 
-Référence : [Les expressions for en Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/boucles-for-terraform/)
+Déclarez une liste de disques dans un `local`, puis travaillez dans
+`terraform console`, qui évalue une expression sans rien créer :
+
+```bash
+mkdir -p ~/essai-boucles && cd ~/essai-boucles
+cat > main.tf <<'EOF'
+locals {
+  disques = ["ssd-systeme", "hdd-archives", "ssd-base"]
+}
+EOF
+echo '[for i, d in local.disques : "vd${substr("abc", i, 1)}=${d}"]' | terraform console
+```
+
+```text
+[
+  "vda=ssd-systeme",
+  "vdb=hdd-archives",
+  "vdc=ssd-base",
+]
+```
+
+Sur une liste, `for i, d` donne l'index (0, 1, 2) puis la valeur. Ici l'index
+choisit la lettre du nom de périphérique. Avec une seule variable, `for d`,
+vous n'obtenez que la valeur. Comparez maintenant les deux délimiteurs :
+
+```bash
+echo 'type([for d in local.disques : d])' | terraform console
+echo 'type({for d in local.disques : d => length(d)})' | terraform console
+```
+
+```text
+tuple([
+    string,
+    string,
+    string,
+])
+object({
+    hdd-archives: number,
+    ssd-base: number,
+    ssd-systeme: number,
+})
+```
+
+Les crochets produisent un tuple, les accolades avec `=>` un object, dont les
+clés sont ici les noms des disques. La valeur peut être n'importe quelle
+expression, y compris un ternaire :
+
+```bash
+echo '{for d in local.disques : d => startswith(d, "ssd") ? "rapide" : "standard"}' | terraform console
+```
+
+```text
+{
+  "hdd-archives" = "standard"
+  "ssd-base" = "rapide"
+  "ssd-systeme" = "rapide"
+}
+```
+
+Chaque disque garde sa place dans le résultat, avec une valeur calculée. Un
+ternaire choisit une valeur. Il ne retire aucun élément.
+
+## 🔁 Exercice 2 : changer les clés et les valeurs d'une map
+
+Sur une map, `for nom, p` donne la clé puis la valeur, et l'une comme l'autre
+se transforment. Déclarez des ports internes :
+
+```bash
+cat > ports.tf <<'EOF'
+locals {
+  ports_internes = {
+    web = 80
+    api = 8080
+    adm = 9000
+  }
+}
+EOF
+echo '{for nom, p in local.ports_internes : upper(nom) => p + 30000}' | terraform console
+```
+
+```text
+{
+  "ADM" = 39000
+  "API" = 38080
+  "WEB" = 30080
+}
+```
+
+Les clés passent en majuscules, les ports sont décalés de 30000. Inversez
+maintenant la map, pour retrouver un service à partir de son port :
+
+```bash
+echo '{for nom, p in local.ports_internes : p => nom}' | terraform console
+echo 'join(",", [for nom, p in local.ports_internes : "${nom}:${p}"])' | terraform console
+```
+
+```text
+{
+  "80" = "web"
+  "8080" = "api"
+  "9000" = "adm"
+}
+"adm:9000,api:8080,web:80"
+```
+
+Les clés d'un object sont toujours des chaînes : le port 80 devient `"80"`.
+L'inversion ne marche que si chaque valeur est unique. La deuxième commande
+produit une liste de chaînes que `join` réunit en une seule ligne. L'ordre suit
+les clés triées, `adm`, `api` puis `web`, et non l'ordre de déclaration.
+
+## 📦 Exercice 3 : donner une liste d'objets à for_each
+
+Les comptes arrivent sous forme de liste d'objets. Passez-les à `for_each`
+par une expression `for` entre crochets :
+
+```bash
+cat > comptes.tf <<'EOF'
+variable "comptes" {
+  type = list(object({
+    login  = string
+    groupe = string
+  }))
+  default = [
+    { login = "alice", groupe = "ops" },
+    { login = "bruno", groupe = "dev" },
+    { login = "chloe", groupe = "ops" },
+  ]
+}
+
+resource "local_file" "compte" {
+  for_each = [for c in var.comptes : c]
+  filename = "${path.module}/comptes/${each.key}.txt"
+  content  = "groupe=${each.value.groupe}\n"
+}
+EOF
+terraform init -input=false | grep -E "Installed|successfully"
+terraform plan -input=false 2>&1 | sed -n '/^Error/,$p'
+```
+
+```text
+- Installed hashicorp/local v2.9.1 (signed by HashiCorp)
+Terraform has been successfully initialized!
+Error: Invalid for_each argument
+
+  on comptes.tf line 14, in resource "local_file" "compte":
+  14:   for_each = [for c in var.comptes : c]
+    ├────────────────
+    │ var.comptes is list of object with 3 elements
+
+The given "for_each" argument value is unsuitable: the "for_each" argument
+must be a map, or set of strings, and you have provided a value of type
+tuple.
+```
+
+Des crochets donnent un tuple, et `for_each` n'en veut pas : il lui faut une
+clé par instance. Construisez une map dont la clé est le login :
+
+```bash
+sed -i 's/for_each = \[for c in var.comptes : c\]/for_each = { for c in var.comptes : c.login => c }/' comptes.tf
+grep for_each comptes.tf
+terraform apply -auto-approve -input=false | grep -E "^Apply"
+terraform state list
+cat comptes/chloe.txt
+```
+
+```text
+  for_each = { for c in var.comptes : c.login => c }
+Apply complete! Resources: 3 added, 0 changed, 0 destroyed.
+local_file.compte["alice"]
+local_file.compte["bruno"]
+local_file.compte["chloe"]
+groupe=ops
+```
+
+Chaque compte est adressé par son login, et `each.value` est l'objet complet.
+Retirer `bruno` de la liste ne touchera que `compte["bruno"]`, alors qu'un
+index numérique aurait décalé `chloe`. Choisissez pour clé un attribut unique
+et stable : un login, pas un nom d'affichage qui peut changer.
+
+## 🧹 Nettoyage
+
+Tout ce que ces exercices ont créé se trouve dans le répertoire d'essai.
+Supprimez-le. La dernière commande compte les répertoires d'essai qui
+restent :
+
+```bash
+cd ~
+rm -rf ~/essai-boucles; ls -d ~/essai-* 2>/dev/null | wc -l
+```
+
+```text
+0
+```
+
+Quittez ensuite la session du lab et remettez le lab à zéro. `dsoxlab reset`
+recopie les fichiers de départ du challenge dans `challenge/work`. Il vous
+demande de confirmer : répondez `y`.
+
+```bash
+exit
+dsoxlab reset write-code-for-loops
+dsoxlab check write-code-for-loops
+```
+
+```text
+╭─ Résultat : write-code-for-loops ─╮
+│  0 / 100 pts                      │
+│  ░░░░░░░░░░░░░░░░░░░░  0/9 tests  │
+╰───────────────────────────────────╯
+```
+
+0 sur 9 : c'est le résultat attendu. Le challenge vous attend, intact.
+
+## 🎯 Le challenge
+
+À vous, seul cette fois : tirer d'un catalogue de serveurs quatre résultats et
+un ensemble de fiches, en filtrant, en regroupant et en aplatissant.
+
+```bash
+dsoxlab run write-code-for-loops
+dsoxlab challenge write-code-for-loops
+```

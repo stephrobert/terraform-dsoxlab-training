@@ -1,183 +1,280 @@
-# Ajouter une instance sans détruire les autres
+# Une map d'objets, deux refus de for_each, une ressource comme collection
 
-Le vrai sujet de `for_each` n'est pas sa syntaxe, c'est ce qu'il **évite**. Avec
-`count`, insérer une entrée au milieu d'une liste décale tous les index suivants,
-et Terraform détruit puis recrée des ressources qui n'avaient aucune raison de
-bouger. En production, c'est une coupure.
+La leçon présente `for_each`, `each.key` et `each.value`, ses quatre
+contraintes, l'adressage par clé, le splat qui ne marche plus et la migration
+depuis `count`. Ce cours vous fait parcourir une map d'objets, provoquer les
+deux refus que la plupart des tutoriels passent sous silence (un set de nombres
+et une valeur sensible), et donner une ressource `for_each` comme collection à
+une autre.
 
-Ce tutoriel enseigne le mécanisme sur un exemple **jetable** : une poignée de
-buckets de logs. Le challenge, lui, vous fera migrer un autre décor de `count`
-vers `for_each` sans rien casser. Le lab tourne sur `random`, sans cloud.
+Vous travaillez dans un répertoire d'essai de votre dossier personnel, avec des
+environnements, des ports et des badges matérialisés par des fichiers. Le
+challenge porte sur une liste de services déjà en production, que vous
+migrerez seul, à la fin.
 
-## Prérequis
+Page associée : [for_each en Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/for-each-terraform/)
 
-- `terraform` sur le PATH, version **1.1 ou plus récente** (les blocs `moved`
-  n'existent pas avant).
-- Un accès réseau pour le premier `terraform init`.
+## 🔧 Avant de commencer
 
-## Pourquoi count est fragile
-
-`count` adresse les instances par **position** : `[0]`, `[1]`, `[2]`. Cette
-position n'a aucun sens métier, elle dépend uniquement de l'ordre de la liste.
-Montez deux buckets :
-
-```hcl
-variable "buckets" {
-  type    = list(string)
-  default = ["app", "audit"]
-}
-
-resource "random_pet" "bucket" {
-  count  = length(var.buckets)
-  length = 2
-}
-```
-
-Après `apply`, l'état les nomme par rang :
-
-```bash
-terraform state list
-```
-
-```text
-random_pet.bucket[0]
-random_pet.bucket[1]
-```
-
-Insérez un bucket en première position et tout glisse : ce qui était `[0]`
-devient `[1]`, ce qui était `[1]` devient `[2]`. Terraform ne voit pas un
-décalage, il voit que l'instance `[0]` doit maintenant porter d'autres valeurs.
-Il la **modifie ou la remplace**, en cascade.
-
-## for_each adresse par clé
-
-`for_each` remplace la position par une **clé stable**. L'instance de `app`
-s'appelle `["app"]`, et gardera ce nom quelle que soit sa place dans la liste :
-
-```hcl
-resource "random_pet" "bucket" {
-  for_each = toset(var.buckets)
-  length   = 2
-}
-```
-
-Deux contraintes que Terraform impose :
-
-- `for_each` accepte une **map** ou un **set de chaînes**, jamais une liste. D'où
-  le `toset()`.
-- Les clés doivent être **connues au moment du plan**. Une clé dérivée d'un
-  attribut de ressource non encore créée fait échouer le plan.
-
-Dans le corps de la ressource, `count.index` laisse la place à `each.key` et
-`each.value`.
-
-## Migrer sans détruire : les blocs moved
-
-Passer de `count` à `for_each` change l'**adresse** des instances dans l'état.
-Sans rien d'autre, Terraform conclut que les anciennes adresses ont disparu et
-que de nouvelles apparaissent : il détruit et recrée tout. Le bloc `moved`
-déclare le réadressage :
-
-```hcl
-moved {
-  from = random_pet.bucket[0]
-  to   = random_pet.bucket["app"]
-}
-
-moved {
-  from = random_pet.bucket[1]
-  to   = random_pet.bucket["audit"]
-}
-```
-
-Trois propriétés en font la bonne méthode, préférable à `terraform state mv` :
-
-- il est **versionné** avec le code et revu en revue de code,
-- il est **rejoué automatiquement** par toute l'équipe et par la CI,
-- il est **déclaratif** : personne n'a à se souvenir d'exécuter une commande.
-
-La documentation officielle recommande de **conserver** les blocs `moved` :
-les supprimer est un changement cassant pour ceux qui n'ont pas encore appliqué.
-
-## Lire la preuve dans le plan JSON
-
-Un réadressage réussi se voit dans le plan, et c'est ce que les tests vérifient :
-
-```bash
-terraform plan -out=tfplan
-terraform show -json tfplan | jq -c '.resource_changes[] | {address, previous_address, actions: .change.actions}'
-```
-
-```text
-{"address":"random_pet.bucket[\"app\"]","previous_address":"random_pet.bucket[0]","actions":["no-op"]}
-{"address":"random_pet.bucket[\"audit\"]","previous_address":"random_pet.bucket[1]","actions":["no-op"]}
-```
-
-Deux signatures à connaître :
-
-- `"actions": ["no-op"]` accompagné d'un **`previous_address`** : la ressource a
-  changé d'adresse sans être touchée. C'est le résultat recherché.
-- `"actions": ["delete", "create"]` : la ressource est **remplacée**. Le
-  réadressage a échoué.
-
-## Le splat trompeur sur for_each
-
-Un dernier piège, qui apparaît dans beaucoup de tutoriels, souvent mal décrit. La
-syntaxe splat `ressource[*].attribut` est conçue pour les **listes**. Sur une
-ressource pilotée par `for_each`, qui est une **map**, elle ne lève pourtant
-aucune erreur : elle emballe silencieusement la map dans un tableau à un seul
-élément.
-
-```bash
-echo 'random_pet.bucket[*]' | terraform console
-```
-
-```text
-[
-  {
-    "app" = { "id" = "relaxed-griffon", ... }
-    "audit" = { "id" = "enough-boa", ... }
-  },
-]
-```
-
-La map entière devient l'unique élément d'une liste. Du coup, `[*].id` cherche un
-attribut `id` sur ce tableau et rend une **liste vide**, sans un mot
-d'avertissement. C'est plus dangereux qu'une erreur franche : le plan passe, et
-votre output est faux.
-
-La bonne forme est une expression `for` :
-
-```hcl
-output "noms" {
-  value = { for cle, r in random_pet.bucket : cle => r.id }
-}
-```
-
-```text
-{
-  "app" = "relaxed-griffon"
-  "audit" = "enough-boa"
-}
-```
-
-Si vous tenez à une liste plutôt qu'à une map, `values(random_pet.bucket)[*].id`
-fonctionne, parce que `values()` transforme d'abord la map en liste.
-
-## À vous de jouer
-
-Vous savez migrer de `count` vers `for_each` sans casser l'existant, et lire la
-preuve dans le plan. Le challenge vous attend sur un autre décor : la
-configuration livrée est **correcte et déjà appliquée**, rien n'est troué. C'est
-son architecture qu'il faut changer, sans détruire.
+Lancez le lab :
 
 ```bash
 dsoxlab run write-code-for-each
-dsoxlab check write-code-for-each
-dsoxlab hint write-code-for-each
 ```
 
-Sous-objectif d'examen visé : **2d** (Terraform Authoring and Operations
-Professional), les meta-arguments.
+Vous êtes maintenant dans `challenge/work`, le répertoire du challenge. N'y
+touchez pas pendant le cours. Ce cours utilise `jq` pour lire du JSON :
 
-Référence : [for_each Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/for-each-terraform/)
+```bash
+jq --version
+```
+
+```text
+jq-1.7
+```
+
+Les sorties ont été relevées le 1er décembre 2026 avec Terraform 1.17.2, les
+providers `hashicorp/local` 2.9.1 et `hashicorp/random` 3.9.1, et jq 1.7.
+
+## 🗺️ Exercice 1 : parcourir une map d'objets
+
+Chaque environnement a son nombre de réplicas et son mode debug. Une map
+d'objets porte les deux, et `each.value` donne accès à chaque attribut :
+
+```bash
+mkdir -p ~/essai-environnements && cd ~/essai-environnements
+cat > main.tf <<'EOF'
+variable "environnements" {
+  type = map(object({
+    replicas = number
+    debug    = bool
+  }))
+  default = {
+    dev     = { replicas = 1, debug = true }
+    recette = { replicas = 2, debug = true }
+    prod    = { replicas = 4, debug = false }
+  }
+}
+
+resource "local_file" "config" {
+  for_each = var.environnements
+  filename = "${path.module}/conf/${each.key}.env"
+  content  = "REPLICAS=${each.value.replicas}\nDEBUG=${each.value.debug}\n"
+}
+EOF
+terraform init -input=false | grep -E "Installed|successfully"
+terraform apply -auto-approve -input=false | grep -E "^Apply"
+terraform state list
+cat conf/prod.env
+```
+
+```text
+- Installed hashicorp/local v2.9.1 (signed by HashiCorp)
+Terraform has been successfully initialized!
+Apply complete! Resources: 3 added, 0 changed, 0 destroyed.
+local_file.config["dev"]
+local_file.config["prod"]
+local_file.config["recette"]
+REPLICAS=4
+DEBUG=false
+```
+
+`each.key` donne le nom de l'environnement, `each.value.replicas` et
+`each.value.debug` ses réglages. Passez la recette à 3 réplicas, sans toucher
+aux autres :
+
+```bash
+terraform plan -input=false -var 'environnements={dev={replicas=1,debug=true},recette={replicas=3,debug=true},prod={replicas=4,debug=false}}' | grep -E "^  #|^Plan"
+```
+
+```text
+  # local_file.config["recette"] must be replaced
+Plan: 1 to add, 0 to change, 1 to destroy.
+```
+
+Seule l'instance `recette` change. Elle est remplacée et non modifiée parce
+que le provider `local` recrée un fichier dont le contenu change. `dev` et
+`prod` ne bougent pas : chaque instance est rattachée à sa clé.
+
+## 🚫 Exercice 2 : un set de nombres, une valeur sensible
+
+`for_each` accepte une map ou un set de **chaînes**. Essayez un set de ports :
+
+```bash
+cat > ports.tf <<'EOF'
+resource "local_file" "port" {
+  for_each = toset([8080, 8443])
+  filename = "${path.module}/ports/${each.key}.txt"
+  content  = "ouvert\n"
+}
+EOF
+terraform plan -input=false 2>&1 | sed -n '/^Error/,$p'
+```
+
+```text
+Error: Invalid for_each set argument
+
+  on ports.tf line 2, in resource "local_file" "port":
+   2:   for_each = toset([8080, 8443])
+
+The given "for_each" argument value is unsuitable: "for_each" supports maps
+and sets of strings, but you have provided a set containing type number.
+```
+
+Convertissez chaque port en chaîne avec une expression `for` :
+
+```bash
+sed -i 's/toset(\[8080, 8443\])/toset([for p in [8080, 8443] : tostring(p)])/' ports.tf
+grep for_each ports.tf
+terraform plan -input=false 2>&1 | grep -E "^(Error|Plan)"
+```
+
+```text
+  for_each = toset([for p in [8080, 8443] : tostring(p)])
+Plan: 2 to add, 0 to change, 0 to destroy.
+```
+
+Deuxième refus : une variable marquée `sensitive`. Déclarez une liste
+d'équipes sensible et parcourez-la :
+
+```bash
+cat > equipes.tf <<'EOF'
+variable "equipes" {
+  type      = set(string)
+  default   = ["ops", "dev"]
+  sensitive = true
+}
+
+resource "local_file" "equipe" {
+  for_each = var.equipes
+  filename = "${path.module}/equipes/${each.key}.txt"
+  content  = "membre\n"
+}
+EOF
+terraform plan -input=false 2>&1 | sed -n '/^Error/,$p'
+```
+
+```text
+Error: Invalid for_each argument
+
+  on equipes.tf line 8, in resource "local_file" "equipe":
+   8:   for_each = var.equipes
+    ├────────────────
+    │ var.equipes has a sensitive value
+
+Sensitive values, or values derived from sensitive values, cannot be used as
+for_each arguments. If used, the sensitive value could be exposed as a
+resource instance key.
+```
+
+Les clés de `for_each` apparaissent dans les adresses, donc dans chaque plan :
+une valeur sensible y serait exposée. Marquer une variable `sensitive` par
+prudence peut donc casser une configuration qui marchait. Retirez ce fichier :
+
+```bash
+rm equipes.tf
+```
+
+## 🔗 Exercice 3 : une ressource comme collection
+
+Créez un nom aléatoire par environnement, puis un badge par nom. La seconde
+ressource prend directement la première comme collection :
+
+```bash
+cat > identites.tf <<'EOF'
+resource "random_pet" "nom" {
+  for_each = var.environnements
+  length   = 2
+}
+
+resource "local_file" "badge" {
+  for_each = random_pet.nom
+  filename = "${path.module}/badges/${each.key}.txt"
+  content  = "${each.key}=${each.value.id}\n"
+}
+
+output "noms" {
+  value = values(random_pet.nom)[*].id
+}
+EOF
+terraform init -input=false | grep -E "Installed|successfully"
+terraform apply -auto-approve -input=false | grep -E "^Apply"
+terraform state list | grep -E "badge|random"
+```
+
+```text
+- Installed hashicorp/random v3.9.1 (signed by HashiCorp)
+Terraform has been successfully initialized!
+Apply complete! Resources: 8 added, 0 changed, 0 destroyed.
+local_file.badge["dev"]
+local_file.badge["prod"]
+local_file.badge["recette"]
+random_pet.nom["dev"]
+random_pet.nom["prod"]
+random_pet.nom["recette"]
+```
+
+Les 8 ressources sont les 3 noms, les 3 badges et les 2 ports de l'exercice 2.
+Les badges reprennent les clés des noms. Dans `badge`, `each.value` est
+l'instance `random_pet` entière, d'où `each.value.id`. Les deux ressources
+partagent donc leurs clés sans les répéter, et un environnement ajouté à la
+variable crée son nom et son badge ensemble. Lisez un badge et comptez les
+noms :
+
+```bash
+cat badges/prod.txt
+terraform output -json noms | jq length
+```
+
+```text
+prod=desired-snail
+3
+```
+
+Le nom est tiré au hasard : le vôtre sera différent. L'output passe par
+`values()`, qui transforme la map d'instances en liste. Sur cette liste, le
+splat `[*].id` redevient valide.
+
+## 🧹 Nettoyage
+
+Tout ce que ces exercices ont créé se trouve dans le répertoire d'essai.
+Supprimez-le. La dernière commande compte les répertoires d'essai qui
+restent :
+
+```bash
+cd ~
+rm -rf ~/essai-environnements; ls -d ~/essai-* 2>/dev/null | wc -l
+```
+
+```text
+0
+```
+
+Quittez ensuite la session du lab et remettez le lab à zéro. `dsoxlab reset`
+recopie les fichiers de départ du challenge dans `challenge/work`. Il vous
+demande de confirmer : répondez `y`.
+
+```bash
+exit
+dsoxlab reset write-code-for-each
+dsoxlab check write-code-for-each
+```
+
+```text
+╭─ Résultat : write-code-for-each ──╮
+│  0 / 100 pts                      │
+│  ░░░░░░░░░░░░░░░░░░░░  0/9 tests  │
+╰───────────────────────────────────╯
+```
+
+0 sur 9 : c'est le résultat attendu. Le challenge vous attend, intact.
+
+## 🎯 Le challenge
+
+À vous, seul cette fois : ajouter un service au milieu d'une liste déjà en
+production, sans détruire ni recréer ceux qui tournent.
+
+```bash
+dsoxlab run write-code-for-each
+dsoxlab challenge write-code-for-each
+```

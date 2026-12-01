@@ -1,182 +1,270 @@
-# Generate blocks, and know when not to
+# Generate source blocks, rename the iterator, read a label error
 
-A **`dynamic`** block builds nested blocks from a collection, wherever the
-provider's schema exposes a repeatable block. It is the tool when the **number**
-of blocks comes from a variable rather than from typing. But it has a wall: it
-cannot generate a **meta-argument** block such as `lifecycle`. This tutorial
-teaches both faces on a **throwaway** example, a bundle of files, then the
-challenge has you apply it to a cloud-init document.
+The lesson presents the `dynamic` block: its label, its `for_each`, its
+`content`, the filter that belongs in the `for_each`, `iterator`, the `key` trap
+on a set, nesting and the meta-argument wall. This course makes you generate
+the files of an archive from a map, rename the iteration variable, see what
+`key` is worth on a set, and read the error produced by a label that matches no
+block.
 
-The example rests on `archive_file`, whose `source` block is repeatable and runs
-locally, with no cloud:
+You work in a scratch directory in your home directory, with the
+`hashicorp/archive` provider. The challenge is about a cloud-init
+configuration, which you will generate on your own, at the end.
 
-```hcl
-terraform {
-  required_providers {
-    archive = { source = "hashicorp/archive", version = "~> 2.4" }
-  }
-}
+Related lesson: [Dynamic blocks](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/blocs-dynamiques/) (in French)
+
+## 🔧 Before you start
+
+Start the lab:
+
+```bash
+dsoxlab run write-code-dynamic-blocks
 ```
 
-## A dynamic block repeats a provider block
+You are now in `challenge/work`, the challenge directory. Leave it alone during
+the course. This course uses `jq` to read JSON:
 
-The principle: replace several identical blocks with a single `dynamic` block
-generating them. Its **`for_each`** supplies the collection, its **`content`**
-block describes the block to produce, and an iteration variable, named after the
-block by default, gives access to the current element.
+```bash
+jq --version
+```
 
-```hcl
-locals {
-  entrees = {
-    "config.yaml" = "cle: valeur\n"
-    "notes.txt"   = "rien a signaler\n"
+```text
+jq-1.7
+```
+
+The outputs were captured on 1 December 2026 with Terraform 1.17.2, the
+`hashicorp/archive` 2.8.1 provider and jq 1.7.
+
+## 📦 Exercise 1: one source block per file
+
+The `archive_file` data source builds a zip. Each file in the zip is a `source`
+block. Generate these blocks from a name → content map:
+
+```bash
+mkdir -p ~/essai-dynamiques && cd ~/essai-dynamiques
+cat > main.tf <<'EOF'
+variable "fichiers" {
+  type = map(string)
+  default = {
+    "LISEZMOI.txt" = "Paquet de configuration\n"
+    "app.conf"     = "port=8080\n"
+    "logs.conf"    = "niveau=info\n"
   }
 }
 
-data "archive_file" "bundle" {
+data "archive_file" "paquet" {
   type        = "zip"
-  output_path = "${path.module}/bundle.zip"
+  output_path = "${path.module}/paquet.zip"
 
   dynamic "source" {
-    for_each = local.entrees
+    for_each = var.fichiers
     content {
       filename = source.key
       content  = source.value
     }
   }
 }
-```
 
-The `dynamic "source"` block generates as many `source` blocks as the map has
-entries. The iteration variable carries the block's name, `source`, and gives
-`source.key` (the key) and `source.value` (the value). After an `apply`:
-
-```bash
-terraform output nb_fichiers   # length(...source)
+output "contenu_du_zip" {
+  value = [for s in data.archive_file.paquet.source : s.filename]
+}
+EOF
+terraform init -input=false | grep -E "Installed|successfully"
+terraform apply -auto-approve -input=false | sed -n '/^Outputs:/,$p'
 ```
 
 ```text
-2
+- Installed hashicorp/archive v2.8.1 (signed by HashiCorp)
+Terraform has been successfully initialized!
+Outputs:
+
+contenu_du_zip = [
+  "LISEZMOI.txt",
+  "logs.conf",
+  "app.conf",
+]
 ```
 
-Two entries in the map, two `source` blocks generated.
-
-## Filtering happens in for_each, never in content
-
-This is the most frequent mistake. To include only some of the elements, filter
-**the collection** with a `for` expression, inside `for_each`:
-
-```hcl
-dynamic "source" {
-  for_each = { for k, v in local.entrees : k => v if length(v) > 0 }
-  content {
-    filename = source.key
-    content  = source.value
-  }
-}
-```
-
-Putting an `if` inside the `content` is pointless: the block is already decided
-at that stage. The number of blocks is settled upstream, on the collection.
-
-## Renaming the iteration variable with iterator
-
-By default, the variable carries the block's name. When a nested block has the
-**same name as its parent**, or for readability, the **`iterator`** argument
-renames it:
-
-```hcl
-dynamic "source" {
-  for_each = local.entrees
-  iterator = fichier
-  content {
-    filename = fichier.key
-    content  = fichier.value
-  }
-}
-```
-
-`terraform validate` accepts it, and the `content` now reaches `fichier.key` and
-`fichier.value`. That is the only way to tell two levels apart when one `dynamic`
-contains another of the same name.
-
-## The .key trap on a set
-
-`for_each` accepts a map or a **set**. On a set there is a documented subtlety:
-**`key` is identical to `value`**, and should not be used.
-
-```hcl
-locals {
-  lignes = toset(["alpha", "bravo"])
-}
-
-dynamic "source" {
-  for_each = local.lignes
-  content {
-    filename = "${source.key}.txt"
-    content  = source.value
-  }
-}
-```
+Three entries, three `source` blocks. The iteration variable is named after the
+label, `source`, hence `source.key` and `source.value`. The files do not come
+out in key order. The provider schema tells you why:
 
 ```bash
-terraform output noms
+terraform providers schema -json | jq -r '.provider_schemas["registry.terraform.io/hashicorp/archive"].data_source_schemas.archive_file.block.block_types.source.nesting_mode'
 ```
 
 ```text
-["alpha.txt", "bravo.txt"]
+set
 ```
 
-Here `source.key` is `"alpha"` then `"bravo"`, exactly like `source.value`: on a
-set, the two are conflated. Use `source.value`, and keep `source.key` for maps,
-where the key has a meaning of its own.
+The provider stores these blocks in a set, which has no order. Do not rely on
+the order of generated blocks when the schema says `set`. The number of blocks,
+on the other hand, follows the variable:
 
-## The wall: dynamic does not generate a meta-argument block
+```bash
+terraform apply -auto-approve -input=false -var 'fichiers={"app.conf"="port=9090\n"}' | sed -n '/^Outputs:/,$p'
+```
 
-A `dynamic` repeats a **provider** block (`source`, `ingress`, `setting`). It
-**cannot** generate a meta-argument block such as `lifecycle` or `provisioner`,
-because Terraform must process those blocks **before** evaluating any
-expression. Those blocks are always written literally.
+```text
+Outputs:
 
-If you try a `dynamic` on a block the context does not expect, the message names
-the **label** aimed at, never the word `dynamic`:
+contenu_du_zip = [
+  "app.conf",
+]
+```
 
-```hcl
-dynamic "reglage" {
-  for_each = [1]
-  content { option = reglage.value }
+One entry, one block. Now rename the iteration variable with `iterator`, and
+replace `source.` with `f.` in the `content`:
+
+```bash
+sed -i -e 's/for_each = var.fichiers/for_each = var.fichiers\n    iterator = f/' -e 's/filename = source.key/filename = f.key/' -e 's/content  = source.value/content  = f.value/' main.tf
+sed -n '/dynamic/,/^  }/p' main.tf
+terraform apply -auto-approve -input=false | grep -E "^(Apply|Error)"
+terraform output -json contenu_du_zip
+```
+
+```text
+  dynamic "source" {
+    for_each = var.fichiers
+    iterator = f
+    content {
+      filename = f.key
+      content  = f.value
+    }
+  }
+Apply complete! Resources: 0 added, 0 changed, 0 destroyed.
+["LISEZMOI.txt","logs.conf","app.conf"]
+```
+
+The result is the same. `iterator` becomes essential when two nested `dynamic`
+blocks share the same label: without it, both iteration variables would have
+the same name.
+
+## 🔁 Exercise 2: key on a set
+
+Now generate an archive of notes from a set of days:
+
+```bash
+cat > notes.tf <<'EOF'
+data "archive_file" "notes" {
+  type        = "zip"
+  output_path = "${path.module}/notes.zip"
+
+  dynamic "source" {
+    for_each = toset(["lundi", "mardi"])
+    content {
+      filename = "${source.key}.txt"
+      content  = "note du ${source.value}"
+    }
+  }
 }
+
+output "notes" {
+  value = { for s in data.archive_file.notes.source : s.filename => s.content }
+}
+EOF
+terraform apply -auto-approve -input=false | sed -n '/^notes/,$p'
+```
+
+```text
+notes = {
+  "lundi.txt" = "note du lundi"
+  "mardi.txt" = "note du mardi"
+}
+```
+
+On a set, `source.key` and `source.value` hold the same string. It works, but
+`key` suggests a separate key that does not exist. Keep `key` for maps, where
+the key carries its own information, and write `source.value` on a set.
+
+## 🧱 Exercise 3: a label that matches no block
+
+The label of a `dynamic` must be the exact name of a block in the schema. Make
+a typo, `sources` instead of `source`:
+
+```bash
+cat > erreur.tf <<'EOF'
+data "archive_file" "faute" {
+  type        = "zip"
+  output_path = "${path.module}/faute.zip"
+
+  dynamic "sources" {
+    for_each = var.fichiers
+    content {
+      filename = sources.key
+      content  = sources.value
+    }
+  }
+}
+EOF
+terraform plan -input=false 2>&1 | sed -n '/^Error/,$p'
 ```
 
 ```text
 Error: Unsupported block type
-Blocks of type "reglage" are not expected here.
+
+  on erreur.tf line 5, in data "archive_file" "faute":
+   5:   dynamic "sources" {
+
+Blocks of type "sources" are not expected here.
 ```
 
-Remember that message: it is the one you will see if you put a `dynamic` on a
-non-existent block, or on a meta-argument. The challenge has you hit it with a
-`dynamic "lifecycle"`, precisely to make you write the `lifecycle` block by hand.
+The message does not mention `dynamic`: it says a `sources` block has no
+business here, as if you had written it by hand. It is the same message for a
+typo, for a block this provider does not expose, or for a meta-argument. When
+it shows up on a `dynamic`, compare the label with the resource schema. Remove
+the faulty file:
 
-## To be used sparingly
+```bash
+rm erreur.tf
+terraform plan -input=false 2>&1 | grep -E "^(Error|No changes)"
+```
 
-A `dynamic` makes a configuration harder to read than a series of literal
-blocks. The official documentation advises against it for simple cases: keep it
-for blocks whose **number** really depends on a variable. A block that never
-varies, such as a common header, stays literal.
+```text
+No changes. Your infrastructure matches the configuration.
+```
 
-## Over to you
+## 🧹 Clean up
 
-You can now generate blocks, filter in the `for_each`, rename with `iterator`,
-and recognise the meta-argument wall. The challenge applies all of it to a
-cloud-init document, with a booby-trapped `dynamic "lifecycle"` to dismantle:
+Everything these exercises created lives in the scratch directory. Remove it.
+The last command counts the scratch directories left:
+
+```bash
+cd ~
+rm -rf ~/essai-dynamiques; ls -d ~/essai-* 2>/dev/null | wc -l
+```
+
+```text
+0
+```
+
+Then leave the lab session and reset the lab. `dsoxlab reset` copies the
+challenge starting files back into `challenge/work`. It asks you to confirm:
+answer `y`.
+
+```bash
+exit
+dsoxlab reset write-code-dynamic-blocks
+dsoxlab check write-code-dynamic-blocks
+```
+
+```text
+╭─ Result: write-code-dynamic-blocks ─╮
+│  0 / 100 pts                        │
+│  ░░░░░░░░░░░░░░░░░░░░  0/8 tests    │
+╰─────────────────────────────────────╯
+```
+
+0 out of 8: this is the expected result. The challenge is waiting for you,
+untouched.
+
+## 🎯 The challenge
+
+Your turn, on your own this time: generate the parts of a cloud-init
+configuration from a variable, keep literal what never varies, and get out of a
+dead end on a block that `dynamic` cannot produce.
 
 ```bash
 dsoxlab run write-code-dynamic-blocks
-dsoxlab check write-code-dynamic-blocks
-dsoxlab hint write-code-dynamic-blocks
+dsoxlab challenge write-code-dynamic-blocks
 ```
-
-Exam objective targeted: **2d** (Terraform Authoring and Operations
-Professional).
-
-Reference: [dynamic blocks in Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/blocs-dynamiques/) (in French)

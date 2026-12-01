@@ -1,212 +1,256 @@
-# count, for_each et le piège de l'index positionnel
+# Un count connu au plan, un module multiplié, un count ajouté sans rien détruire
 
-Les meta-arguments **`count`** et **`for_each`** créent plusieurs instances d'une
-même ressource. Ils se ressemblent, mais un détail les sépare et cause des
-destructions parasites : `count` indexe ses instances par un **entier**,
-`for_each` par une **clé**. Ce tutoriel montre la différence sur un exemple
-**jetable** de panneaux, le piège du décalage d'index, le `count` conditionnel,
-et la migration `count` vers `for_each` sans rien détruire. Le challenge, lui,
-vous fera choisir le bon meta-argument sur un autre cas.
+La leçon présente `count`, l'adressage par index, le splat, le piège du
+décalage d'index, la migration vers `for_each` et le `count` conditionnel. Elle
+cite aussi trois cas sans les faire pratiquer : un `count` qui dépend d'une
+valeur inconnue au plan, un `count` posé sur un module, et l'ajout de
+`count = 1` à une ressource déjà créée. Ce cours vous les fait jouer.
 
-La preuve se lit toujours dans le **plan JSON** (`terraform show -json`), jamais
-dans la sortie humaine, qui se lit trop vite.
+Vous travaillez dans un répertoire d'essai de votre dossier personnel, avec des
+disques, des volumes et un journal matérialisés par des fichiers. Le challenge
+porte sur des services, des workers et un rapport, que vous traiterez seul, à
+la fin.
 
-## count : un nombre de copies, indexées par entier
+Page associée : [count en Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/count-terraform/)
 
-`count = N` crée `N` instances identiques, adressées `ressource.nom[0]`,
-`ressource.nom[1]`, etc. L'index courant est `count.index`, et il démarre à
-**0** :
+## 🔧 Avant de commencer
 
-```hcl
-resource "local_file" "copie" {
-  count    = 3
-  filename = "${path.module}/copie-${count.index}.txt"
-  content  = "exemplaire ${count.index}\n"
-}
-```
-
-`count` attend une valeur **connue avant l'apply** : elle ne peut pas dépendre
-d'un attribut qui n'existe qu'une fois la ressource créée.
-
-## for_each : une instance par clé
-
-`for_each` prend une **map** ou un **set**, et crée une instance par élément,
-adressée par la **clé** : `ressource.nom["nord"]`. Dans le bloc, `each.key`
-donne la clé courante et `each.value` la valeur :
-
-```hcl
-resource "local_file" "panneau" {
-  for_each = toset(["nord", "sud", "est"])
-  filename = "${path.module}/panneau-${each.key}.txt"
-  content  = "zone ${each.key}\n"
-}
-```
-
-Un même bloc ne peut pas porter les deux : `count` **et** `for_each` ensemble
-lèvent `Error: Invalid combination of "count" and "for_each"`.
-
-## Le piège : l'index positionnel de count
-
-Voici la raison d'être de tout ce tutoriel. Avec `count`, l'identité d'une
-instance est sa **position**. Retirez un élément du **milieu** d'une liste, et
-tout ce qui suit **se décale d'un cran**. Terraform ne voit pas « un élément a
-disparu », il voit « l'instance à cet index a changé de contenu ».
-
-```hcl
-variable "zones" {
-  type    = list(string)
-  default = ["nord", "sud", "est"]
-}
-
-resource "local_file" "borne" {
-  count    = length(var.zones)
-  filename = "${path.module}/borne-${var.zones[count.index]}.txt"
-  content  = "zone=${var.zones[count.index]}\n"
-}
-```
-
-Appliquez avec les trois zones, puis retirez `sud` (celle du milieu). Le plan
-JSON est sans appel :
-
-```bash
-terraform plan -out=tfplan -var 'zones=["nord","est"]'
-terraform show -json tfplan | jq -c '.resource_changes[] | {address, actions: .change.actions}'
-```
-
-```json
-{"address":"local_file.borne[0]","actions":["no-op"]}
-{"address":"local_file.borne[1]","actions":["delete","create"]}
-{"address":"local_file.borne[2]","actions":["delete"]}
-```
-
-`borne[1]` (qui portait `sud`) est **détruite et recréée** avec `est`, et
-`borne[2]` est **détruite**. Retirer une zone en a fait recréer une autre. Sur
-un fichier, c'est indolore ; sur une base de données ou un volume, c'est un
-incident.
-
-## for_each n'a pas ce piège
-
-Les mêmes zones, mais keyées par nom. Retirez `sud` : Terraform ne touche que
-`sud`, parce que l'identité est la **clé**, pas la position.
-
-```hcl
-resource "local_file" "borne" {
-  for_each = toset(var.zones)
-  filename = "${path.module}/borne-${each.key}.txt"
-  content  = "zone=${each.key}\n"
-}
-```
-
-```json
-{"address":"local_file.borne[\"nord\"]","actions":["no-op"]}
-{"address":"local_file.borne[\"sud\"]","actions":["delete"]}
-{"address":"local_file.borne[\"est\"]","actions":["no-op"]}
-```
-
-D'où la règle officielle : `count` quand les instances sont **interchangeables**
-(un nombre de copies identiques) ; `for_each` dès qu'elles ont une **identité
-propre** que l'ajout ou le retrait de l'une ne doit pas déplacer.
-
-## count conditionnel : 0 ou 1 instance
-
-Le seul usage vraiment courant de `count` reste le **on/off** : une ressource
-présente ou absente selon un booléen, avec le pattern `count = condition ? 1 : 0`.
-
-```hcl
-variable "affichage" {
-  type    = bool
-  default = false
-}
-
-resource "local_file" "banniere" {
-  count    = var.affichage ? 1 : 0
-  filename = "${path.module}/banniere.txt"
-  content  = "promo\n"
-}
-```
-
-À `false`, aucune instance n'existe. Passer de 0 à 1 crée `banniere[0]` et **ne
-détruit rien d'autre** : c'est un mythe tenace que « count 0 vers 1 » détruirait
-les voisins.
-
-Pour exposer l'attribut d'une ressource qui a 0 ou 1 instance, la liste splat
-`banniere[*].id` a une longueur 0 ou 1. La fonction **`one()`** la réduit à une
-valeur unique, ou `null` si elle est vide :
-
-```hcl
-output "banniere_id" {
-  value = one(local_file.banniere[*].id)
-}
-```
-
-Une sortie dont la valeur est `null` est simplement **omise** de
-`terraform output`, ce qui est le comportement attendu quand l'affichage est
-désactivé.
-
-## Migrer de count vers for_each sans rien détruire
-
-C'est le point qui sépare l'usage débutant de l'usage professionnel. Vous avez
-appliqué une ressource en `count`, vous voulez passer à `for_each` pour tuer le
-piège de l'index. Changer le bloc **sans précaution** détruit tout et recrée
-tout : les adresses passent de `borne[0]` à `borne["nord"]`, et Terraform ne
-devine pas la correspondance.
-
-Le bloc **`moved`** la lui donne :
-
-```hcl
-resource "local_file" "borne" {
-  for_each = toset(var.zones)
-  filename = "${path.module}/borne-${each.key}.txt"
-  content  = "zone=${each.key}\n"
-}
-
-moved {
-  from = local_file.borne[0]
-  to   = local_file.borne["nord"]
-}
-
-moved {
-  from = local_file.borne[1]
-  to   = local_file.borne["sud"]
-}
-
-moved {
-  from = local_file.borne[2]
-  to   = local_file.borne["est"]
-}
-```
-
-Le plan devient **entièrement no-op**, et chaque changement d'adresse est tracé
-dans le JSON par `previous_address` :
-
-```bash
-terraform show -json tfplan | jq -c '.resource_changes[] | {address, prev: .previous_address, actions: .change.actions}'
-```
-
-```json
-{"address":"local_file.borne[\"nord\"]","prev":"local_file.borne[0]","actions":["no-op"]}
-```
-
-Un cas plus simple se gère **tout seul** depuis les versions récentes : ajouter
-`count = 1` à une ressource qui n'en avait pas migre `borne` vers `borne[0]`
-sans destruction (`# ... has moved to ...`, `0 to destroy`). Mais dès qu'il faut
-deviner des **clés**, comme pour `for_each`, le bloc `moved` est obligatoire.
-
-## À vous de jouer
-
-Vous savez que `count` indexe par entier et `for_each` par clé, que le décalage
-d'index de `count` recrée les instances suivantes, que `count = cond ? 1 : 0`
-avec `one()` gère l'optionnel, et que `moved` migre sans détruire. Le challenge
-vous fait choisir le bon meta-argument pour chaque ressource, et les tests
-prouvent le comportement dans le plan JSON, y compris le non-piège au retrait.
+Lancez le lab :
 
 ```bash
 dsoxlab run write-code-count
-dsoxlab check write-code-count
-dsoxlab hint write-code-count
 ```
 
-Sous-objectifs d'examen visés : **4b** (Terraform Associate, meta-arguments) et
-la migration par `moved` du niveau Professional.
+Vous êtes maintenant dans `challenge/work`, le répertoire du challenge. N'y
+touchez pas pendant le cours. Les sorties ont été relevées le 1er décembre 2026
+avec Terraform 1.17.2 et les providers `hashicorp/local` 2.9.1 et
+`hashicorp/random` 3.9.1.
 
-Référence : [count et for_each en Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/count-terraform/)
+## 🎲 Exercice 1 : un count que Terraform ne peut pas prévoir
+
+Le nombre de disques est tiré au hasard par une ressource `random_integer` :
+
+```bash
+mkdir -p ~/essai-compteurs && cd ~/essai-compteurs
+cat > tirage.tf <<'EOF'
+resource "random_integer" "nb_disques" {
+  min = 1
+  max = 3
+}
+
+resource "local_file" "disque" {
+  count    = random_integer.nb_disques.result
+  filename = "${path.module}/disques/disque-${count.index}.img"
+  content  = "vide\n"
+}
+EOF
+terraform init -input=false | grep successfully
+terraform version | grep provider
+terraform plan -input=false 2>&1 | sed -n '/^Error/,$p'
+```
+
+```text
+Terraform has been successfully initialized!
++ provider registry.terraform.io/hashicorp/local v2.9.1
++ provider registry.terraform.io/hashicorp/random v3.9.1
+Error: Invalid count argument
+
+  on tirage.tf line 7, in resource "local_file" "disque":
+   7:   count    = random_integer.nb_disques.result
+
+The "count" value depends on resource attributes that cannot be determined
+until apply, so Terraform cannot predict how many instances will be created.
+To work around this, use the -target argument to first apply only the
+resources that the count depends on.
+```
+
+Le tirage n'a lieu qu'à l'apply, et le plan doit savoir combien d'instances il
+crée. Le message propose `-target`, qui contourne le problème en appliquant en
+deux fois. La vraie correction est de fonder `count` sur une valeur connue au
+plan, comme une variable :
+
+```bash
+cat > tirage.tf <<'EOF'
+variable "nb_disques" {
+  type    = number
+  default = 2
+}
+
+resource "local_file" "disque" {
+  count    = var.nb_disques
+  filename = "${path.module}/disques/disque-${count.index}.img"
+  content  = "vide\n"
+}
+EOF
+terraform apply -auto-approve -input=false | grep -E "^Apply"
+terraform state list
+```
+
+```text
+Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
+local_file.disque[0]
+local_file.disque[1]
+```
+
+## 🧩 Exercice 2 : trois instances d'un module
+
+`count` se pose aussi sur un bloc `module`. Écrivez un petit module local qui
+crée une étiquette de volume et expose son chemin :
+
+```bash
+mkdir -p modules/volume
+cat > modules/volume/main.tf <<'EOF'
+variable "nom" {
+  type = string
+}
+
+resource "local_file" "etiquette" {
+  filename = "${path.root}/volumes/${var.nom}.txt"
+  content  = "volume=${var.nom}\n"
+}
+
+output "chemin" {
+  value = local_file.etiquette.filename
+}
+EOF
+```
+
+Appelez-le trois fois avec `count`, et exposez les trois chemins par un splat
+sur le module :
+
+```bash
+cat > volumes.tf <<'EOF'
+module "volume" {
+  source = "./modules/volume"
+  count  = 3
+  nom    = "vol-${count.index}"
+}
+
+output "chemins_volumes" {
+  value = module.volume[*].chemin
+}
+EOF
+terraform init -input=false | grep successfully
+terraform apply -auto-approve -input=false | sed -n '/^Apply/,$p'
+terraform state list | grep module
+```
+
+```text
+Terraform has been successfully initialized!
+Apply complete! Resources: 3 added, 0 changed, 0 destroyed.
+
+Outputs:
+
+chemins_volumes = [
+  "./volumes/vol-0.txt",
+  "./volumes/vol-1.txt",
+  "./volumes/vol-2.txt",
+]
+module.volume[0].local_file.etiquette
+module.volume[1].local_file.etiquette
+module.volume[2].local_file.etiquette
+```
+
+Un nouveau module demande un `init`. L'index se place sur le module,
+`module.volume[1]`, et chaque instance porte sa propre copie des ressources du
+module. Le splat `module.volume[*].chemin` lit un output de chaque instance,
+comme `ressource[*].attribut` le fait pour une ressource.
+
+## ➕ Exercice 3 : ajouter count à une ressource existante
+
+Créez un journal sans `count` :
+
+```bash
+cat > journal.tf <<'EOF'
+resource "local_file" "journal" {
+  filename = "${path.module}/journal.log"
+  content  = "demarrage\n"
+}
+EOF
+terraform apply -auto-approve -input=false | grep -E "^Apply"
+```
+
+```text
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+```
+
+Son adresse est `local_file.journal`. Ajoutez-lui `count = 1`, qui la fait
+passer à `local_file.journal[0]` :
+
+```bash
+sed -i 's|^resource "local_file" "journal" {|resource "local_file" "journal" {\n  count    = 1|' journal.tf
+cat journal.tf
+terraform plan -input=false | grep -E "has moved|^Plan"
+```
+
+```text
+resource "local_file" "journal" {
+  count    = 1
+  filename = "${path.module}/journal.log"
+  content  = "demarrage\n"
+}
+  # local_file.journal has moved to local_file.journal[0]
+Plan: 0 to add, 0 to change, 0 to destroy.
+```
+
+L'adresse change, et pourtant rien n'est détruit : Terraform fait le lien seul
+entre `journal` et `journal[0]`, sans bloc `moved`. Appliquez :
+
+```bash
+terraform apply -auto-approve -input=false | grep -E "^Apply"
+terraform state list | grep journal
+```
+
+```text
+Apply complete! Resources: 0 added, 0 changed, 0 destroyed.
+local_file.journal[0]
+```
+
+Ce déplacement automatique ne vaut que pour ce cas, une adresse sans index
+vers l'index 0. Quand il faut deviner une clé, comme en passant à `for_each`,
+Terraform ne fait plus le lien seul.
+
+## 🧹 Nettoyage
+
+Tout ce que ces exercices ont créé se trouve dans le répertoire d'essai.
+Supprimez-le. La dernière commande compte les répertoires d'essai qui
+restent :
+
+```bash
+cd ~
+rm -rf ~/essai-compteurs; ls -d ~/essai-* 2>/dev/null | wc -l
+```
+
+```text
+0
+```
+
+Quittez ensuite la session du lab et remettez le lab à zéro. `dsoxlab reset`
+recopie les fichiers de départ du challenge dans `challenge/work`. Il vous
+demande de confirmer : répondez `y`.
+
+```bash
+exit
+dsoxlab reset write-code-count
+dsoxlab check write-code-count
+```
+
+```text
+╭─── Résultat : write-code-count ───╮
+│  0 / 100 pts                      │
+│  ░░░░░░░░░░░░░░░░░░░░  0/8 tests  │
+╰───────────────────────────────────╯
+```
+
+0 sur 8 : c'est le résultat attendu. Le challenge vous attend, intact.
+
+## 🎯 Le challenge
+
+À vous, seul cette fois : constater le décalage d'index sur une liste de
+services, migrer sans rien détruire, et choisir pour chaque ressource le bon
+moyen d'en créer plusieurs, ou aucune.
+
+```bash
+dsoxlab run write-code-count
+dsoxlab challenge write-code-count
+```
