@@ -35,7 +35,7 @@ import subprocess
 
 import pytest
 
-from conftest import exiger_workdir, message, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "hcp-terraform-policy-as-code"
@@ -105,18 +105,20 @@ def sorties() -> dict:
     exiger_workdir(WORKDIR, LAB_ID)
 
     init = _tf("init", "-input=false", "-no-color")
-    assert init.returncode == 0, message(
-        en=f"`terraform init` failed.\n{init.stderr[-1000:]}",
-        fr=f"`terraform init` a échoué.\n{init.stderr[-1000:]}",
-    )
+    if init.returncode != 0:
+        return EtapeEnEchec(message(
+            en=f"`terraform init` failed.\n{init.stderr[-1000:]}",
+            fr=f"`terraform init` a échoué.\n{init.stderr[-1000:]}",
+        ))
 
     applique = _tf("apply", "-auto-approve", "-input=false", "-no-color")
-    assert applique.returncode == 0, message(
-        en=f"`terraform apply` failed.\n\nThe configuration does not compute: a "
-        f"`???` remains, or an expression does not hold.\n{applique.stderr[-1200:]}",
-        fr=f"`terraform apply` a échoué.\n\nLa configuration ne calcule pas : un "
-        f"`???` subsiste, ou une expression ne tient pas.\n{applique.stderr[-1200:]}",
-    )
+    if applique.returncode != 0:
+        return EtapeEnEchec(message(
+            en=f"`terraform apply` failed.\n\nThe configuration does not compute: a "
+            f"`???` remains, or an expression does not hold.\n{applique.stderr[-1200:]}",
+            fr=f"`terraform apply` a échoué.\n\nLa configuration ne calcule pas : un "
+            f"`???` subsiste, ou une expression ne tient pas.\n{applique.stderr[-1200:]}",
+        ))
 
     proc = _tf("output", "-json")
     proc.check_returncode()

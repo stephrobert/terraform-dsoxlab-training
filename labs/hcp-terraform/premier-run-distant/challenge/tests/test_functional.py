@@ -42,7 +42,7 @@ from typing import Any
 
 import pytest
 
-from conftest import exiger_workdir, message, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "hcp-terraform-premier-run-distant"
@@ -134,6 +134,9 @@ def _tf(*args: str, cwd: Path) -> subprocess.CompletedProcess[str]:
     )
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def plateforme(jeton: str) -> dict:
     """Les sorties de `plateforme/`. Le ménage est dans `cleanup.yaml`."""
@@ -142,8 +145,7 @@ def plateforme(jeton: str) -> dict:
 
     proc = _tf("output", "-json", cwd=repertoire)
     if proc.returncode != 0 or not proc.stdout.strip() or proc.stdout.strip() == "{}":
-        pytest.fail(
-            message(
+        return EtapeEnEchec(message(
             en=f"`{PLATEFORME}/` was not applied.\n\nFill in your "
             "organisation in `organisation.auto.tfvars`, complete the `???`, "
             "then:\n\n    cd plateforme && terraform init && terraform apply\n\n"
@@ -152,8 +154,7 @@ def plateforme(jeton: str) -> dict:
             "organisation dans `organisation.auto.tfvars`, complétez les `???`, "
             "puis :\n\n    cd plateforme && terraform init && terraform apply\n\n"
             f"{proc.stderr[-600:]}",
-        )
-        )
+        ))
 
     return {c: v["value"] for c, v in json.loads(proc.stdout).items()}
 
@@ -161,27 +162,28 @@ def plateforme(jeton: str) -> dict:
 @pytest.fixture(scope="module")
 def workspace(plateforme: dict, jeton: str) -> dict:
     """Le workspace, tel que l'API le décrit."""
+    if isinstance(plateforme, EtapeEnEchec):
+        return plateforme
     organisation = plateforme.get("organisation")
     nom = plateforme.get("workspace")
-    assert organisation and nom, message(
-        en=f"`{PLATEFORME}/` does not return the expected outputs: {sorted(plateforme)}",
-        fr=f"`{PLATEFORME}/` ne rend pas les sorties attendues : {sorted(plateforme)}",
-    )
+    if not (organisation and nom):
+        return EtapeEnEchec(message(
+            en=f"`{PLATEFORME}/` does not return the expected outputs: {sorted(plateforme)}",
+            fr=f"`{PLATEFORME}/` ne rend pas les sorties attendues : {sorted(plateforme)}",
+        ))
 
     try:
         reponse = _api(f"/organizations/{organisation}/workspaces/{nom}", jeton)
     except urllib.error.HTTPError as erreur:
         if erreur.code == 404:
-            pytest.fail(
-                message(
+            return EtapeEnEchec(message(
                 en=f"The workspace `{nom}` does not exist in organisation "
                 f"`{organisation}`.\n\nThe local outputs describe it, but "
                 "the API does not know it: did the apply really succeed?",
                 fr=f"Le workspace `{nom}` n'existe pas dans l'organisation "
                 f"`{organisation}`.\n\nLes sorties locales le décrivent, mais "
                 "l'API ne le connaît pas : l'apply a-t-il vraiment abouti ?",
-            )
-            )
+            ))
         raise
     return reponse["data"]
 
@@ -308,6 +310,8 @@ def test_la_variable_du_workspace_existe_et_est_sensible(
 # ---------------------------------------------------------------------------
 @pytest.fixture(scope="module")
 def runs(workspace: dict, jeton: str) -> list[dict]:
+    if isinstance(workspace, EtapeEnEchec):
+        return workspace
     return _api(f"/workspaces/{workspace['id']}/runs", jeton).get("data", [])
 
 

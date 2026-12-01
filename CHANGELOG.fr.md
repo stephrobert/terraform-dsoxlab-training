@@ -28,10 +28,14 @@ changements du catalogue, et l'unité qui compte est le lab.
   `modules-*`, les huit labs `state-*`, `getting-started-cli-terraform`,
   `getting-started-declarative-vs-imperative` et
   `getting-started-terraform-vs-opentofu`, et les vingt autres labs
-  `write-code-*`. Les 21 autres labs concernés sont listés dans
-  `tests/test_etape_en_echec_nommee.py`, qui refuse
-  toute nouvelle fixture appelant `pytest.fail` et joue chaque lab repris
-  contre un faux `terraform` qui refuse tout : aucune erreur admise.
+  `write-code-*`, les six labs `environments-*`, les neuf labs
+  `hcp-terraform-*`, `getting-started-providers-resources-data-sources` et
+  `getting-started-terraform-project-structure`. Les 19 autres labs concernés
+  sont listés dans `tests/test_etape_en_echec_nommee.py`, qui refuse toute
+  nouvelle fixture appelant `pytest.fail` **ou contenant un `assert`** (un
+  assert qui échoue dans une fixture est la même erreur de préparation), et
+  joue chaque lab repris contre un faux `terraform` qui refuse tout : aucune
+  erreur admise.
 - `modules-module-anti-patterns` : au point de départ, deux tests
   affichaient un `'module_calls'` brut (un `KeyError`) au lieu d'un message.
   Ils disent désormais que le projet n'appelle encore aucun module.

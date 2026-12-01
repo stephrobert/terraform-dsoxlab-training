@@ -42,7 +42,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "getting-started-terraform-project-structure"
@@ -95,10 +95,11 @@ def _tf(*args: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]
 def joue() -> Path:
     exiger_workdir(WORKDIR, LAB_ID)
     init = _tf("init", "-input=false", "-no-color")
-    assert init.returncode == 0, message(
-        en=f"`terraform init` failed.\n{init.stderr[-1000:]}",
-        fr=f"`terraform init` a échoué.\n{init.stderr[-1000:]}",
-    )
+    if init.returncode != 0:
+        return EtapeEnEchec(message(
+            en=f"`terraform init` failed.\n{init.stderr[-1000:]}",
+            fr=f"`terraform init` a échoué.\n{init.stderr[-1000:]}",
+        ))
     return WORKDIR
 
 

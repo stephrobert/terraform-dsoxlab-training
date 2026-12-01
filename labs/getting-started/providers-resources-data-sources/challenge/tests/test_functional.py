@@ -30,7 +30,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "getting-started-providers-resources-data-sources"
@@ -57,27 +57,35 @@ def joue() -> Path:
     exiger_workdir(WORKDIR, LAB_ID)
 
     init = _tf("init", "-input=false", "-no-color")
-    assert init.returncode == 0, message(
-        en="`terraform init` failed.\n\nThe `required_providers` block is "
-        "probably incomplete: `init` can install nothing as long as it does not "
-        f"know what.\n\n{init.stderr[-1000:]}",
-        fr="`terraform init` a échoué.\n\nLe bloc `required_providers` est "
-        "probablement incomplet : `init` ne peut rien installer tant qu'il ne "
-        f"sait pas quoi.\n\n{init.stderr[-1000:]}",
-    )
+    if init.returncode != 0:
+        return EtapeEnEchec(message(
+            en="`terraform init` failed.\n\nThe `required_providers` block is "
+            "probably incomplete: `init` can install nothing as long as it does not "
+            f"know what.\n\n{init.stderr[-1000:]}",
+            fr="`terraform init` a échoué.\n\nLe bloc `required_providers` est "
+            "probablement incomplet : `init` ne peut rien installer tant qu'il ne "
+            f"sait pas quoi.\n\n{init.stderr[-1000:]}",
+        ))
 
     applique = _tf("apply", "-auto-approve", "-input=false", "-no-color")
-    assert applique.returncode == 0, message(
-        en=f"`terraform apply` failed.\n{applique.stderr[-1000:]}",
-        fr=f"`terraform apply` a échoué.\n{applique.stderr[-1000:]}",
-    )
+    if applique.returncode != 0:
+        return EtapeEnEchec(message(
+            en=f"`terraform apply` failed.\n{applique.stderr[-1000:]}",
+            fr=f"`terraform apply` a échoué.\n{applique.stderr[-1000:]}",
+        ))
     return WORKDIR
 
 
 @pytest.fixture(scope="module")
 def etat(joue: Path) -> dict:
+    if isinstance(joue, EtapeEnEchec):
+        return joue
     proc = _tf("show", "-json")
-    proc.check_returncode()
+    if proc.returncode != 0:
+        return EtapeEnEchec(message(
+            en=f"`terraform show -json` failed.\n{proc.stderr[-1000:]}",
+            fr=f"`terraform show -json` a échoué.\n{proc.stderr[-1000:]}",
+        ))
     return json.loads(proc.stdout)
 
 

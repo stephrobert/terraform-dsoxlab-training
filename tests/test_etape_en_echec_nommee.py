@@ -16,8 +16,12 @@ test, avec son message.
 Ce que ce fichier tient
 -----------------------
 
-1. Aucune fixture d'un lab n'appelle `pytest.fail`, directement ou par une
-   fonction du même fichier. Les labs pas encore repris sont listés dans
+1. Aucune fixture d'un lab n'appelle `pytest.fail` ni ne contient d'`assert`,
+   directement ou par une fonction du même fichier : un assert qui échoue dans
+   une fixture est la même erreur de préparation (élargi le 2026-12-01, quand
+   il a révélé 16 labs que le seul `pytest.fail` laissait passer). Une fonction
+   auxiliaire lève `EtapeEnEchec`, la fixture qui l'appelle la rattrape et la
+   renvoie. Les labs pas encore repris sont listés dans
    `RESTANTS` : la liste ne peut que rétrécir. Un lab qui en sort sans être
    repris, ou un lab repris qui y reste, fait échouer le test.
 2. Chaque lab repris, joué contre un faux `terraform` qui refuse tout, ne sort
@@ -39,7 +43,7 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 LABS = REPO / "labs"
 
-#: Labs dont une fixture lève encore `pytest.fail`, par chemin sous labs/.
+#: Labs dont une fixture lève encore `pytest.fail` ou contient un `assert`, par chemin sous labs/
 #: À reprendre par lots ; un lab repris se retire d'ici.
 RESTANTS = frozenset({
     "aws/backend-s3-remote-state",
@@ -48,32 +52,48 @@ RESTANTS = frozenset({
     "aws/launch-template-autoscaling",
     "aws/provider-aws-first-ec2",
     "aws/sg-subnet-instance",
-    "environments/monorepo-vs-repo-per-stack",
-    "environments/per-environment-variables",
-    "environments/separate-environments",
-    "environments/terraform-in-automation",
-    "environments/when-to-use-workspaces",
-    "environments/workspace",
+    "certifications/associate/mock-004",
+    "certifications/professional/capstone1-resource-lifecycle",
+    "certifications/professional/capstone2-dynamic-config",
+    "certifications/professional/capstone4-modules",
+    "certifications/professional/capstone5-providers",
+    "certifications/professional/capstone6-hcp",
+    "certifications/professional/mock-pro",
     "first-infra/ansible",
     "first-infra/debug-apply",
     "first-infra/first-infrastructure",
     "first-infra/variables-outputs",
     "first-infra/virtual-network",
     "first-infra/vm-libvirt",
-    "hcp-terraform/premier-run-distant",
-    "hcp-terraform/remote-runs",
-    "hcp-terraform/shared-credentials",
 })
 
 #: Labs repris dont les tests se jouent sans service extérieur : le faux
 #: terraform suffit à prouver qu'un refus ne produit aucune erreur.
 REPRIS = (
+    "environments/monorepo-vs-repo-per-stack",
     "environments/organize-terraform-repo",
+    "environments/per-environment-variables",
+    "environments/separate-environments",
+    "environments/terraform-in-automation",
+    "environments/when-to-use-workspaces",
+    "environments/workspace",
     "getting-started/cli-terraform",
     "getting-started/declarative-vs-imperative",
     "getting-started/install-terraform",
+    "getting-started/providers-resources-data-sources",
     "getting-started/terraform-overview",
+    "getting-started/terraform-project-structure",
     "getting-started/terraform-vs-opentofu",
+    "hcp-terraform/hcp-terraform-overview",
+    "hcp-terraform/hcp-workspaces",
+    "hcp-terraform/policy-as-code",
+    # hcp-terraform/premier-run-distant n'est pas ici : sans jeton HCP
+    # Terraform, il saute tous ses tests, et la CI n'en a pas. Le contrôle
+    # statique le couvre. Banc réel avec jeton : 0 erreur (2026-12-01).
+    "hcp-terraform/projects-teams",
+    "hcp-terraform/remote-runs",
+    "hcp-terraform/shared-credentials",
+    "hcp-terraform/variable-sets",
     "modules/create-modules",
     "modules/module-anti-patterns",
     "modules/module-best-practices",
@@ -139,13 +159,20 @@ def _appelle_fail(noeud: ast.AST) -> bool:
     )
 
 
+def _asserte(noeud: ast.AST) -> bool:
+    """Un `assert` qui échoue dans une fixture est, lui aussi, une ERREUR de
+    préparation : dsoxlab l'affiche « non évaluée », comme un pytest.fail."""
+    return any(isinstance(x, ast.Assert) for x in ast.walk(noeud))
+
+
 def _fixtures_qui_bloquent(fichier: Path) -> list[str]:
-    """Fixtures qui appellent pytest.fail, en suivant les fonctions du fichier."""
+    """Fixtures qui appellent pytest.fail ou contiennent un assert, en suivant
+    les fonctions du fichier qu'elles appellent."""
     arbre = ast.parse(fichier.read_text(encoding="utf-8"))
     fonctions = {n.name: n for n in arbre.body if isinstance(n, ast.FunctionDef)}
 
     def bloque(fonction: ast.FunctionDef, vues: set[str]) -> bool:
-        if _appelle_fail(fonction):
+        if _appelle_fail(fonction) or _asserte(fonction):
             return True
         for x in ast.walk(fonction):
             if (isinstance(x, ast.Call) and isinstance(x.func, ast.Name)
@@ -176,7 +203,7 @@ def test_aucune_fixture_nouvelle_ne_bloque_le_lab() -> None:
     bloquants = _labs_qui_bloquent()
     nouveaux = {lab: f for lab, f in bloquants.items() if lab not in RESTANTS}
     assert not nouveaux, (
-        "Ces fixtures appellent pytest.fail : une étape refusée y devient une "
+        "Ces fixtures appellent pytest.fail ou contiennent un assert : un refus y devient une "
         "ERREUR, que dsoxlab affiche « non évaluée ». Renvoyer un EtapeEnEchec "
         f"(voir conftest.py) :\n{nouveaux}"
     )

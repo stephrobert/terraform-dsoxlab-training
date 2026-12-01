@@ -27,10 +27,14 @@ unit that matters is the lab.
   the eight `state-*` labs, `getting-started-cli-terraform`,
   `getting-started-declarative-vs-imperative` and
   `getting-started-terraform-vs-opentofu`, and the twenty other
-  `write-code-*` labs. The 21 other labs concerned are listed in
-  `tests/test_etape_en_echec_nommee.py`, which
-  refuses any new fixture that calls `pytest.fail` and plays each reworked lab
-  against a fake `terraform` that refuses everything: no error allowed.
+  `write-code-*` labs, the six `environments-*` labs, the nine
+  `hcp-terraform-*` labs, `getting-started-providers-resources-data-sources`
+  and `getting-started-terraform-project-structure`. The 19 other labs
+  concerned are listed in `tests/test_etape_en_echec_nommee.py`, which refuses
+  any new fixture that calls `pytest.fail` **or contains an `assert`** (a
+  failing assert in a fixture is the same setup error), and plays each
+  reworked lab against a fake `terraform` that refuses everything: no error
+  allowed.
 - `modules-module-anti-patterns`: at the starting point, two tests showed a
   raw `'module_calls'` (a `KeyError`) instead of a message. They now say
   that the project calls no module yet.

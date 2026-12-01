@@ -29,7 +29,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "environments-per-environment-variables"
@@ -134,6 +134,9 @@ def _copie(source: Path, cible: Path) -> Path:
     return cible
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def travail() -> Iterator[Path]:
     exiger_workdir(WORKDIR, LAB_ID)
@@ -142,10 +145,11 @@ def travail() -> Iterator[Path]:
     if not (WORKDIR / ".terraform" / "providers").is_dir():
         init = _terraform("init", "-input=false", "-no-color", cwd=WORKDIR)
         if init.returncode != 0:
-            pytest.fail(message(
+            yield EtapeEnEchec(message(
                 en=f"`terraform init` fails.\n{init.stderr[-900:]}",
                 fr=f"`terraform init` échoue.\n{init.stderr[-900:]}",
             ))
+            return
     yield WORKDIR
 
 

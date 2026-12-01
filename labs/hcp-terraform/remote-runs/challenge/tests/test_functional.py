@@ -48,6 +48,7 @@ from pathlib import Path
 import pytest
 
 from conftest import (
+    EtapeEnEchec,
     exiger_workdir,
     message,
     output_json,
@@ -112,6 +113,9 @@ def joue() -> Path:
     return WORKDIR
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def messages(joue: Path) -> list[dict]:
     """Le flux du run, decode par les tests eux-memes.
@@ -119,42 +123,42 @@ def messages(joue: Path) -> list[dict]:
     C'est la reference a laquelle l'analyse de l'apprenant est comparee.
     """
     journal = joue / FLUX / JOURNAL
-    assert journal.is_file(), message(
-        en=f"`{FLUX}/{JOURNAL}` does not exist.\n\nThe run must be played while "
-        "recording its stream:\n\n"
-        "    terraform apply -auto-approve -json > run.jsonl\n\n"
-        "That is the stream the CLI receives from a remote run, one JSON message per "
-        "line. It will return a non-zero code: the third resource fails, and "
-        "that is the subject of the lab.",
-        fr=f"`{FLUX}/{JOURNAL}` n'existe pas.\n\nLe run doit être joué en "
-        "enregistrant son flux :\n\n"
-        "    terraform apply -auto-approve -json > run.jsonl\n\n"
-        "C'est ce flux que la CLI reçoit d'un run distant, un message JSON par "
-        "ligne. Il rendra un code non nul : la troisième ressource échoue, et "
-        "c'est le sujet du lab.",
-    )
+    if not (journal.is_file()):
+        return EtapeEnEchec(message(
+            en=f"`{FLUX}/{JOURNAL}` does not exist.\n\nThe run must be played while "
+            "recording its stream:\n\n"
+            "    terraform apply -auto-approve -json > run.jsonl\n\n"
+            "That is the stream the CLI receives from a remote run, one JSON message per "
+            "line. It will return a non-zero code: the third resource fails, and "
+            "that is the subject of the lab.",
+            fr=f"`{FLUX}/{JOURNAL}` n'existe pas.\n\nLe run doit être joué en "
+            "enregistrant son flux :\n\n"
+            "    terraform apply -auto-approve -json > run.jsonl\n\n"
+            "C'est ce flux que la CLI reçoit d'un run distant, un message JSON par "
+            "ligne. Il rendra un code non nul : la troisième ressource échoue, et "
+            "c'est le sujet du lab.",
+        ))
 
     lignes = [ligne for ligne in journal.read_text(encoding="utf-8").splitlines() if ligne.strip()]
-    assert lignes, message(
-        en=f"`{FLUX}/{JOURNAL}` is empty.",
-        fr=f"`{FLUX}/{JOURNAL}` est vide.",
-    )
+    if not (lignes):
+        return EtapeEnEchec(message(
+            en=f"`{FLUX}/{JOURNAL}` is empty.",
+            fr=f"`{FLUX}/{JOURNAL}` est vide.",
+        ))
 
     decodes = []
     for rang, ligne in enumerate(lignes, start=1):
         try:
             decodes.append(json.loads(ligne))
         except json.JSONDecodeError as erreur:
-            pytest.fail(
-                message(
+            return EtapeEnEchec(message(
                 en=f"Line {rang} of `{JOURNAL}` is not JSON: {erreur}\n\n"
                 "The stream is obtained with `-json`, and the error output is not "
                 "redirected into it: `> run.jsonl` is enough.",
                 fr=f"La ligne {rang} de `{JOURNAL}` n'est pas du JSON : {erreur}\n\n"
                 "Le flux s'obtient avec `-json`, et la sortie d'erreur ne s'y "
                 "redirige pas : `> run.jsonl` suffit.",
-            )
-            )
+            ))
     return decodes
 
 
@@ -234,24 +238,26 @@ def sorties(joue: Path) -> dict:
     repertoire = joue / ANALYSE
 
     init = terraform("init", "-input=false", "-no-color", cwd=repertoire)
-    assert init.returncode == 0, message(
-        en=f"`init` failed.\n{init.stderr[-800:]}",
-        fr=f"`init` a échoué.\n{init.stderr[-800:]}",
-    )
+    if init.returncode != 0:
+        return EtapeEnEchec(message(
+            en=f"`init` failed.\n{init.stderr[-800:]}",
+            fr=f"`init` a échoué.\n{init.stderr[-800:]}",
+        ))
 
     applique = terraform(
         "apply", "-auto-approve", "-input=false", "-no-color", cwd=repertoire
     )
-    assert applique.returncode == 0, message(
-        en=f"`apply` failed in `{ANALYSE}/`.\n\nA `???` remains, or an "
-        "expression does not hold. Reminder: a JSONL file is split into "
-        "lines BEFORE being decoded, and its last line is empty.\n"
-        f"{applique.stderr[-1200:]}",
-        fr=f"`apply` a échoué dans `{ANALYSE}/`.\n\nUn `???` subsiste, ou une "
-        "expression ne tient pas. Rappel : un fichier JSONL se découpe en "
-        "lignes AVANT d'être décodé, et sa dernière ligne est vide.\n"
-        f"{applique.stderr[-1200:]}",
-    )
+    if applique.returncode != 0:
+        return EtapeEnEchec(message(
+            en=f"`apply` failed in `{ANALYSE}/`.\n\nA `???` remains, or an "
+            "expression does not hold. Reminder: a JSONL file is split into "
+            "lines BEFORE being decoded, and its last line is empty.\n"
+            f"{applique.stderr[-1200:]}",
+            fr=f"`apply` a échoué dans `{ANALYSE}/`.\n\nUn `???` subsiste, ou une "
+            "expression ne tient pas. Rappel : un fichier JSONL se découpe en "
+            "lignes AVANT d'être décodé, et sa dernière ligne est vide.\n"
+            f"{applique.stderr[-1200:]}",
+        ))
 
     return {c: v["value"] for c, v in output_json(repertoire).items()}
 
@@ -411,22 +417,24 @@ def reponses(joue: Path) -> dict:
     repertoire = joue / QUESTIONNAIRE
 
     init = terraform("init", "-input=false", "-no-color", cwd=repertoire)
-    assert init.returncode == 0, message(
-        en=f"`init` failed.\n{init.stderr[-800:]}",
-        fr=f"`init` a échoué.\n{init.stderr[-800:]}",
-    )
+    if init.returncode != 0:
+        return EtapeEnEchec(message(
+            en=f"`init` failed.\n{init.stderr[-800:]}",
+            fr=f"`init` a échoué.\n{init.stderr[-800:]}",
+        ))
 
     applique = terraform(
         "apply", "-auto-approve", "-input=false", "-no-color", cwd=repertoire
     )
-    assert applique.returncode == 0, message(
-        en=f"`apply` failed in `{QUESTIONNAIRE}/`.\n\nAn answer outside the "
-        "enumeration is refused AT PLAN TIME, and the message says what to write.\n"
-        f"{applique.stderr[-1200:]}",
-        fr=f"`apply` a échoué dans `{QUESTIONNAIRE}/`.\n\nUne réponse hors de "
-        "l'énuméré est refusée AU PLAN, et le message dit quoi écrire.\n"
-        f"{applique.stderr[-1200:]}",
-    )
+    if applique.returncode != 0:
+        return EtapeEnEchec(message(
+            en=f"`apply` failed in `{QUESTIONNAIRE}/`.\n\nAn answer outside the "
+            "enumeration is refused AT PLAN TIME, and the message says what to write.\n"
+            f"{applique.stderr[-1200:]}",
+            fr=f"`apply` a échoué dans `{QUESTIONNAIRE}/`.\n\nUne réponse hors de "
+            "l'énuméré est refusée AU PLAN, et le message dit quoi écrire.\n"
+            f"{applique.stderr[-1200:]}",
+        ))
 
     return output_json(repertoire)["reponses"]["value"]
 
