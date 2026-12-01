@@ -1,81 +1,233 @@
-# Contraintes de version et lock file
+# Une version refusée, un lock file qui résiste, des empreintes pour d'autres plateformes
 
-Une **contrainte de version** encadre ce que Terraform accepte : sa version, celle
-des providers, celle des modules. Deux choses piègent, et ce lab les traite : le
-**sens des opérateurs** (surtout `~>` et le pin exact), et le fait que le bloc
-`terraform` n'accepte que des **littéraux**. Ce tutoriel les montre sur un exemple
-**jetable** ; le challenge vous les fait poser sur `local` et `random`.
+La leçon présente les opérateurs de contrainte, les deux formes du pessimiste
+`~>`, le lock file, la preuve par `terraform version -json` et le bloc
+`terraform` qui n'accepte que des constantes. Ce cours vous fait lire l'erreur
+d'une version de Terraform refusée, voir le lock file tenir tête à une
+contrainte resserrée, puis y ajouter les empreintes des postes de vos
+collègues sous macOS et Windows.
 
-## Les opérateurs
+Vous travaillez dans un répertoire d'essai de votre dossier personnel, avec le
+provider `hashicorp/null`. Le challenge porte sur les providers `local` et
+`random`, dont vous écrirez seul les contraintes, à la fin.
 
-| Opérateur | Sens |
-|---|---|
-| `= 1.2.0` | **exactement** cette version ; ne se combine avec aucun autre |
-| `>= 1.2.0` | borne **inférieure** |
-| `< 2.0.0` | borne **supérieure** (exclut les versions plus récentes) |
-| `~> 5.0` | pessimiste : `5.x`, mais **pas** `6.0` |
-| `~> 5.0.2` | pessimiste : `5.0.x`, mais **pas** `5.1.0` |
+Page associée : [Les contraintes de version Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/version-constraints-terraform/)
 
-`<` et `<=` bornent vers le **haut**, pas vers le bas : c'est l'inversion la plus
-fréquente. Et `= 1.2.0` fixe une version unique, à ne combiner avec rien.
+## 🔧 Avant de commencer
 
-## Le pessimiste ~>
-
-`~> 5.0` autorise toute la série `5.x` (jusqu'à `5.99`) sans jamais atteindre
-`6.0`. `~> 5.0.2` est plus strict : il verrouille la mineure `5.0.x`. L'erreur
-classique est d'écrire `~> 1.0.0` en croyant autoriser les correctifs, alors que
-cela fige la mineure.
-
-```hcl
-terraform {
-  required_version = ">= 1.15.0"
-
-  required_providers {
-    aws = {
-      source  = "hashicorp/aws"
-      version = "~> 5.0"
-    }
-  }
-}
-```
-
-## Le bloc terraform n'accepte que des constantes
-
-Le bloc `terraform` est évalué très tôt : il **ne peut référencer aucun objet
-nommé**. Une variable, un local ou une fonction dans `required_version` fait
-échouer `init` avec `Error: Variables not allowed`. La contrainte est forcément
-un **littéral**.
-
-## Le lock file
-
-`.terraform.lock.hcl` verrouille les versions **des providers** (pas des
-modules), et **se committe**. Pour chaque provider, il enregistre la version
-retenue, les contraintes considérées, et des **empreintes** sous deux schémas :
-`h1:` (préféré, calculé sur le contenu) et `zh:` (hérité). On lit la sélection
-réelle avec :
-
-```bash
-terraform version -json | jq '.provider_selections'
-```
-
-Le lock ne suit **pas** les modules : Terraform y sélectionne toujours la version
-la plus récente satisfaisant la contrainte, qui peut donc varier d'une machine à
-l'autre.
-
-## À vous de jouer
-
-Vous savez que `~>` borne la série, que `=` épingle une version unique, que le
-bloc `terraform` n'accepte qu'un littéral, et que le lock file fige les providers
-avec des empreintes `h1:`. Le challenge vous fait contraindre Terraform, épingler
-un provider exactement, et en borner un autre en pessimiste, et les tests
-lisent la sélection et le lock.
+Lancez le lab :
 
 ```bash
 dsoxlab run write-code-version-constraints
-dsoxlab check write-code-version-constraints
-dsoxlab hint write-code-version-constraints
 ```
 
-Sous-objectif d'examen visé : **3a** (contraintes de version, lock file).
+Vous êtes maintenant dans `challenge/work`, le répertoire du challenge. N'y
+touchez pas pendant le cours. Les sorties ont été relevées le 1er décembre 2026
+avec Terraform 1.17.2. L'exercice 2 télécharge le provider `hashicorp/null`
+depuis le registre public : il faut un accès à Internet.
 
-Référence : [Les contraintes de version en Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/version-constraints-terraform/)
+## 🚫 Exercice 1 : une version de Terraform refusée
+
+Relevez d'abord votre version de Terraform. La vôtre peut différer de celle du
+relevé :
+
+```bash
+mkdir -p ~/essai-versions && cd ~/essai-versions
+terraform version | head -1
+```
+
+```text
+Terraform v1.17.2
+```
+
+Écrivez une contrainte qui n'accepte que la série 1.14 :
+
+```bash
+cat > versions.tf <<'EOF'
+terraform {
+  required_version = "~> 1.14.0"
+}
+EOF
+terraform init -input=false 2>&1 | sed -n "/^Error/,\$p"
+```
+
+```text
+Error: Unsupported Terraform Core version
+
+  on versions.tf line 2, in terraform:
+   2:   required_version = "~> 1.14.0"
+
+This configuration does not support Terraform version 1.17.2. To proceed,
+either choose another supported Terraform version or update this version
+constraint. Version constraints are normally set for good reason, so updating
+the constraint may lead to other errors or unexpected behavior.
+```
+
+`~> 1.14.0` veut dire « 1.14.0 ou plus, mais moins que 1.15.0 » : seul le
+dernier chiffre peut monter. Terraform refuse de travailler avant même de
+télécharger quoi que ce soit, et le message cite votre version. Retirez le
+dernier chiffre :
+
+```bash
+sed -i "s/~> 1.14.0/~> 1.14/" versions.tf; terraform init -input=false | grep successfully
+```
+
+```text
+Terraform has been successfully initialized!
+```
+
+`~> 1.14` veut dire « 1.14 ou plus, mais moins que 2.0 ». Un seul chiffre de
+moins dans la contrainte, et toutes les versions 1.x suivantes passent.
+
+## 🔒 Exercice 2 : le lock file passe avant la contrainte
+
+Ajoutez le provider `null` avec une contrainte large :
+
+```bash
+cat > versions.tf <<'EOF'
+terraform {
+  required_version = "~> 1.14"
+
+  required_providers {
+    null = {
+      source  = "hashicorp/null"
+      version = "~> 3.1"
+    }
+  }
+}
+EOF
+terraform init -input=false | grep -E "Installed|successfully"
+grep -A2 "provider \"registry" .terraform.lock.hcl
+```
+
+```text
+- Installed hashicorp/null v3.3.2 (signed by HashiCorp)
+Terraform has been successfully initialized!
+provider "registry.terraform.io/hashicorp/null" {
+  version     = "3.3.2"
+  constraints = "~> 3.1"
+```
+
+`init` a pris la version la plus récente de la série 3, 3.3.2 le jour du
+relevé, et l'a notée dans `.terraform.lock.hcl`. Les prochains `init` la
+réutiliseront, même si une 3.4 sort entre-temps. Resserrez maintenant la
+contrainte à la série 3.1 :
+
+```bash
+sed -i "s/version = \"~> 3.1\"/version = \"~> 3.1.0\"/" versions.tf; terraform init -input=false 2>&1 | sed -n "/^Error/,\$p"
+```
+
+```text
+Error: Failed to query available provider packages
+
+Could not retrieve the list of available versions for provider
+hashicorp/null: locked provider registry.terraform.io/hashicorp/null 3.3.2
+does not match configured version constraint ~> 3.1.0; must use terraform
+init -upgrade to allow selection of new versions
+
+To see which modules are currently depending on hashicorp/null and what
+versions are specified, run the following command:
+    terraform providers
+```
+
+Terraform ne choisit pas seul une autre version : la version notée dans le lock
+file ne respecte plus la contrainte, et il s'arrête. Il faut le lui demander
+avec `-upgrade` :
+
+```bash
+terraform init -input=false -upgrade | grep -E "Installed|successfully"
+grep -A2 "provider \"registry" .terraform.lock.hcl
+```
+
+```text
+- Installed hashicorp/null v3.1.1 (signed by HashiCorp)
+Terraform has been successfully initialized!
+provider "registry.terraform.io/hashicorp/null" {
+  version     = "3.1.1"
+  constraints = "~> 3.1.0"
+```
+
+Malgré son nom, `-upgrade` a installé une version plus ancienne : il choisit
+la plus récente qui respecte la contrainte, ici 3.1.1. Un changement de version
+de provider passe donc toujours par une modification du lock file, visible dans
+une revue de code.
+
+## 🖥️ Exercice 3 : des empreintes pour d'autres plateformes
+
+Comptez les empreintes `h1:` du lock file :
+
+```bash
+grep -c "h1:" .terraform.lock.hcl
+```
+
+```text
+1
+```
+
+Une seule : celle du paquet téléchargé pour votre système. Un collègue sous
+macOS ou Windows obtient un autre paquet, dont l'empreinte `h1:` n'est pas
+dans le fichier. Ajoutez celles de ces plateformes :
+
+```bash
+terraform providers lock -platform=linux_amd64 -platform=darwin_arm64 -platform=windows_amd64 2>&1 | grep "^Success"
+grep -c "h1:" .terraform.lock.hcl
+grep -c "zh:" .terraform.lock.hcl
+```
+
+```text
+Success! Terraform has updated the lock file.
+3
+12
+```
+
+Trois empreintes `h1:`, une par plateforme demandée. Les douze lignes `zh:`
+étaient déjà là après le premier `init` : ce sont les sommes de contrôle des
+archives publiées sur le registre pour cette version, toutes plateformes
+confondues. L'empreinte `h1:` porte sur le contenu du paquet une fois
+décompressé. Lancez cette commande avant de committer le lock file d'une
+équipe qui travaille sur plusieurs systèmes.
+
+## 🧹 Nettoyage
+
+Tout ce que ces exercices ont créé se trouve dans le répertoire d'essai.
+Supprimez-le. La dernière commande compte les répertoires d'essai qui
+restent :
+
+```bash
+cd ~
+rm -rf ~/essai-versions; ls -d ~/essai-* 2>/dev/null | wc -l
+```
+
+```text
+0
+```
+
+Quittez ensuite la session du lab et remettez le lab à zéro. `dsoxlab reset`
+recopie les fichiers de départ du challenge dans `challenge/work`. Il vous
+demande de confirmer : répondez `y`.
+
+```bash
+exit
+dsoxlab reset write-code-version-constraints
+dsoxlab check write-code-version-constraints
+```
+
+```text
+╭─ Résultat : write-code-version-constraints ─╮
+│  0 / 100 pts                                │
+│  ░░░░░░░░░░░░░░░░░░░░  0/4 tests            │
+╰─────────────────────────────────────────────╯
+```
+
+0 sur 4 : c'est le résultat attendu. Le challenge vous attend, intact.
+
+## 🎯 Le challenge
+
+À vous, seul cette fois : écrire la contrainte de version de Terraform et
+celles de deux providers, avec un opérateur différent pour chacun, et le
+prouver dans le lock file.
+
+```bash
+dsoxlab run write-code-version-constraints
+dsoxlab challenge write-code-version-constraints
+```
