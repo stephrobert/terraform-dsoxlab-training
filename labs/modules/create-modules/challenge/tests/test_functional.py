@@ -23,12 +23,18 @@ Faits verifies sur Terraform 1.15.4 (local + random + tls, hors ligne) :
 
 import json
 import shutil
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, show_json, terraform, workdir_lab
+from conftest import (
+    EtapeEnEchec,
+    exiger_workdir,
+    message,
+    show_json,
+    terraform,
+    workdir_lab,
+)
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "modules-create-modules"
@@ -45,50 +51,58 @@ def _plan_configuration(cwd: Path, tmp: Path) -> dict:
     plan = terraform("plan", "-input=false", "-no-color", "-out=analyse.tfplan",
                      cwd=copie)
     if plan.returncode != 0:
-        pytest.fail(
-            message(
+        raise EtapeEnEchec(message(
             en="`terraform plan` failed. As long as the configuration is not "
             f"valid, nothing can be proven.\n{plan.stderr[-1200:]}",
             fr="`terraform plan` a échoué. Tant que la configuration n'est pas "
             f"valide, rien ne peut être prouvé.\n{plan.stderr[-1200:]}",
-        )
-        )
+        ))
     montre = terraform("show", "-json", "analyse.tfplan", cwd=copie)
     montre.check_returncode()
     return json.loads(montre.stdout)
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
-def plan(tmp_path_factory: pytest.TempPathFactory) -> Iterator[dict]:
+def plan(tmp_path_factory: pytest.TempPathFactory) -> dict | EtapeEnEchec:
     exiger_workdir(WORKDIR, LAB_ID)
     init = terraform("init", "-input=false", "-no-color", cwd=WORKDIR)
     if init.returncode != 0:
-        pytest.fail(
-            message(
+        return EtapeEnEchec(message(
             en="`terraform init` failed. If the message mentions `count, for_each, "
             "and depends_on`, that is the lab's starting point: the child module "
             f"still configures a provider.\n{init.stderr[-1200:]}",
             fr="`terraform init` a échoué. Si le message parle de `count, for_each, "
             "and depends_on`, c'est le point de départ du lab : le module enfant "
             f"configure encore un provider.\n{init.stderr[-1200:]}",
-        )
-        )
-    yield _plan_configuration(WORKDIR, tmp_path_factory.mktemp("analyse"))
+        ))
+    try:
+        return _plan_configuration(WORKDIR, tmp_path_factory.mktemp("analyse"))
+    except EtapeEnEchec as echec:
+        return echec
 
 
 @pytest.fixture(scope="module")
-def applique() -> Iterator[Path]:
+def applique() -> Path | EtapeEnEchec:
     exiger_workdir(WORKDIR, LAB_ID)
-    if "values" not in show_json(WORKDIR):
-        pytest.fail(
-            message(
+    montre = terraform("show", "-json", cwd=WORKDIR)
+    if montre.returncode != 0:
+        return EtapeEnEchec(message(
+            en=f"`terraform show` failed: the configuration does not load.\n"
+            f"{montre.stderr[-1200:]}",
+            fr=f"`terraform show` a échoué : la configuration ne se charge pas.\n"
+            f"{montre.stderr[-1200:]}",
+        ))
+    if "values" not in json.loads(montre.stdout):
+        return EtapeEnEchec(message(
             en="The state is empty: the configuration was never applied. "
             "Run `terraform apply` once the configuration is valid.",
             fr="Le state est vide : la configuration n'a jamais été appliquée. "
             "Lancez `terraform apply` une fois la configuration valide.",
-        )
-        )
-    yield WORKDIR
+        ))
+    return WORKDIR
 
 
 # --------------------------------------------------------------------------

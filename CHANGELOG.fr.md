@@ -13,6 +13,17 @@ changements du catalogue, et l'unité qui compte est le lab.
 
 ### Corrigé
 
+- Une étape que Terraform refuse (`init`, `plan`, `apply`, `show`) fait
+  désormais échouer les tests qui en dépendent, avec le message qui la nomme.
+  Elle arrêtait la fixture, et dsoxlab affichait alors tous les critères du lab
+  « non évalués » : un apprenant dont la configuration avait une faute voyait un
+  lab bloqué. Le patron vit dans `conftest.py` (`EtapeEnEchec`) : la fixture
+  renvoie l'échec au lieu de le lever. Premier lot : `modules-create-modules`,
+  `modules-module-anti-patterns`, `modules-test-module`. Les 65 autres labs
+  concernés sont listés dans `tests/test_etape_en_echec_nommee.py`, qui refuse
+  toute nouvelle fixture appelant `pytest.fail` et joue chaque lab repris
+  contre un faux `terraform` qui refuse tout : aucune erreur admise.
+
 - `state-backends` : une solution juste passait le premier `dsoxlab check`,
   puis bloquait tous les suivants. Le test renommait `backend.tf` dans
   `challenge/work` et migrait sur place : l'`init` suivant tombait sur

@@ -185,6 +185,13 @@ repos:
         pass_filenames: false
         always_run: true
 
+      - id: etape-en-echec-nommee
+        name: une étape refusée par terraform fait échouer les tests, sans les bloquer
+        entry: uv run --no-project --with pytest --with pyyaml pytest tests/test_etape_en_echec_nommee.py -q
+        language: system
+        pass_filenames: false
+        always_run: true
+
       - id: meta-declare-les-labs
         name: tout lab livré est déclaré dans meta.yml, et réciproquement
         entry: uv run --no-project --with pytest --with pyyaml pytest tests/test_meta_declare_les_labs.py -q

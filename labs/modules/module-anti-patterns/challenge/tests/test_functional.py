@@ -15,12 +15,11 @@ Faits verifies sur Terraform 1.15.4, hors ligne, provider `local` :
 """
 
 import json
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, terraform, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, terraform, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "modules-module-anti-patterns"
@@ -41,7 +40,7 @@ JETONS_DE_DEPART = {
 def _projet(racine: Path) -> Path:
     chemin = racine / PROJET
     if not chemin.is_dir():
-        pytest.fail(message(
+        raise EtapeEnEchec(message(
             en=f"The {PROJET}/ directory is missing from challenge/work.",
             fr=f"Le répertoire {PROJET}/ est absent de challenge/work.",
         ))
@@ -50,7 +49,13 @@ def _projet(racine: Path) -> Path:
 
 def _etat(racine: Path) -> dict:
     montre = terraform("show", "-json", cwd=_projet(racine))
-    montre.check_returncode()
+    if montre.returncode != 0:
+        raise EtapeEnEchec(message(
+            en=f"`terraform show` failed: the configuration does not load.\n"
+            f"{montre.stderr[-1100:]}",
+            fr=f"`terraform show` a échoué : la configuration ne se charge pas.\n"
+            f"{montre.stderr[-1100:]}",
+        ))
     return json.loads(montre.stdout)
 
 
@@ -69,7 +74,7 @@ def _plan(racine: Path) -> dict:
     plan = terraform("plan", "-input=false", "-no-color", "-out=analyse.tfplan",
                      cwd=projet)
     if plan.returncode != 0:
-        pytest.fail(message(
+        raise EtapeEnEchec(message(
             en=f"`terraform plan` failed.\n{plan.stderr[-1100:]}",
             fr=f"`terraform plan` a échoué.\n{plan.stderr[-1100:]}",
         ))
@@ -78,39 +83,48 @@ def _plan(racine: Path) -> dict:
     return json.loads(montre.stdout)
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
-def racine() -> Iterator[Path]:
+def racine() -> Path | EtapeEnEchec:
     exiger_workdir(WORKDIR, LAB_ID)
-    init = terraform("init", "-input=false", "-no-color", cwd=_projet(WORKDIR))
+    try:
+        projet = _projet(WORKDIR)
+    except EtapeEnEchec as echec:
+        return echec
+    init = terraform("init", "-input=false", "-no-color", cwd=projet)
     if init.returncode != 0:
-        pytest.fail(message(
+        return EtapeEnEchec(message(
             en=f"`terraform init` failed.\n{init.stderr[-1100:]}",
             fr=f"`terraform init` a échoué.\n{init.stderr[-1100:]}",
         ))
-    yield WORKDIR
+    return WORKDIR
 
 
 @pytest.fixture(scope="module")
-def refactore(racine: Path) -> Iterator[Path]:
+def refactore(racine: Path | EtapeEnEchec) -> Path | EtapeEnEchec:
     """Le refactoring a eu lieu : sans lui, ne rien detruire ne prouve rien.
 
     Un `challenge/work` intact satisfait deja « aucune destruction planifiee » et
     « la sortie n'a pas change » : c'est justement l'etat de depart. Ces tests
     n'ont de sens qu'une fois les ressources passees dans un module.
     """
-    dans_un_module = [
-        adresse for adresse in _ressources(racine) if adresse.startswith("module.")
-    ]
+    if isinstance(racine, EtapeEnEchec):
+        return racine
+    try:
+        adresses = _ressources(racine)
+    except EtapeEnEchec as echec:
+        return echec
+    dans_un_module = [adresse for adresse in adresses if adresse.startswith("module.")]
     if not dans_un_module:
-        pytest.fail(
-            message(
+        return EtapeEnEchec(message(
             en="No resource in the state lives inside a module: the refactoring "
             "did not happen, so keeping the identifiers proves nothing.",
             fr="Aucune ressource du state ne vit dans un module : le refactoring "
             "n'a pas eu lieu, et conserver les identifiants ne prouve donc rien.",
-        )
-        )
-    yield racine
+        ))
+    return racine
 
 
 # --------------------------------------------------------------------------

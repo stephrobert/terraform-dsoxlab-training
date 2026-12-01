@@ -148,6 +148,58 @@ def output_json(cwd: Path) -> dict:
     return json.loads(proc.stdout)
 
 
+# ── Une étape refusée par Terraform est un échec, pas une erreur ─────────────
+
+
+class EtapeEnEchec(Exception):
+    """Une étape de préparation (init, apply, plan…) que Terraform a refusée.
+
+    Pourquoi cette classe
+    ---------------------
+
+    Une fixture qui appelle `pytest.fail` échoue dans la phase *setup*. pytest
+    la compte comme une ERREUR, et dsoxlab affiche alors tous les critères qui
+    en dépendent « non évalués ». Or un `init` ou un `apply` refusé n'est pas
+    une panne de l'outillage : c'est la configuration de l'apprenant que
+    Terraform rejette. Il faut que ce soit un ÉCHEC des tests concernés, avec
+    le message qui nomme l'étape.
+
+    Usage
+    -----
+
+    Une fixture ne lève pas : elle RENVOIE l'échec.
+
+        @pytest.fixture(scope="module")
+        def applique() -> Path | EtapeEnEchec:
+            init = terraform("init", "-input=false", "-no-color", cwd=WORKDIR)
+            if init.returncode != 0:
+                return EtapeEnEchec(message(en="…", fr="…"))
+            return WORKDIR
+
+    Un helper appelé par une fixture et par des tests peut LEVER l'échec : la
+    fixture l'attrape et le renvoie, et un test qui le reçoit en direct échoue
+    pareil. Le hook `pytest_pyfunc_call` ci-dessous fait le reste, dans la
+    phase *call* : tout test qui reçoit un `EtapeEnEchec`, ou dont le corps en
+    lève un, échoue avec ce message.
+
+    Une fixture qui dépend d'une autre renvoie tel quel l'échec qu'elle reçoit.
+    `exiger_workdir` garde son `pytest.fail` : un workdir absent sous
+    `LAB_WORKDIR` est une faute de l'appelant, pas de l'apprenant.
+    """
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_pyfunc_call(pyfuncitem: pytest.Function):
+    """Transforme un `EtapeEnEchec` reçu ou levé en échec du test, message compris."""
+    for valeur in pyfuncitem.funcargs.values():
+        if isinstance(valeur, EtapeEnEchec):
+            pytest.fail(str(valeur), pytrace=False)
+    try:
+        return (yield)
+    except EtapeEnEchec as echec:
+        pytest.fail(str(echec), pytrace=False)
+
+
 # ── Rejeu de la solution de référence avant les tests (mode formateur) ───────
 #
 # Même mécanisme que le dépôt ansible-training : une fixture autouse pose l'état

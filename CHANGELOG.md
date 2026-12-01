@@ -13,6 +13,17 @@ unit that matters is the lab.
 
 ### Fixed
 
+- A step Terraform refuses (`init`, `plan`, `apply`, `show`) now fails the
+  tests that depend on it, with the message that names it. It used to stop the
+  fixture, and dsoxlab then showed every criterion of the lab "not evaluated",
+  so a learner with a mistake in their configuration saw a blocked lab. The
+  pattern lives in `conftest.py` (`EtapeEnEchec`): a fixture returns the
+  failure instead of raising it. First batch: `modules-create-modules`,
+  `modules-module-anti-patterns`, `modules-test-module`. The 65 other labs
+  concerned are listed in `tests/test_etape_en_echec_nommee.py`, which
+  refuses any new fixture that calls `pytest.fail` and plays each reworked lab
+  against a fake `terraform` that refuses everything: no error allowed.
+
 - `state-backends`: a correct solution passed the first `dsoxlab check`, then
   blocked every later one. The test renamed `backend.tf` in `challenge/work`
   and migrated in place, so the next `init` hit "Backend configuration

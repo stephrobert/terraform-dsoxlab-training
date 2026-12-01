@@ -23,12 +23,11 @@ Faits verifies sur Terraform 1.15.4, hors ligne, module sans provider :
 import json
 import shutil
 import subprocess
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, terraform, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, terraform, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "modules-test-module"
@@ -82,7 +81,7 @@ MUTATIONS = (
 def _module(racine: Path) -> Path:
     chemin = racine / MODULE
     if not chemin.is_dir():
-        pytest.fail(message(
+        raise EtapeEnEchec(message(
             en=f"The module's directory {MODULE}/ is missing from challenge/work.",
             fr=f"Le répertoire du module {MODULE}/ est absent de challenge/work.",
         ))
@@ -138,33 +137,37 @@ def _muter(module: Path, tmp: Path, fichier: str, avant: str, apres: str) -> Pat
 
 
 @pytest.fixture(scope="module")
-def racine() -> Iterator[Path]:
+def racine() -> Path:
     exiger_workdir(WORKDIR, LAB_ID)
-    yield WORKDIR
+    return WORKDIR
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
-def suite_verte(racine: Path) -> Iterator[Path]:
+def suite_verte(racine: Path) -> Path | EtapeEnEchec:
     """Module intact, suite au vert : sans cela, muter ne prouve rien.
 
     Une suite absente ou qui ne compile pas fait echouer TOUS les mutants, et
     les tests de mutation passeraient alors sans qu'une seule assertion ait ete
     ecrite. Ce temoin ferme la porte.
     """
-    module = _module(racine)
+    try:
+        module = _module(racine)
+    except EtapeEnEchec as echec:
+        return echec
     proc = _lancer_test(module)
     if proc.returncode != 0:
-        pytest.fail(
-            message(
+        return EtapeEnEchec(message(
             en="The suite does not pass on the INTACT module: the mutations would "
             "prove nothing. First make `terraform test` pass in "
             f"{MODULE}/.\n{proc.stdout[-1200:]}",
             fr="La suite ne passe pas sur le module INTACT : les mutations ne "
             "prouveraient rien. Faites d'abord passer `terraform test` dans "
             f"{MODULE}/.\n{proc.stdout[-1200:]}",
-        )
-        )
-    yield module
+        ))
+    return module
 
 
 # --------------------------------------------------------------------------
