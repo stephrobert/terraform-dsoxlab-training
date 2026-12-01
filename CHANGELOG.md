@@ -29,7 +29,8 @@ unit that matters is the lab.
   `getting-started-terraform-vs-opentofu`, and the twenty other
   `write-code-*` labs, the six `environments-*` labs, the nine
   `hcp-terraform-*` labs, `getting-started-providers-resources-data-sources`
-  and `getting-started-terraform-project-structure`. The 19 other labs
+  and `getting-started-terraform-project-structure`, and the seven
+  certification exams (`certifications-*`). The 12 other labs
   concerned are listed in `tests/test_etape_en_echec_nommee.py`, which refuses
   any new fixture that calls `pytest.fail` **or contains an `assert`** (a
   failing assert in a fixture is the same setup error), and plays each

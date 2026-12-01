@@ -33,7 +33,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "certifications-professional-capstone4-modules"
@@ -63,26 +63,28 @@ def _tf(*args: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]
 def joue() -> Path:
     exiger_workdir(WORKDIR, LAB_ID)
     init = _tf("init", "-input=false", "-no-color")
-    assert init.returncode == 0, message(
-        en="`terraform init` failed.\n\nIf the message mentions \"applies only to "
-        "registry modules\", it is the `version` argument set on a local "
-        "module: it only applies to registry modules.\n\n"
-        f"{init.stderr[-1000:]}",
-        fr="`terraform init` a échoué.\n\nSi le message parle de « applies only to "
-        "registry modules », c'est l'argument `version` posé sur un module "
-        "local : il ne s'applique qu'aux modules de registry.\n\n"
-        f"{init.stderr[-1000:]}",
-    )
+    if init.returncode != 0:
+        return EtapeEnEchec(message(
+            en="`terraform init` failed.\n\nIf the message mentions \"applies only to "
+            "registry modules\", it is the `version` argument set on a local "
+            "module: it only applies to registry modules.\n\n"
+            f"{init.stderr[-1000:]}",
+            fr="`terraform init` a échoué.\n\nSi le message parle de « applies only to "
+            "registry modules », c'est l'argument `version` posé sur un module "
+            "local : il ne s'applique qu'aux modules de registry.\n\n"
+            f"{init.stderr[-1000:]}",
+        ))
     return WORKDIR
 
 
 @pytest.fixture(scope="module")
 def etat(joue: Path) -> dict:
     proc = _tf("show", "-json")
-    assert proc.returncode == 0, message(
-        en=f"`terraform show -json` failed.\n{proc.stderr[-800:]}",
-        fr=f"`terraform show -json` a échoué.\n{proc.stderr[-800:]}",
-    )
+    if proc.returncode != 0:
+        return EtapeEnEchec(message(
+            en=f"`terraform show -json` failed.\n{proc.stderr[-800:]}",
+            fr=f"`terraform show -json` a échoué.\n{proc.stderr[-800:]}",
+        ))
     return json.loads(proc.stdout)
 
 

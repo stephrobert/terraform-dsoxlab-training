@@ -51,6 +51,7 @@ from pathlib import Path
 import pytest
 
 from conftest import (
+    EtapeEnEchec,
     exiger_workdir,
     message,
     output_json,
@@ -87,17 +88,19 @@ def joue() -> Path:
 
 def _appliquer(repertoire: Path, ou: str) -> None:
     init = terraform("init", "-input=false", "-no-color", cwd=repertoire)
-    assert init.returncode == 0, message(
-        en=f"`init` failed in `{ou}`.\n{init.stderr[-700:]}",
-        fr=f"`init` a échoué dans `{ou}`.\n{init.stderr[-700:]}",
-    )
+    if init.returncode != 0:
+        raise EtapeEnEchec(message(
+            en=f"`init` failed in `{ou}`.\n{init.stderr[-700:]}",
+            fr=f"`init` a échoué dans `{ou}`.\n{init.stderr[-700:]}",
+        ))
     applique = terraform(
         "apply", "-auto-approve", "-input=false", "-no-color", cwd=repertoire
     )
-    assert applique.returncode == 0, message(
-        en=f"`apply` failed in `{ou}`.\n{(applique.stderr or applique.stdout)[-1200:]}",
-        fr=f"`apply` a échoué dans `{ou}`.\n{(applique.stderr or applique.stdout)[-1200:]}",
-    )
+    if applique.returncode != 0:
+        raise EtapeEnEchec(message(
+            en=f"`apply` failed in `{ou}`.\n{(applique.stderr or applique.stdout)[-1200:]}",
+            fr=f"`apply` a échoué dans `{ou}`.\n{(applique.stderr or applique.stdout)[-1200:]}",
+        ))
 
 
 def _ressources(etat: dict) -> list[dict]:
@@ -118,9 +121,12 @@ def _toutes_ressources(etat: dict) -> list[dict]:
 # ===========================================================================
 @pytest.fixture(scope="module")
 def tache1(joue: Path) -> Path:
-    repertoire = joue / T1
-    _appliquer(repertoire, T1)
-    return repertoire
+    try:
+        repertoire = joue / T1
+        _appliquer(repertoire, T1)
+        return repertoire
+    except EtapeEnEchec as echec:
+        return echec
 
 
 def test_t1_le_fichier_existant_n_a_pas_ete_ecrase(tache1: Path) -> None:
@@ -171,9 +177,12 @@ def test_t1_la_ressource_est_geree_et_le_plan_est_stable(tache1: Path) -> None:
 # ===========================================================================
 @pytest.fixture(scope="module")
 def tache2(joue: Path) -> Path:
-    repertoire = joue / T2
-    _appliquer(repertoire, T2)
-    return repertoire
+    try:
+        repertoire = joue / T2
+        _appliquer(repertoire, T2)
+        return repertoire
+    except EtapeEnEchec as echec:
+        return echec
 
 
 def test_t2_les_trois_fichiers_viennent_d_une_seule_ressource(tache2: Path) -> None:
@@ -249,10 +258,13 @@ def test_t2_un_port_hors_plage_est_refuse_au_plan(tache2: Path, tmp_path: Path) 
 # ===========================================================================
 @pytest.fixture(scope="module")
 def tache3(joue: Path) -> Path:
-    racine = joue / T3
-    _appliquer(racine / "socle", f"{T3}/socle")
-    _appliquer(racine / "app", f"{T3}/app")
-    return racine
+    try:
+        racine = joue / T3
+        _appliquer(racine / "socle", f"{T3}/socle")
+        _appliquer(racine / "app", f"{T3}/app")
+        return racine
+    except EtapeEnEchec as echec:
+        return echec
 
 
 def test_t3_l_application_lit_l_etat_du_socle(tache3: Path) -> None:
@@ -318,9 +330,12 @@ def test_t3_la_valeur_n_est_pas_recopiee_en_dur(tache3: Path, tmp_path: Path) ->
 # ===========================================================================
 @pytest.fixture(scope="module")
 def tache4(joue: Path) -> Path:
-    repertoire = joue / T4
-    _appliquer(repertoire, T4)
-    return repertoire
+    try:
+        repertoire = joue / T4
+        _appliquer(repertoire, T4)
+        return repertoire
+    except EtapeEnEchec as echec:
+        return echec
 
 
 def test_t4_les_trois_environnements_passent_par_un_module(tache4: Path) -> None:
@@ -374,9 +389,12 @@ def test_t4_rien_n_a_ete_recree_et_le_plan_est_stable(tache4: Path) -> None:
 # ===========================================================================
 @pytest.fixture(scope="module")
 def tache5(joue: Path) -> Path:
-    repertoire = joue / T5
-    _appliquer(repertoire, T5)
-    return repertoire
+    try:
+        repertoire = joue / T5
+        _appliquer(repertoire, T5)
+        return repertoire
+    except EtapeEnEchec as echec:
+        return echec
 
 
 def test_t5_le_repertoire_prive_est_ferme(tache5: Path) -> None:
@@ -534,9 +552,12 @@ def test_t5_la_contrainte_encadre_la_serie_et_a_pilote_l_installation(
 # ===========================================================================
 @pytest.fixture(scope="module")
 def tache6(joue: Path) -> dict:
-    repertoire = joue / T6
-    _appliquer(repertoire, T6)
-    return {c: v["value"] for c, v in output_json(repertoire).items()}
+    try:
+        repertoire = joue / T6
+        _appliquer(repertoire, T6)
+        return {c: v["value"] for c, v in output_json(repertoire).items()}
+    except EtapeEnEchec as echec:
+        return echec
 
 
 def test_t6_aucune_question_n_est_laissee_sans_reponse(tache6: dict) -> None:

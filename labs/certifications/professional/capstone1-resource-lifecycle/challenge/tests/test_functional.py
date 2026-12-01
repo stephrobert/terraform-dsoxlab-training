@@ -41,7 +41,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "certifications-professional-capstone1-resource-lifecycle"
@@ -120,12 +120,13 @@ def joue() -> Path:
 @pytest.fixture(scope="module")
 def etat(joue: Path) -> dict:
     proc = _tf("show", "-json")
-    assert proc.returncode == 0, message(
-        en=f"`terraform show -json` failed.\n\nThe directory was not "
-        f"initialised, or nothing was applied.\n{proc.stderr[-800:]}",
-        fr=f"`terraform show -json` a échoué.\n\nLe répertoire n'a pas été "
-        f"initialisé, ou rien n'a été appliqué.\n{proc.stderr[-800:]}",
-    )
+    if proc.returncode != 0:
+        return EtapeEnEchec(message(
+            en=f"`terraform show -json` failed.\n\nThe directory was not "
+            f"initialised, or nothing was applied.\n{proc.stderr[-800:]}",
+            fr=f"`terraform show -json` a échoué.\n\nLe répertoire n'a pas été "
+            f"initialisé, ou rien n'a été appliqué.\n{proc.stderr[-800:]}",
+        ))
     return json.loads(proc.stdout)
 
 

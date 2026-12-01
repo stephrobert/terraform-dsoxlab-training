@@ -30,7 +30,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "certifications-associate-mock-004"
@@ -75,24 +75,26 @@ def joue() -> Path:
 @pytest.fixture(scope="module")
 def sorties_examen(joue: Path) -> dict:
     proc = _tf("output", "-json", cwd=joue / EXAMEN)
-    assert proc.returncode == 0, message(
-        en="`terraform output -json` failed in `examen/`.\n\nThe marking scheme was not "
-        "applied: run `terraform init` then `terraform apply` in that "
-        f"directory.\n{proc.stderr[-800:]}",
-        fr="`terraform output -json` a échoué dans `examen/`.\n\nLe barème n'a pas "
-        "été appliqué : lancez `terraform init` puis `terraform apply` dans ce "
-        f"répertoire.\n{proc.stderr[-800:]}",
-    )
+    if proc.returncode != 0:
+        return EtapeEnEchec(message(
+            en="`terraform output -json` failed in `examen/`.\n\nThe marking scheme was not "
+            "applied: run `terraform init` then `terraform apply` in that "
+            f"directory.\n{proc.stderr[-800:]}",
+            fr="`terraform output -json` a échoué dans `examen/`.\n\nLe barème n'a pas "
+            "été appliqué : lancez `terraform init` puis `terraform apply` dans ce "
+            f"répertoire.\n{proc.stderr[-800:]}",
+        ))
     return {cle: valeur["value"] for cle, valeur in json.loads(proc.stdout or "{}").items()}
 
 
 @pytest.fixture(scope="module")
 def etat_atelier(joue: Path) -> dict:
     proc = _tf("show", "-json", cwd=joue / ATELIER)
-    assert proc.returncode == 0, message(
-        en=f"`terraform show -json` failed in `atelier/`.\n{proc.stderr[-800:]}",
-        fr=f"`terraform show -json` a échoué dans `atelier/`.\n{proc.stderr[-800:]}",
-    )
+    if proc.returncode != 0:
+        return EtapeEnEchec(message(
+            en=f"`terraform show -json` failed in `atelier/`.\n{proc.stderr[-800:]}",
+            fr=f"`terraform show -json` a échoué dans `atelier/`.\n{proc.stderr[-800:]}",
+        ))
     return json.loads(proc.stdout)
 
 
