@@ -19,7 +19,14 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, output_json, terraform, workdir_lab
+from conftest import (
+    EtapeEnEchec,
+    exiger_workdir,
+    message,
+    output_json,
+    terraform,
+    workdir_lab,
+)
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "write-code-depends-on"
@@ -28,7 +35,7 @@ LAB_ID = "write-code-depends-on"
 def config_resources(cwd: Path) -> dict[str, dict]:
     p = terraform("plan", "-input=false", "-no-color", "-out=tfplan", cwd=cwd)
     if p.returncode != 0:
-        pytest.fail(message(
+        raise EtapeEnEchec(message(
             en=f"`terraform plan` failed.\n{p.stderr[-1200:]}",
             fr=f"`terraform plan` a échoué.\n{p.stderr[-1200:]}",
         ))
@@ -55,19 +62,21 @@ def ressources_referencees(bloc: dict) -> set[str]:
     return {".".join(r.split(".")[:2]) for r in references_de(bloc)}
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def applied() -> Path:
     exiger_workdir(WORKDIR, LAB_ID)
     init = terraform("init", "-input=false", "-no-color", cwd=WORKDIR)
     if init.returncode != 0:
-        pytest.fail(message(
+        return EtapeEnEchec(message(
             en=f"`terraform init` failed.\n{init.stderr[-1200:]}",
             fr=f"`terraform init` a échoué.\n{init.stderr[-1200:]}",
         ))
     app = terraform("apply", "-auto-approve", "-input=false", "-no-color", cwd=WORKDIR)
     if app.returncode != 0:
-        pytest.fail(
-            message(
+        return EtapeEnEchec(message(
             en="`terraform apply` failed. A `???` remains, or `publication` is not "
             "tied to the foundation (its provisioner looks for `.pret` before it "
             "exists).\n"
@@ -76,14 +85,18 @@ def applied() -> Path:
             "pas reliée au socle (son provisioner cherche `.pret` avant qu'il "
             "existe).\n"
             f"{app.stderr[-1500:]}",
-        )
-        )
+        ))
     return WORKDIR
 
 
 @pytest.fixture(scope="module")
 def config(applied: Path) -> dict[str, dict]:
-    return config_resources(applied)
+    if isinstance(applied, EtapeEnEchec):
+        return applied
+    try:
+        return config_resources(applied)
+    except EtapeEnEchec as echec:
+        return echec
 
 
 # --------------------------------------------------------------------------

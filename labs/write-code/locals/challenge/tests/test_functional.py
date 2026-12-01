@@ -22,6 +22,7 @@ from pathlib import Path
 import pytest
 
 from conftest import (
+    EtapeEnEchec,
     exiger_workdir,
     message,
     output_json,
@@ -37,13 +38,16 @@ LAB_ID = "write-code-locals"
 def plan_json(cwd: Path, *var: str) -> dict:
     p = terraform("plan", "-input=false", "-no-color", "-out=tfplan", *var, cwd=cwd)
     if p.returncode != 0:
-        pytest.fail(message(
+        raise EtapeEnEchec(message(
             en=f"`terraform plan` failed. A `???` remains.\n{p.stderr[-1200:]}",
             fr=f"`terraform plan` a échoué. Un `???` subsiste.\n{p.stderr[-1200:]}",
         ))
     return json.loads(terraform("show", "-json", "tfplan", cwd=cwd).stdout)
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def plan_a_vide(tmp_path_factory: pytest.TempPathFactory) -> dict:
     """Plan sur un état vierge, dans une COPIE des `.tf` de l'apprenant.
@@ -59,40 +63,43 @@ def plan_a_vide(tmp_path_factory: pytest.TempPathFactory) -> dict:
     référence est rejouée dans un répertoire neuf, donc elle restait verte
     pendant que le parcours apprenant était cassé.
     """
-    exiger_workdir(WORKDIR, LAB_ID)
-    vierge = tmp_path_factory.mktemp("plan-a-vide")
-    for source in WORKDIR.glob("*.tf"):
-        shutil.copy2(source, vierge / source.name)
-    init = terraform("init", "-input=false", "-no-color", cwd=vierge)
-    if init.returncode != 0:
-        pytest.fail(message(
-            en=f"`terraform init` failed.\n{init.stderr[-1200:]}",
-            fr=f"`terraform init` a échoué.\n{init.stderr[-1200:]}",
-        ))
-    return plan_json(vierge)
+    try:
+        exiger_workdir(WORKDIR, LAB_ID)
+        vierge = tmp_path_factory.mktemp("plan-a-vide")
+        for source in WORKDIR.glob("*.tf"):
+            shutil.copy2(source, vierge / source.name)
+        init = terraform("init", "-input=false", "-no-color", cwd=vierge)
+        if init.returncode != 0:
+            return EtapeEnEchec(message(
+                en=f"`terraform init` failed.\n{init.stderr[-1200:]}",
+                fr=f"`terraform init` a échoué.\n{init.stderr[-1200:]}",
+            ))
+        return plan_json(vierge)
+    except EtapeEnEchec as echec:
+        return echec
 
 
 @pytest.fixture(scope="module")
 def applied(plan_a_vide: dict) -> Path:
+    if isinstance(plan_a_vide, EtapeEnEchec):
+        return plan_a_vide
     exiger_workdir(WORKDIR, LAB_ID)
     init = terraform("init", "-input=false", "-no-color", cwd=WORKDIR)
     if init.returncode != 0:
-        pytest.fail(message(
+        return EtapeEnEchec(message(
             en=f"`terraform init` failed.\n{init.stderr[-1200:]}",
             fr=f"`terraform init` a échoué.\n{init.stderr[-1200:]}",
         ))
     app = terraform("apply", "-auto-approve", "-input=false", "-no-color", cwd=WORKDIR)
     if app.returncode != 0:
-        pytest.fail(
-            message(
+        return EtapeEnEchec(message(
             en="`terraform apply` failed. An unmarked sensitive output, or a "
             "leftover `???`.\n"
             f"{app.stderr[-1500:]}",
             fr="`terraform apply` a échoué. Une sortie sensible non marquée, ou un "
             "`???` restant.\n"
             f"{app.stderr[-1500:]}",
-        )
-        )
+        ))
     return WORKDIR
 
 

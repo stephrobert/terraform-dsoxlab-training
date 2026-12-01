@@ -26,8 +26,9 @@ unit that matters is the lab.
   `write-code-sensitive-data-vault-secrets`, the five other `modules-*` labs,
   the eight `state-*` labs, `getting-started-cli-terraform`,
   `getting-started-declarative-vs-imperative` and
-  `getting-started-terraform-vs-opentofu`. The 41 other labs concerned are
-  listed in `tests/test_etape_en_echec_nommee.py`, which
+  `getting-started-terraform-vs-opentofu`, and the twenty other
+  `write-code-*` labs. The 21 other labs concerned are listed in
+  `tests/test_etape_en_echec_nommee.py`, which
   refuses any new fixture that calls `pytest.fail` and plays each reworked lab
   against a fake `terraform` that refuses everything: no error allowed.
 - `modules-module-anti-patterns`: at the starting point, two tests showed a

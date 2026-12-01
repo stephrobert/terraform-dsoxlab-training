@@ -20,6 +20,7 @@ from pathlib import Path
 import pytest
 
 from conftest import (
+    EtapeEnEchec,
     exiger_workdir,
     message,
     output_json,
@@ -32,25 +33,26 @@ WORKDIR = workdir_lab(__file__)
 LAB_ID = "write-code-outputs"
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def applied() -> Path:
     exiger_workdir(WORKDIR, LAB_ID)
     init = terraform("init", "-input=false", "-no-color", cwd=WORKDIR)
     if init.returncode != 0:
-        pytest.fail(message(
+        return EtapeEnEchec(message(
             en=f"`terraform init` failed.\n{init.stderr[-1200:]}",
             fr=f"`terraform init` a échoué.\n{init.stderr[-1200:]}",
         ))
     app = terraform("apply", "-auto-approve", "-input=false", "-no-color", cwd=WORKDIR)
     if app.returncode != 0:
-        pytest.fail(
-            message(
+        return EtapeEnEchec(message(
             en="`terraform apply` failed. A leftover `???`, or a sensitive output "
             f"not marked `sensitive = true`?\n{app.stderr[-1500:]}",
             fr="`terraform apply` a échoué. Un `???` restant, ou un output sensible "
             f"non marqué `sensitive = true` ?\n{app.stderr[-1500:]}",
-        )
-        )
+        ))
     return WORKDIR
 
 

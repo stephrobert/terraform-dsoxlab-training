@@ -27,8 +27,9 @@ changements du catalogue, et l'unité qui compte est le lab.
   `write-code-sensitive-data-vault-secrets`, les cinq autres labs
   `modules-*`, les huit labs `state-*`, `getting-started-cli-terraform`,
   `getting-started-declarative-vs-imperative` et
-  `getting-started-terraform-vs-opentofu`. Les 41 autres labs concernés sont
-  listés dans `tests/test_etape_en_echec_nommee.py`, qui refuse
+  `getting-started-terraform-vs-opentofu`, et les vingt autres labs
+  `write-code-*`. Les 21 autres labs concernés sont listés dans
+  `tests/test_etape_en_echec_nommee.py`, qui refuse
   toute nouvelle fixture appelant `pytest.fail` et joue chaque lab repris
   contre un faux `terraform` qui refuse tout : aucune erreur admise.
 - `modules-module-anti-patterns` : au point de départ, deux tests
