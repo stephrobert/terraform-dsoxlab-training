@@ -1,155 +1,264 @@
-# Déclaratif contre impératif : la convergence se prouve
+# Décrire l'état voulu et laisser Terraform calculer les actions
 
-« Terraform est déclaratif » est une phrase qu'on répète sans la vérifier. Elle
-ne veut pas dire que le code est plus joli, ni qu'il y a moins de lignes. Elle
-décrit une **propriété mesurable** : appliquer deux fois donne le même résultat
-qu'appliquer une fois. Ce tutoriel montre où un script perd cette propriété, et
-comment la prouver sans y croire sur parole.
+La leçon oppose le script, qui enchaîne des étapes, à Terraform, qui reçoit un
+état final et calcule lui-même les actions. Ce cours vous fait voir ce calcul
+sur des objets locaux. Vous verrez une modification en place et un
+remplacement, une valeur aléatoire qui reste stable puis qu'on régénère, un bloc
+retiré du code que Terraform détruit, et l'ordre des blocs qui ne compte pas.
 
-## Le script n'est pas fautif étape par étape
+Vous travaillez dans un répertoire d'essai de votre dossier personnel, avec des
+ressources `terraform_data` et un `random_integer`. Le challenge porte sur un
+autre script et une autre configuration, que vous complèterez seul, à la fin.
 
-Prenez ce script, qui fabrique un rapport avec un identifiant :
+Page associée : [Déclaratif vs impératif](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/declaratif-vs-imperatif/)
 
-```bash
-mkdir -p "$SORTIE"
-IDENTIFIANT="$(tr -dc 'a-z0-9' < /dev/urandom | head -c 8)"
-printf 'rapport genere, identifiant : %s\n' "$IDENTIFIANT" >> "$SORTIE/rapport.txt"
-```
+## 🔧 Avant de commencer
 
-Chaque ligne est raisonnable. `mkdir -p` est même explicitement idempotent. Le
-défaut n'est dans aucune d'elles : il est que **le résultat dépend du nombre
-d'exécutions**. Deux appels donnent deux identifiants, et un rapport à deux
-lignes. Dix appels en donnent dix.
-
-C'est le trait commun de l'impératif : on décrit *comment faire*, et faire deux
-fois n'est pas faire une fois.
-
-## Décrire un état, c'est renoncer à décrire les étapes
-
-La même intention, exprimée en Terraform :
-
-```hcl
-resource "random_string" "identifiant" {
-  length  = 8
-  special = false
-  upper   = false
-
-  keepers = {
-    projet = "declaratif"
-  }
-}
-
-resource "local_file" "rapport" {
-  content  = "rapport genere, identifiant : ${random_string.identifiant.result}\n"
-  filename = "${path.module}/sortie-declarative/rapport.txt"
-}
-```
-
-Rien ici ne dit « tire un identifiant ». Le texte dit : *il existe un identifiant
-de huit caractères, et un fichier dont le contenu le porte*. Terraform compare
-cette description au state, et n'agit que sur l'écart.
-
-## keepers : ce qui autorise un nouveau tirage
-
-Une valeur aléatoire pose une question évidente : pourquoi ne change-t-elle pas
-à chaque `apply` ? Parce qu'elle est **mémorisée dans le state**, et que le
-provider ne la retire que si **`keepers`** change.
-
-```hcl
-keepers = {
-  projet = "declaratif"   # fixe : l'identifiant ne sera jamais retiré
-}
-```
-
-```hcl
-keepers = {
-  version = var.version_du_rapport   # change avec la variable : nouveau tirage
-}
-```
-
-C'est la commande que vous gardez sur l'aléatoire. Le script, lui, n'en a
-aucune : `/dev/urandom` ne se souvient de rien.
-
-## triggers : dépendre de ce qu'il faut
-
-`null_resource` accepte un bloc **`triggers`**, une carte de valeurs dont le
-changement provoque son **remplacement** :
-
-```hcl
-resource "null_resource" "empreinte" {
-  triggers = {
-    identifiant = random_string.identifiant.result
-  }
-}
-```
-
-Elle sera remplacée si l'identifiant change, et **seulement** dans ce cas. C'est
-la même logique que `keepers`, appliquée à une action plutôt qu'à une valeur.
-
-## L'idempotence se lit dans un code retour
-
-Ne jugez jamais un plan à l'œil. La commande répond par un code :
-
-```bash
-terraform plan -detailed-exitcode ; echo $?
-```
-
-| Code | Signification |
-|---|---|
-| `0` | aucun changement |
-| `1` | erreur |
-| `2` | des changements sont prévus |
-
-Juste après un `apply`, ce code doit valoir `0`. C'est la preuve machine de la
-convergence, et elle ne dépend d'aucune tournure de phrase.
-
-## La dérive, et ce qu'elle n'emporte pas
-
-Supprimez le rapport hors de Terraform :
-
-```bash
-rm sortie-declarative/rapport.txt
-terraform plan -detailed-exitcode ; echo $?   # 2
-```
-
-Enregistrez le plan et lisez-le en JSON :
-
-```bash
-terraform plan -out=plan.tfplan
-terraform show -json plan.tfplan | jq '.resource_changes[] | select(.change.actions != ["no-op"]) | {address, actions: .change.actions}'
-```
-
-```text
-{"address": "local_file.rapport", "actions": ["create"]}
-```
-
-**Une seule création.** L'identifiant n'est pas retiré, la `null_resource` n'est
-pas remplacée. La réparation se fait par un `apply`, **sans toucher au code**, et
-l'identifiant d'avant la dérive est toujours là.
-
-<Aside type="caution" title="Une correction manuelle n'est pas une convergence">
-Recréer le fichier à la main donnerait un rapport au bon endroit, et laisserait
-le state en désaccord avec la réalité au premier détail près. C'est l'outil qui
-répare, pas vous : c'est tout l'intérêt d'avoir décrit un état.
-</Aside>
-
-## À vous de jouer
-
-Vous savez maintenant qu'un script impératif diverge parce que son résultat
-dépend du nombre d'exécutions, qu'une configuration décrit un état que Terraform
-compare au state, que `keepers` et `triggers` sont vos prises sur l'aléatoire et
-sur les remplacements, que l'idempotence se lit dans un code retour, et qu'une
-dérive se répare là où elle a eu lieu.
-
-Le challenge vous fait traduire le script fourni, puis produire ces preuves.
+Lancez le lab :
 
 ```bash
 dsoxlab run getting-started-declarative-vs-imperative
-dsoxlab check getting-started-declarative-vs-imperative
-dsoxlab hint getting-started-declarative-vs-imperative
 ```
 
-Sous-objectif d'examen visé : **1b** (`plan` : prouver l'idempotence, détecter
-une dérive et la corriger).
+Vous êtes maintenant dans `challenge/work`, le répertoire du challenge. N'y
+touchez pas pendant le cours. Les sorties ont été relevées le 1er décembre 2026
+avec Terraform 1.17.2 et le provider `hashicorp/random` 3.9.1.
 
-Référence : [Déclaratif contre impératif](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/declaratif-vs-imperatif/)
+## ✏️ Exercice 1 : modifier en place ou remplacer
+
+La leçon montre qu'un changement de RAM se fait en place, alors qu'un
+changement de nom recrée la VM. Le même partage existe sur `terraform_data`,
+une ressource intégrée à Terraform qui ne demande aucun provider : changer
+`input` modifie la ressource, changer `triggers_replace` la remplace.
+
+```bash
+mkdir -p ~/essai-declaratif && cd ~/essai-declaratif
+cat > main.tf <<'EOF'
+resource "terraform_data" "serveur" {
+  input            = "1024"
+  triggers_replace = "debian-13"
+}
+EOF
+terraform init -input=false | grep successfully
+terraform apply -auto-approve | tail -1
+```
+
+```text
+Terraform has been successfully initialized!
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+```
+
+Changez `input`, comme on passerait de 1024 à 2048 Mo de RAM, et demandez un
+plan :
+
+```bash
+sed -i 's/"1024"/"2048"/' main.tf
+terraform plan | grep -E "update in-place|^ +~ |^Plan:"
+terraform apply -auto-approve | tail -1
+```
+
+```text
+  ~ update in-place
+  ~ resource "terraform_data" "serveur" {
+      ~ input            = "1024" -> "2048"
+      ~ output           = "1024" -> (known after apply)
+Plan: 0 to add, 1 to change, 0 to destroy.
+Apply complete! Resources: 0 added, 1 changed, 0 destroyed.
+```
+
+Le symbole `~` annonce une modification en place : `1 to change`, rien de
+détruit. Vous n'avez pas écrit « modifie » : vous avez écrit la nouvelle
+valeur, et Terraform a choisi l'action. Changez maintenant `triggers_replace`,
+comme on changerait le système de la machine :
+
+```bash
+sed -i 's/debian-13/debian-14/' main.tf
+terraform plan | grep -E "must be replaced|^Plan:"
+terraform apply -auto-approve | tail -1
+```
+
+```text
+  # terraform_data.serveur must be replaced
+Plan: 1 to add, 0 to change, 1 to destroy.
+Apply complete! Resources: 1 added, 0 changed, 1 destroyed.
+```
+
+Cette fois, `must be replaced` : Terraform détruit l'ancienne ressource et en
+crée une nouvelle. Lisez toujours cette ligne avant un `apply`. Sur une vraie
+VM, un remplacement veut dire une machine neuve, et les données du disque
+perdues.
+
+## 🎲 Exercice 2 : une valeur aléatoire stable, puis régénérée
+
+Un script qui tire un nombre au hasard en tire un nouveau à chaque lancement.
+Une ressource `random_integer` le tire une fois, puis le garde dans le state.
+Ajoutez-en une, avec un `keepers` : c'est la liste des valeurs qui, si elles
+changent, provoquent un nouveau tirage.
+
+```bash
+cat > hasard.tf <<'EOF'
+terraform {
+  required_providers {
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.6"
+    }
+  }
+}
+
+resource "random_integer" "port" {
+  min = 8000
+  max = 8999
+  keepers = {
+    version = "v1"
+  }
+}
+
+output "port" {
+  value = random_integer.port.result
+}
+EOF
+terraform init -input=false | grep -E "Installed|successfully"
+terraform apply -auto-approve | grep -E "Apply complete|^port"
+terraform apply -auto-approve | grep -E "Apply complete|^port"
+```
+
+```text
+- Installed hashicorp/random v3.9.1 (signed by HashiCorp)
+Terraform has been successfully initialized!
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+port = 8256
+Apply complete! Resources: 0 added, 0 changed, 0 destroyed.
+port = 8256
+```
+
+Votre port sera différent, c'est un tirage. Ce qui compte : il est le même
+aux deux `apply`. Le provider a été installé par `init`, parce que le fichier
+déclare un nouveau provider. Changez maintenant la valeur du `keepers` :
+
+```bash
+sed -i 's/"v1"/"v2"/' hasard.tf
+terraform plan | grep -E "must be replaced|forces replacement|^Plan:"
+terraform apply -auto-approve | grep -E "Apply complete|^port"
+```
+
+```text
+  # random_integer.port must be replaced
+      ~ keepers = { # forces replacement
+Plan: 1 to add, 0 to change, 1 to destroy.
+Apply complete! Resources: 1 added, 0 changed, 1 destroyed.
+port = 8233
+```
+
+`# forces replacement` désigne l'argument responsable du remplacement : le
+`keepers`. Un nouveau port est tiré. Tant que le `keepers` ne bouge pas, la
+valeur reste stable, quel que soit le nombre d'`apply`.
+
+## 🗑️ Exercice 3 : retirer un bloc du code, c'est demander sa destruction
+
+Avec un script, supprimer ce qu'on a créé demande un autre script. En
+déclaratif, il suffit que la ressource ne soit plus décrite. Supprimez le
+fichier `hasard.tf` :
+
+```bash
+rm hasard.tf
+terraform plan | grep -E "will be destroyed|not in configuration|^Plan:"
+terraform apply -auto-approve | tail -1
+```
+
+```text
+  # random_integer.port will be destroyed
+  # (because random_integer.port is not in configuration)
+Plan: 0 to add, 0 to change, 1 to destroy.
+Apply complete! Resources: 0 added, 0 changed, 1 destroyed.
+```
+
+Terraform donne la raison : la ressource est dans le state mais plus dans la
+configuration. Retenez l'envers de ce geste : supprimer un fichier `.tf` par
+erreur, c'est demander la destruction de tout ce qu'il décrivait. Le plan vous
+l'annonce, à condition de le lire.
+
+## 🔀 Exercice 4 : l'ordre des blocs ne compte pas
+
+Un script s'exécute de haut en bas. Un fichier Terraform, non : Terraform
+déduit l'ordre des références entre ressources. Réécrivez `main.tf` en
+déclarant une application **avant** le serveur dont elle dépend :
+
+```bash
+cat > main.tf <<'EOF'
+resource "terraform_data" "application" {
+  input = "app sur ${terraform_data.serveur.output}"
+}
+
+resource "terraform_data" "serveur" {
+  input            = "2048"
+  triggers_replace = "debian-14"
+}
+
+output "application" {
+  value = terraform_data.application.output
+}
+EOF
+terraform apply -auto-approve | grep -E "Creation complete|Apply complete|^application"
+terraform plan | tail -2
+```
+
+```text
+terraform_data.application: Creation complete after 0s [id=a2653ccd-c25e-4d3d-b072-ced2dc0965c8]
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+application = "app sur 2048"
+Terraform has compared your real infrastructure against your configuration
+and found no differences, so no changes are needed.
+```
+
+L'application est créée avec la valeur du serveur, `app sur 2048`, bien
+qu'elle soit écrite en premier. La référence `terraform_data.serveur.output`
+suffit à Terraform pour savoir que le serveur passe avant. Le serveur, lui,
+n'a pas bougé : vous l'avez déplacé dans le fichier sans changer ce qu'il
+décrit, et le second plan ne propose rien.
+
+## 🧹 Nettoyage
+
+Détruisez ce que Terraform a créé, puis supprimez le répertoire d'essai. La
+dernière commande compte les répertoires d'essai qui restent :
+
+```bash
+terraform destroy -auto-approve | tail -1
+cd ~
+rm -rf ~/essai-declaratif; ls -d ~/essai-* 2>/dev/null | wc -l
+```
+
+```text
+Destroy complete! Resources: 2 destroyed.
+0
+```
+
+Quittez ensuite la session du lab et remettez le lab à zéro. `dsoxlab reset`
+recopie les fichiers de départ du challenge dans `challenge/work`. Il vous
+demande de confirmer : répondez `y`.
+
+```bash
+exit
+dsoxlab reset getting-started-declarative-vs-imperative
+dsoxlab check getting-started-declarative-vs-imperative
+```
+
+```text
+╭─ Résultat : getting-started-declarative-vs-imperative ─╮
+│  0 / 100 pts                                           │
+│  ░░░░░░░░░░░░░░░░░░░░  0/8 tests                       │
+╰────────────────────────────────────────────────────────╯
+```
+
+0 sur 8 : c'est le résultat attendu. Le challenge vous attend, intact.
+
+## 🎯 Le challenge
+
+À vous, seul cette fois : obtenir en Terraform le résultat d'un script qui
+diverge à chaque lancement, puis prouver que la configuration, elle, ne bouge
+plus.
+
+```bash
+dsoxlab run getting-started-declarative-vs-imperative
+dsoxlab challenge getting-started-declarative-vs-imperative
+```

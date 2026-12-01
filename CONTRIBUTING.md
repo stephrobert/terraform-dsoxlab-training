@@ -63,7 +63,7 @@ initialized without an account) leave no trace in any state.
 labs/<section>/<lab>/
 ├── lab.yaml            # the contract (id, level, runtime, fixtures, validation…)
 ├── lab.fr.yaml         # French override of title, description and criteria labels ONLY
-├── README.md / README.fr.md        # the lesson
+├── README.md / README.fr.md        # the course: numbered exercises, clean-up, pointer to the challenge
 ├── fixtures/           # the starting material, copied into challenge/work
 └── challenge/
     ├── README.md / README.fr.md    # the mission, no step-by-step
@@ -113,7 +113,12 @@ The catalog is generated from the real `lab.yaml` files: run
   result.
 - **i18n:** the unsuffixed file is English (the repository's official language),
   `*.fr.md` is the French translation. Both must say the same thing.
-- **Style:** no emoji and no em dash in what the learner reads. Assertion
+- **Course:** each exercise makes the learner do one thing, in a `~/essai-*`
+  directory, on objects other than the challenge's, with the output actually
+  obtained. The course ends with a clean-up after which `dsoxlab check` returns
+  0. Model: `labs/getting-started/terraform-overview/README.md`.
+- **Style:** no emoji and no em dash in what the learner reads, except one emoji
+  in the headings of courses and briefs. Assertion
   messages teach: they say what is wrong and why, not just what was expected.
 
 ## Pull requests

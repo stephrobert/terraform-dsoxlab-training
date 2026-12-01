@@ -64,7 +64,7 @@ initialiser sans compte) ne laissent de trace dans aucun état.
 labs/<section>/<lab>/
 ├── lab.yaml            # le contrat (id, level, runtime, fixtures, validation…)
 ├── lab.fr.yaml         # surcharge FR du title, de la description et des libellés de critères UNIQUEMENT
-├── README.md / README.fr.md        # la leçon
+├── README.md / README.fr.md        # le cours : exercices numérotés, nettoyage, renvoi au challenge
 ├── fixtures/           # le matériel de départ, copié dans challenge/work
 └── challenge/
     ├── README.md / README.fr.md    # la mission, sans pas-à-pas
@@ -115,7 +115,12 @@ après avoir ajouté ou renommé un lab, et `--check` pour vérifier.
   résultat.
 - **i18n :** le fichier sans suffixe est l'anglais (langue officielle du dépôt),
   le `*.fr.md` est la traduction française. Les deux doivent dire la même chose.
-- **Style :** pas d'emoji ni de tiret cadratin dans ce que l'apprenant lit. Les
+- **Cours :** chaque exercice fait faire un geste, dans un répertoire `~/essai-*`,
+  sur d'autres objets que le challenge, avec la sortie réellement obtenue. Le
+  cours finit par un nettoyage après lequel `dsoxlab check` rend 0. Modèle :
+  `labs/getting-started/terraform-overview/README.fr.md`.
+- **Style :** pas d'emoji ni de tiret cadratin dans ce que l'apprenant lit, sauf
+  un emoji dans les titres du cours et des énoncés. Les
   messages d'assertion enseignent : ils disent ce qui ne va pas et pourquoi, pas
   seulement ce qui était attendu.
 
