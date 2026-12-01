@@ -37,7 +37,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "hcp-terraform-hcp-workspaces"
@@ -303,20 +303,22 @@ def reponses(joue: Path) -> dict:
     repertoire = joue / QUESTIONNAIRE
 
     init = _tf("init", "-input=false", "-no-color", cwd=repertoire)
-    assert init.returncode == 0, message(
-        en=f"`init` failed in `{QUESTIONNAIRE}/`.\n{init.stderr[-800:]}",
-        fr=f"`init` a échoué dans `{QUESTIONNAIRE}/`.\n{init.stderr[-800:]}",
-    )
+    if init.returncode != 0:
+        return EtapeEnEchec(message(
+            en=f"`init` failed in `{QUESTIONNAIRE}/`.\n{init.stderr[-800:]}",
+            fr=f"`init` a échoué dans `{QUESTIONNAIRE}/`.\n{init.stderr[-800:]}",
+        ))
 
     applique = _tf("apply", "-auto-approve", "-input=false", "-no-color", cwd=repertoire)
-    assert applique.returncode == 0, message(
-        en=f"`apply` failed in `{QUESTIONNAIRE}/`.\n\nAn answer outside the "
-        "enumeration is refused AT PLAN TIME, and the message says what to write.\n"
-        f"{applique.stderr[-1200:]}",
-        fr=f"`apply` a échoué dans `{QUESTIONNAIRE}/`.\n\nUne réponse hors de "
-        "l'énuméré est refusée AU PLAN, et le message dit quoi écrire.\n"
-        f"{applique.stderr[-1200:]}",
-    )
+    if applique.returncode != 0:
+        return EtapeEnEchec(message(
+            en=f"`apply` failed in `{QUESTIONNAIRE}/`.\n\nAn answer outside the "
+            "enumeration is refused AT PLAN TIME, and the message says what to write.\n"
+            f"{applique.stderr[-1200:]}",
+            fr=f"`apply` a échoué dans `{QUESTIONNAIRE}/`.\n\nUne réponse hors de "
+            "l'énuméré est refusée AU PLAN, et le message dit quoi écrire.\n"
+            f"{applique.stderr[-1200:]}",
+        ))
 
     proc = _tf("output", "-json", cwd=repertoire)
     proc.check_returncode()

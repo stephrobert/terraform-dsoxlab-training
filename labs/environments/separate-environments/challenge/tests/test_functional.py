@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, terraform, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, terraform, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "environments-separate-environments"
@@ -34,7 +34,7 @@ MODULE = "modules/plaque"
 def _racine(travail: Path, env: str) -> Path:
     chemin = travail / "envs" / env
     if not chemin.is_dir():
-        pytest.fail(message(
+        raise EtapeEnEchec(message(
             en=f"The envs/{env}/ directory is missing from challenge/work.",
             fr=f"Le répertoire envs/{env}/ est absent de challenge/work.",
         ))
@@ -70,28 +70,34 @@ def _backend_declare(travail: Path, env: str) -> dict:
     return json.loads(chemin.read_text(encoding="utf-8")).get("backend", {})
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def racines() -> Iterator[Path]:
-    exiger_workdir(WORKDIR, LAB_ID)
-    for env in ENVIRONNEMENTS:
-        racine = _racine(WORKDIR, env)
-        # Les plugins de provider ne sont pas du travail de l'apprenant : on les
-        # reinstalle si besoin, en reprenant la configuration de backend DEJA
-        # enregistree par son `init`, sans la redemander.
-        if not (racine / ".terraform" / "providers").is_dir():
-            init = terraform("init", "-input=false", "-no-color", cwd=racine)
-            if init.returncode != 0:
-                pytest.fail(
-                    message(
-                    en=f"envs/{env}: `terraform init` fails. Was the backend "
-                    "configuration provided through `-backend-config`?"
-                    f"\n{init.stderr[-900:]}",
-                    fr=f"envs/{env} : `terraform init` échoue. La configuration de "
-                    "backend a-t-elle été fournie par `-backend-config` ?"
-                    f"\n{init.stderr[-900:]}",
-                )
-                )
-    yield WORKDIR
+    try:
+        exiger_workdir(WORKDIR, LAB_ID)
+        for env in ENVIRONNEMENTS:
+            racine = _racine(WORKDIR, env)
+            # Les plugins de provider ne sont pas du travail de l'apprenant : on les
+            # reinstalle si besoin, en reprenant la configuration de backend DEJA
+            # enregistree par son `init`, sans la redemander.
+            if not (racine / ".terraform" / "providers").is_dir():
+                init = terraform("init", "-input=false", "-no-color", cwd=racine)
+                if init.returncode != 0:
+                    yield EtapeEnEchec(message(
+                        en=f"envs/{env}: `terraform init` fails. Was the backend "
+                        "configuration provided through `-backend-config`?"
+                        f"\n{init.stderr[-900:]}",
+                        fr=f"envs/{env} : `terraform init` échoue. La configuration de "
+                        "backend a-t-elle été fournie par `-backend-config` ?"
+                        f"\n{init.stderr[-900:]}",
+                    ))
+                    return
+        yield WORKDIR
+    except EtapeEnEchec as echec:
+        yield echec
+        return
 
 
 # --------------------------------------------------------------------------

@@ -36,7 +36,14 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, output_json, terraform, workdir_lab
+from conftest import (
+    EtapeEnEchec,
+    exiger_workdir,
+    message,
+    output_json,
+    terraform,
+    workdir_lab,
+)
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "hcp-terraform-hcp-terraform-overview"
@@ -334,22 +341,24 @@ def sorties(joue: Path) -> dict:
     repertoire = joue / ANALYSE
 
     init = terraform("init", "-input=false", "-no-color", cwd=repertoire)
-    assert init.returncode == 0, message(
-        en=f"`init` failed.\n{init.stderr[-800:]}",
-        fr=f"`init` a échoué.\n{init.stderr[-800:]}",
-    )
+    if init.returncode != 0:
+        return EtapeEnEchec(message(
+            en=f"`init` failed.\n{init.stderr[-800:]}",
+            fr=f"`init` a échoué.\n{init.stderr[-800:]}",
+        ))
 
     applique = terraform(
         "apply", "-auto-approve", "-input=false", "-no-color", cwd=repertoire
     )
-    assert applique.returncode == 0, message(
-        en=f"`apply` failed in `{ANALYSE}/`.\n\nThe configuration does not compute: "
-        f"a `???` remains, or an expression does not hold.\n"
-        f"{applique.stderr[-1200:]}",
-        fr=f"`apply` a échoué dans `{ANALYSE}/`.\n\nLa configuration ne calcule "
-        f"pas : un `???` subsiste, ou une expression ne tient pas.\n"
-        f"{applique.stderr[-1200:]}",
-    )
+    if applique.returncode != 0:
+        return EtapeEnEchec(message(
+            en=f"`apply` failed in `{ANALYSE}/`.\n\nThe configuration does not compute: "
+            f"a `???` remains, or an expression does not hold.\n"
+            f"{applique.stderr[-1200:]}",
+            fr=f"`apply` a échoué dans `{ANALYSE}/`.\n\nLa configuration ne calcule "
+            f"pas : un `???` subsiste, ou une expression ne tient pas.\n"
+            f"{applique.stderr[-1200:]}",
+        ))
 
     return {c: v["value"] for c, v in output_json(repertoire).items()}
 

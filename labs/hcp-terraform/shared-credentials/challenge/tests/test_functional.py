@@ -39,7 +39,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "hcp-terraform-shared-credentials"
@@ -127,7 +127,7 @@ def _exiger_floci() -> None:
             "s'arrête quand vous la quittez.",
     )
     if os.environ.get("LAB_WORKDIR"):
-        pytest.fail(explication)
+        raise EtapeEnEchec(explication)
     pytest.skip(explication)
 
 
@@ -166,65 +166,74 @@ def _tf(*args: str, cwd: Path, env: dict[str, str] | None = None):
     )
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def applique(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
     """Applique la configuration dans un environnement de run, puis range."""
-    exiger_workdir(WORKDIR, LAB_ID)
-    _exiger_floci()
+    try:
+        exiger_workdir(WORKDIR, LAB_ID)
+        _exiger_floci()
 
-    repertoire = WORKDIR / CONFIGURATION
-    env = _environnement_de_run(tmp_path_factory.mktemp("faux-home"))
+        repertoire = WORKDIR / CONFIGURATION
+        env = _environnement_de_run(tmp_path_factory.mktemp("faux-home"))
 
-    init = _tf("init", "-input=false", "-no-color", cwd=repertoire, env=env)
-    if init.returncode != 0:
-        pytest.fail(message(
-            en=f"`terraform init` failed:\n{init.stderr[-800:]}",
-            fr=f"`terraform init` a échoué :\n{init.stderr[-800:]}",
-        ))
+        init = _tf("init", "-input=false", "-no-color", cwd=repertoire, env=env)
+        if init.returncode != 0:
+            yield EtapeEnEchec(message(
+                en=f"`terraform init` failed:\n{init.stderr[-800:]}",
+                fr=f"`terraform init` a échoué :\n{init.stderr[-800:]}",
+            ))
+            return
 
-    # L'emulateur refuse parfois une requete isolee alors qu'il est sain.
-    applique = None
-    for _ in range(3):
-        applique = _tf(
-            "apply", "-auto-approve", "-input=false", "-no-color",
-            cwd=repertoire, env=env,
-        )
-        if applique.returncode == 0:
-            break
-        time.sleep(3)
+        # L'emulateur refuse parfois une requete isolee alors qu'il est sain.
+        applique = None
+        for _ in range(3):
+            applique = _tf(
+                "apply", "-auto-approve", "-input=false", "-no-color",
+                cwd=repertoire, env=env,
+            )
+            if applique.returncode == 0:
+                break
+            time.sleep(3)
 
-    if applique is None or applique.returncode != 0:
-        sortie = (applique.stderr or applique.stdout) if applique else ""
-        pytest.fail(
-            message(
-            en="`terraform apply` failed in an environment where the "
-            "credentials come ONLY from the environment.\n\nThat is "
-            "precisely what HCP Terraform does: it puts them there, just "
-            "before the run. A configuration that cannot receive them "
-            f"answers \"No valid credential sources found\".\n{sortie[-1500:]}",
-            fr="`terraform apply` a échoué dans un environnement où les "
-            "identifiants ne viennent QUE de l'environnement.\n\nC'est "
-            "précisément ce que fait HCP Terraform : il les pose là, juste "
-            "avant le run. Une configuration qui ne sait pas les recevoir "
-            f"répond « No valid credential sources found ».\n{sortie[-1500:]}",
-        )
-        )
+        if applique is None or applique.returncode != 0:
+            sortie = (applique.stderr or applique.stdout) if applique else ""
+            yield EtapeEnEchec(message(
+                en="`terraform apply` failed in an environment where the "
+                "credentials come ONLY from the environment.\n\nThat is "
+                "precisely what HCP Terraform does: it puts them there, just "
+                "before the run. A configuration that cannot receive them "
+                f"answers \"No valid credential sources found\".\n{sortie[-1500:]}",
+                fr="`terraform apply` a échoué dans un environnement où les "
+                "identifiants ne viennent QUE de l'environnement.\n\nC'est "
+                "précisément ce que fait HCP Terraform : il les pose là, juste "
+                "avant le run. Une configuration qui ne sait pas les recevoir "
+                f"répond « No valid credential sources found ».\n{sortie[-1500:]}",
+            ))
+            return
 
-    yield repertoire
+        yield repertoire
 
-    # Teardown : detruire PENDANT que l'emulateur repond encore.
-    #
-    # Floci lance un conteneur Docker par instance EC2, et ces conteneurs
-    # survivent a son propre arret. Sans ce destroy, chaque execution de la
-    # suite en abandonne quelques-uns, indefiniment.
-    #
-    # Volontairement tolerant : une configuration d'apprenant incomplete fera
-    # echouer le destroy, et ce n'est pas au teardown de faire echouer la suite.
-    _tf("destroy", "-auto-approve", "-input=false", "-no-color", cwd=repertoire, env=env)
+        # Teardown : detruire PENDANT que l'emulateur repond encore.
+        #
+        # Floci lance un conteneur Docker par instance EC2, et ces conteneurs
+        # survivent a son propre arret. Sans ce destroy, chaque execution de la
+        # suite en abandonne quelques-uns, indefiniment.
+        #
+        # Volontairement tolerant : une configuration d'apprenant incomplete fera
+        # echouer le destroy, et ce n'est pas au teardown de faire echouer la suite.
+        _tf("destroy", "-auto-approve", "-input=false", "-no-color", cwd=repertoire, env=env)
+    except EtapeEnEchec as echec:
+        yield echec
+        return
 
 
 @pytest.fixture(scope="module")
 def etat(applique: Path) -> dict:
+    if isinstance(applique, EtapeEnEchec):
+        return applique
     proc = _tf("show", "-json", cwd=applique)
     proc.check_returncode()
     return json.loads(proc.stdout)
@@ -375,22 +384,24 @@ def reponses() -> dict:
     repertoire = WORKDIR / QUESTIONNAIRE
 
     init = _tf("init", "-input=false", "-no-color", cwd=repertoire)
-    assert init.returncode == 0, message(
-        en=f"`init` failed.\n{init.stderr[-800:]}",
-        fr=f"`init` a échoué.\n{init.stderr[-800:]}",
-    )
+    if init.returncode != 0:
+        return EtapeEnEchec(message(
+            en=f"`init` failed.\n{init.stderr[-800:]}",
+            fr=f"`init` a échoué.\n{init.stderr[-800:]}",
+        ))
 
     applique = _tf(
         "apply", "-auto-approve", "-input=false", "-no-color", cwd=repertoire
     )
-    assert applique.returncode == 0, message(
-        en=f"`apply` failed in `{QUESTIONNAIRE}/`.\n\nAn answer outside the "
-        "enumeration is refused AT PLAN TIME, and the message says what to write.\n"
-        f"{applique.stderr[-1200:]}",
-        fr=f"`apply` a échoué dans `{QUESTIONNAIRE}/`.\n\nUne réponse hors de "
-        "l'énuméré est refusée AU PLAN, et le message dit quoi écrire.\n"
-        f"{applique.stderr[-1200:]}",
-    )
+    if applique.returncode != 0:
+        return EtapeEnEchec(message(
+            en=f"`apply` failed in `{QUESTIONNAIRE}/`.\n\nAn answer outside the "
+            "enumeration is refused AT PLAN TIME, and the message says what to write.\n"
+            f"{applique.stderr[-1200:]}",
+            fr=f"`apply` a échoué dans `{QUESTIONNAIRE}/`.\n\nUne réponse hors de "
+            "l'énuméré est refusée AU PLAN, et le message dit quoi écrire.\n"
+            f"{applique.stderr[-1200:]}",
+        ))
 
     proc = _tf("output", "-json", cwd=repertoire)
     proc.check_returncode()

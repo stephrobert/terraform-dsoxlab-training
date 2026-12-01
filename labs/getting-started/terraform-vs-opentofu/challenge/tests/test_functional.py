@@ -308,12 +308,13 @@ def copie_pour_le_second_outil(applied: Path, tmp_path_factory) -> Path:
     copie = tmp_path_factory.mktemp("croise") / "work"
     shutil.copytree(applied, copie)
     init = _second(copie, "init", "-input=false", "-no-color")
-    assert init.returncode == 0, message(
-        en=f"`{SECOND_OUTIL} init` failed on the state produced by terraform.\n"
-        f"{init.stderr[-1500:]}",
-        fr=f"`{SECOND_OUTIL} init` a échoué sur le state produit par terraform.\n"
-        f"{init.stderr[-1500:]}",
-    )
+    if init.returncode != 0:
+        return EtapeEnEchec(message(
+            en=f"`{SECOND_OUTIL} init` failed on the state produced by terraform.\n"
+            f"{init.stderr[-1500:]}",
+            fr=f"`{SECOND_OUTIL} init` a échoué sur le state produit par terraform.\n"
+            f"{init.stderr[-1500:]}",
+        ))
     return copie
 
 

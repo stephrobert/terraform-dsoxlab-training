@@ -43,7 +43,14 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, output_json, terraform, workdir_lab
+from conftest import (
+    EtapeEnEchec,
+    exiger_workdir,
+    message,
+    output_json,
+    terraform,
+    workdir_lab,
+)
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "hcp-terraform-projects-teams"
@@ -151,26 +158,34 @@ def joue() -> Path:
 
 def _applique(repertoire: Path, ou: str) -> dict:
     init = terraform("init", "-input=false", "-no-color", cwd=repertoire)
-    assert init.returncode == 0, message(
-        en=f"`init` failed in `{ou}/`.\n{init.stderr[-800:]}",
-        fr=f"`init` a échoué dans `{ou}/`.\n{init.stderr[-800:]}",
-    )
+    if init.returncode != 0:
+        raise EtapeEnEchec(message(
+            en=f"`init` failed in `{ou}/`.\n{init.stderr[-800:]}",
+            fr=f"`init` a échoué dans `{ou}/`.\n{init.stderr[-800:]}",
+        ))
 
     applique = terraform(
         "apply", "-auto-approve", "-input=false", "-no-color", cwd=repertoire
     )
-    assert applique.returncode == 0, message(
-        en=f"`apply` failed in `{ou}/`.\n\nA `???` remains, or an expression "
-        f"does not hold.\n{applique.stderr[-1200:]}",
-        fr=f"`apply` a échoué dans `{ou}/`.\n\nUn `???` subsiste, ou une expression "
-        f"ne tient pas.\n{applique.stderr[-1200:]}",
-    )
+    if applique.returncode != 0:
+        raise EtapeEnEchec(message(
+            en=f"`apply` failed in `{ou}/`.\n\nA `???` remains, or an expression "
+            f"does not hold.\n{applique.stderr[-1200:]}",
+            fr=f"`apply` a échoué dans `{ou}/`.\n\nUn `???` subsiste, ou une expression "
+            f"ne tient pas.\n{applique.stderr[-1200:]}",
+        ))
     return {c: v["value"] for c, v in output_json(repertoire).items()}
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def sorties(joue: Path) -> dict:
-    return _applique(joue / ACCES, ACCES)
+    try:
+        return _applique(joue / ACCES, ACCES)
+    except EtapeEnEchec as echec:
+        return echec
 
 
 # --------------------------------------------------------------------------
@@ -254,7 +269,10 @@ def test_seules_les_equipes_qui_ecrivent_peuvent_appliquer(sorties: dict) -> Non
 # --------------------------------------------------------------------------
 @pytest.fixture(scope="module")
 def reponses(joue: Path) -> dict:
-    return _applique(joue / QUESTIONNAIRE, QUESTIONNAIRE)["reponses"]
+    try:
+        return _applique(joue / QUESTIONNAIRE, QUESTIONNAIRE)["reponses"]
+    except EtapeEnEchec as echec:
+        return echec
 
 
 @pytest.mark.parametrize("question", sorted(REPONSES_ATTENDUES))

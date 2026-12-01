@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "environments-monorepo-vs-repo-per-stack"
@@ -89,6 +89,9 @@ def _sorties(travail: Path, nom: str) -> dict:
     return json.loads(rendu.stdout or "{}")
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def travail() -> Iterator[Path]:
     exiger_workdir(WORKDIR, LAB_ID)
@@ -97,12 +100,11 @@ def travail() -> Iterator[Path]:
         if stack.is_dir() and not (stack / ".terraform" / "providers").is_dir():
             init = _tf("init", "-input=false", "-no-color", cwd=stack)
             if init.returncode != 0:
-                pytest.fail(
-                    message(
+                yield EtapeEnEchec(message(
                     en=f"`terraform init` fails in {nom}/.\n{init.stderr[-800:]}",
                     fr=f"`terraform init` échoue dans {nom}/.\n{init.stderr[-800:]}",
-                )
-                )
+                ))
+                return
     yield WORKDIR
 
 
