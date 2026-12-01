@@ -1,110 +1,280 @@
-# The Terraform workflow: read a plan before applying it
+# Read a plan before applying it
 
-`init`, `plan`, `apply`, `destroy`: four commands people recite. The workflow is
-not that list. It fits in a single question, asked **before** touching
-anything: among my resources, which ones will be modified in place, and which
-ones will be **destroyed then recreated**?
+The lesson walks through the `init`, `plan`, `apply`, `destroy` cycle, and
+advises saving the plan without showing how to read it. This course makes you
+read a plan's actions in its JSON, reverse the order of a replacement with
+`create_before_destroy`, and record a change made outside Terraform without
+undoing it, with `-refresh-only`.
 
-The difference is not cosmetic. A replacement makes an existing object
-disappear, with everything it carries: an IP address, a generated password, a
-volume. And the output of `terraform plan` announces both cases **in the same
-block of text**.
+You work in a scratch directory in your home directory, with `terraform_data`
+resources and a `local_file`, driven by a `palier` variable. The challenge is
+about another configuration and another variable, which you will handle on your
+own at the end.
 
-## The plan on screen is not the plan you apply
+Related lesson: [The Terraform workflow](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/workflow-terraform/) (in French)
 
-Here is the most common trap of the workflow:
+## 🔧 Before you start
 
-```bash
-terraform plan     # you read something
-terraform apply    # Terraform RE-PLANS, and applies what it finds then
-```
-
-In between, the state may have been refreshed, a colleague may have applied, a
-data source may have changed. Nothing guarantees that what runs is what you
-read.
-
-```bash
-terraform plan -out=tfplan    # the plan is SAVED
-terraform apply tfplan        # that plan, no re-plan, no confirmation
-```
-
-The produced file is binary and versioned: only the tool can read it back. Once
-applied, it becomes **stale**, and Terraform refuses to replay it.
-
-## The only reliable reading is JSON
-
-```bash
-terraform show -json tfplan > plan.json
-```
-
-Every `resource_changes` entry carries a `change.actions` field. There are only
-a few possible values, and they do not blur into each other:
-
-| Actions | Meaning |
-|---|---|
-| `["no-op"]` | nothing moves |
-| `["update"]` | **update in place**: the same object, modified |
-| `["create"]` | creation |
-| `["delete"]` | destruction |
-| `["delete", "create"]` | **replacement**: the object goes, another is born |
-| `["create", "delete"]` | replacement too, with `create_before_destroy` |
-
-The last two rows are the point to remember: **the order changes, the meaning
-does not**. A test looking only for `["delete", "create"]` would miss half the
-cases.
-
-```bash
-jq '.resource_changes[] | select(.change.actions != ["no-op"]) | {address, actions: .change.actions}' plan.json
-```
-
-## What forces a replacement
-
-An attribute is **ForceNew** or it is not, and that is decided in the provider,
-not in your code. A few measured examples:
-
-```hcl
-resource "terraform_data" "configuration" {
-  input = var.etiquette          # update in place
-}
-
-resource "terraform_data" "jeton" {
-  triggers_replace = [var.etiquette]   # replacement
-}
-
-resource "local_file" "rapport" {
-  content = "etiquette : ${var.etiquette}\n"   # replacement
-}
-```
-
-`local_file` is instructive: **everything** forces a replacement there, down to
-the file permissions. The provider does not know how to modify, it knows how to
-write.
-
-The `keepers` of a `random_*` resource and the `triggers` of a `null_resource`
-are in the same situation: they exist precisely to cause a replacement.
-
-<Aside type="caution" title="A plan is read before, not after">
-The trace of a replacement in the plan is visible once you know where to look:
-the future identifier of the resource is **unknown** (`after_unknown`). An
-object that does not exist yet cannot promise its identifier. Conversely, an
-update in place keeps its own: it is the same object.
-</Aside>
-
-## Over to you
-
-You now know that a plan you read is not a plan you apply until it is saved,
-that its only reliable reading is the actions field in JSON, that a replacement
-is written `delete`+`create` in any order, and that what forces a replacement is
-decided in the provider.
-
-The challenge has you produce that plan, classify it, and apply it as is.
+Start the lab:
 
 ```bash
 dsoxlab run getting-started-terraform-workflow
-dsoxlab check getting-started-terraform-workflow
-dsoxlab hint getting-started-terraform-workflow
 ```
 
-Exam sub-objective covered: **6d** (generate and read an execution plan).
+You are now in `challenge/work`, the challenge directory. Leave it alone during
+the course. This course uses `jq` to read JSON:
 
-Reference: [The Terraform workflow](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/workflow-terraform/) (in French)
+```bash
+jq --version
+```
+
+```text
+jq-1.7
+```
+
+The outputs were captured on 1 December 2026 with Terraform 1.17.2, the
+`hashicorp/local` provider 2.9.1 and jq 1.7.
+
+## 🔬 Exercise 1: read a plan's actions in its JSON
+
+Write a `palier` variable and two resources that depend on it. The first gets it
+in `input`, the second in `triggers_replace`:
+
+```bash
+mkdir -p ~/essai-workflow && cd ~/essai-workflow
+cat > main.tf <<'EOF'
+variable "palier" {
+  type    = string
+  default = "bronze"
+}
+
+resource "terraform_data" "tarif" {
+  input = var.palier
+}
+
+resource "terraform_data" "carte" {
+  triggers_replace = var.palier
+}
+EOF
+terraform init -input=false | grep successfully
+terraform apply -var palier=argent -auto-approve | tail -1
+```
+
+```text
+Terraform has been successfully initialized!
+Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
+```
+
+Prepare the move to the `or` tier, and save the plan:
+
+```bash
+terraform plan -var palier=or -out=essai.tfplan | grep -E "^  # |^Plan:"
+```
+
+```text
+  # terraform_data.carte must be replaced
+  # terraform_data.tarif will be updated in-place
+Plan: 1 to add, 1 to change, 1 to destroy.
+```
+
+This text is written for a human. A script reads the plan converted to JSON by
+`terraform show -json`. Every affected resource appears in `resource_changes`,
+with its list of actions:
+
+```bash
+terraform show -json essai.tfplan > essai.json
+jq -c '.resource_changes[] | {adresse: .address, actions: .change.actions}' essai.json
+```
+
+```text
+{"adresse":"terraform_data.carte","actions":["delete","create"]}
+{"adresse":"terraform_data.tarif","actions":["update"]}
+```
+
+`["update"]` is an in-place update. `["delete", "create"]` is a replacement: two
+actions for a single resource. This is the field a review tool or a CI queries
+to decide whether a plan destroys something. Apply the saved plan:
+
+```bash
+terraform apply essai.tfplan | tail -1
+```
+
+```text
+Apply complete! Resources: 1 added, 1 changed, 1 destroyed.
+```
+
+## 🔄 Exercise 2: create the replacement before destroying the old one
+
+By default, Terraform destroys first, then creates. In between, the object does
+not exist. `create_before_destroy` reverses the order. Add a `badge` resource
+that asks for it, and go back to the `argent` tier to create it:
+
+```bash
+cat >> main.tf <<'EOF'
+
+resource "terraform_data" "badge" {
+  triggers_replace = var.palier
+
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+EOF
+terraform apply -var palier=argent -auto-approve | tail -1
+```
+
+```text
+Apply complete! Resources: 2 added, 1 changed, 1 destroyed.
+```
+
+The badge is created, and the two other resources go back to the `argent` tier.
+Now prepare the move to `or`:
+
+```bash
+terraform plan -var palier=or -out=essai.tfplan | grep -E "^  # |^Plan:"
+terraform show -json essai.tfplan | jq -c '.resource_changes[] | {adresse: .address, actions: .change.actions}'
+```
+
+```text
+  # terraform_data.badge must be replaced
+  # terraform_data.carte must be replaced
+  # terraform_data.tarif will be updated in-place
+Plan: 2 to add, 1 to change, 2 to destroy.
+{"adresse":"terraform_data.badge","actions":["create","delete"]}
+{"adresse":"terraform_data.carte","actions":["delete","create"]}
+{"adresse":"terraform_data.tarif","actions":["update"]}
+```
+
+The text announces two identical replacements. The JSON tells them apart:
+`["create","delete"]` for the badge, `["delete","create"]` for the card. Apply,
+and look at the order of operations:
+
+```bash
+terraform apply essai.tfplan | grep -E "Creating|Destroying|Apply complete"
+```
+
+```text
+terraform_data.carte: Destroying... [id=8251d43f-658a-6526-11b1-d434b261e23f]
+terraform_data.badge: Creating...
+terraform_data.carte: Creating...
+terraform_data.badge (deposed object d5680d68): Destroying... [id=7454aaef-8bf9-ab99-a18a-8c2c5be37415]
+Apply complete! Resources: 2 added, 1 changed, 2 destroyed.
+```
+
+The card is destroyed before being created again. The new badge is created
+first. The old one, marked `deposed`, is only destroyed at the end. On a real
+service, this is what avoids an outage. Your IDs will differ.
+
+## 🔍 Exercise 3: record drift without undoing it
+
+Add a file managed by Terraform, then delete it by hand:
+
+```bash
+cat > fichier.tf <<'EOF'
+terraform {
+  required_providers {
+    local = {
+      source  = "hashicorp/local"
+      version = "~> 2.5"
+    }
+  }
+}
+
+resource "local_file" "note" {
+  filename = "${path.module}/note.txt"
+  content  = "palier ${var.palier}\n"
+}
+EOF
+terraform init -input=false | grep -E "Installed|successfully"
+terraform apply -var palier=or -auto-approve | tail -1
+rm note.txt
+```
+
+```text
+- Installed hashicorp/local v2.9.1 (signed by HashiCorp)
+Terraform has been successfully initialized!
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+```
+
+A normal `plan` would offer to create the file again. Sometimes you only want
+Terraform to acknowledge reality, for example for an object deleted on purpose.
+That is the job of `-refresh-only`:
+
+```bash
+terraform plan -var palier=or -refresh-only | grep -E "has been deleted|^  # |would update|refresh-only"
+```
+
+```text
+  # local_file.note has been deleted
+This is a refresh-only plan, so Terraform will not take any actions to undo
+```
+
+The plan records the deletion and offers no action to undo it. Apply it, then
+look at the state and at a normal plan:
+
+```bash
+terraform apply -var palier=or -refresh-only -auto-approve | tail -1
+terraform state list
+terraform plan -var palier=or | grep -E "^  # |^Plan:"
+```
+
+```text
+Apply complete! Resources: 0 added, 0 changed, 0 destroyed.
+terraform_data.badge
+terraform_data.carte
+terraform_data.tarif
+  # local_file.note will be created
+Plan: 1 to add, 0 to change, 0 to destroy.
+```
+
+`local_file.note` left the state: Terraform recorded the deletion without
+touching anything. But the file is still described in the code, so the next plan
+offers to create it. `-refresh-only` updates the state, it does not change what
+you declared.
+
+## 🧹 Clean up
+
+Destroy what Terraform created, then remove the scratch directory. The last
+command counts the scratch directories left:
+
+```bash
+terraform destroy -var palier=or -auto-approve | tail -1
+cd ~
+rm -rf ~/essai-workflow; ls -d ~/essai-* 2>/dev/null | wc -l
+```
+
+```text
+Destroy complete! Resources: 3 destroyed.
+0
+```
+
+Then leave the lab session and reset the lab. `dsoxlab reset` copies the
+challenge starting files back into `challenge/work`. It asks you to confirm:
+answer `y`.
+
+```bash
+exit
+dsoxlab reset getting-started-terraform-workflow
+dsoxlab check getting-started-terraform-workflow
+```
+
+```text
+╭─ Result: getting-started-terraform-workflow ─╮
+│  0 / 100 pts                                 │
+│  ░░░░░░░░░░░░░░░░░░░░  0/8 tests             │
+╰──────────────────────────────────────────────╯
+```
+
+0 out of 8: this is the expected result. The challenge is waiting for you,
+untouched.
+
+## 🎯 The challenge
+
+Your turn, on your own this time: change a variable that five resources depend
+on, save the plan, sort each affected resource between in-place update and
+replacement, then apply that very plan.
+
+```bash
+dsoxlab run getting-started-terraform-workflow
+dsoxlab challenge getting-started-terraform-workflow
+```
