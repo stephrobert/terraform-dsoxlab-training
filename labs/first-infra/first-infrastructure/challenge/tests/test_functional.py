@@ -34,7 +34,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "first-infra-first-infrastructure"
@@ -63,9 +63,16 @@ def _tf(*args: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]
 
 
 def _virsh(*args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["virsh", "-c", URI, *args], capture_output=True, text=True, check=False
-    )
+    # Sans virsh installé, on rend un échec lisible au lieu de lever : le
+    # message de _exiger_libvirt dit alors ce qui manque.
+    try:
+        return subprocess.run(
+            ["virsh", "-c", URI, *args], capture_output=True, text=True, check=False
+        )
+    except FileNotFoundError:
+        return subprocess.CompletedProcess(
+            ["virsh", *args], 127, "", "virsh: command not found / commande introuvable"
+        )
 
 
 def _exiger_libvirt() -> None:
@@ -92,50 +99,58 @@ def _exiger_libvirt() -> None:
     import os
 
     if os.environ.get("LAB_WORKDIR"):
-        pytest.fail(explication)
+        raise EtapeEnEchec(explication)
     pytest.skip(explication)
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def applique() -> Iterator[dict]:
     """Deroule le cycle, et detruit en sortie quoi qu'il arrive."""
-    exiger_workdir(WORKDIR, LAB_ID)
-    _exiger_libvirt()
-
-    init = _tf("init", "-input=false", "-no-color")
-    if init.returncode != 0:
-        pytest.fail(message(
-            en=f"`terraform init` failed.\n{init.stderr[-1500:]}",
-            fr=f"`terraform init` a échoué.\n{init.stderr[-1500:]}",
-        ))
-
-    # Le plan est ENREGISTRE : c'est lui qu'on relira, et c'est lui qu'on
-    # appliquera. Un `apply` qui replanifie n'applique pas ce qu'on a lu.
-    plan = _tf("plan", "-input=false", "-no-color", "-out=cycle.tfplan")
-    if plan.returncode != 0:
-        pytest.fail(
-            message(
-            en="`terraform plan` failed. Is the configuration written, and the "
-            f"provider constraint tightened?\n{(plan.stderr or plan.stdout)[-1500:]}",
-            fr="`terraform plan` a échoué. La configuration est-elle écrite, et la "
-            f"contrainte de provider resserrée ?\n{(plan.stderr or plan.stdout)[-1500:]}",
-        )
-        )
-    montre = _tf("show", "-json", "cycle.tfplan")
-    montre.check_returncode()
-    plan_json = json.loads(montre.stdout)
-
-    app = _tf("apply", "-input=false", "-no-color", "cycle.tfplan")
-    if app.returncode != 0:
-        pytest.fail(message(
-            en=f"`terraform apply` failed.\n{(app.stderr or app.stdout)[-1500:]}",
-            fr=f"`terraform apply` a échoué.\n{(app.stderr or app.stdout)[-1500:]}",
-        ))
-
     try:
-        yield plan_json
-    finally:
-        _tf("destroy", "-auto-approve", "-input=false", "-no-color")
+        exiger_workdir(WORKDIR, LAB_ID)
+        _exiger_libvirt()
+
+        init = _tf("init", "-input=false", "-no-color")
+        if init.returncode != 0:
+            yield EtapeEnEchec(message(
+                en=f"`terraform init` failed.\n{init.stderr[-1500:]}",
+                fr=f"`terraform init` a échoué.\n{init.stderr[-1500:]}",
+            ))
+            return
+
+        # Le plan est ENREGISTRE : c'est lui qu'on relira, et c'est lui qu'on
+        # appliquera. Un `apply` qui replanifie n'applique pas ce qu'on a lu.
+        plan = _tf("plan", "-input=false", "-no-color", "-out=cycle.tfplan")
+        if plan.returncode != 0:
+            yield EtapeEnEchec(message(
+                en="`terraform plan` failed. Is the configuration written, and the "
+                f"provider constraint tightened?\n{(plan.stderr or plan.stdout)[-1500:]}",
+                fr="`terraform plan` a échoué. La configuration est-elle écrite, et la "
+                f"contrainte de provider resserrée ?\n{(plan.stderr or plan.stdout)[-1500:]}",
+            ))
+            return
+        montre = _tf("show", "-json", "cycle.tfplan")
+        montre.check_returncode()
+        plan_json = json.loads(montre.stdout)
+
+        app = _tf("apply", "-input=false", "-no-color", "cycle.tfplan")
+        if app.returncode != 0:
+            yield EtapeEnEchec(message(
+                en=f"`terraform apply` failed.\n{(app.stderr or app.stdout)[-1500:]}",
+                fr=f"`terraform apply` a échoué.\n{(app.stderr or app.stdout)[-1500:]}",
+            ))
+            return
+
+        try:
+            yield plan_json
+        finally:
+            _tf("destroy", "-auto-approve", "-input=false", "-no-color")
+    except EtapeEnEchec as echec:
+        yield echec
+        return
 
 
 def _etat() -> dict:

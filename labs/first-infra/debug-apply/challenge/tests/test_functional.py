@@ -31,7 +31,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "first-infra-debug-apply"
@@ -105,6 +105,9 @@ def _exiger_reparation_faite() -> None:
     )
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def repare() -> Iterator[None]:
     """Applique la configuration de l'apprenant sur le state FOURNI.
@@ -121,10 +124,11 @@ def repare() -> Iterator[None]:
 
     init = _tf("init", "-input=false", "-no-color")
     if init.returncode != 0:
-        pytest.fail(message(
+        yield EtapeEnEchec(message(
             en=f"`terraform init` failed.\n{init.stderr[-1200:]}",
             fr=f"`terraform init` a échoué.\n{init.stderr[-1200:]}",
         ))
+        return
 
     _tf("apply", "-auto-approve", "-input=false", "-no-color")
     yield

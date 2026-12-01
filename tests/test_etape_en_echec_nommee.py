@@ -46,12 +46,6 @@ LABS = REPO / "labs"
 #: Labs dont une fixture lève encore `pytest.fail` ou contient un `assert`, par chemin sous labs/
 #: À reprendre par lots ; un lab repris se retire d'ici.
 RESTANTS = frozenset({
-    "first-infra/ansible",
-    "first-infra/debug-apply",
-    "first-infra/first-infrastructure",
-    "first-infra/variables-outputs",
-    "first-infra/virtual-network",
-    "first-infra/vm-libvirt",
 })
 
 #: Labs repris dont les tests se jouent sans service extérieur : le faux
@@ -77,6 +71,12 @@ REPRIS = (
     "environments/terraform-in-automation",
     "environments/when-to-use-workspaces",
     "environments/workspace",
+    "first-infra/ansible",
+    "first-infra/debug-apply",
+    "first-infra/first-infrastructure",
+    "first-infra/variables-outputs",
+    "first-infra/virtual-network",
+    "first-infra/vm-libvirt",
     "getting-started/cli-terraform",
     "getting-started/declarative-vs-imperative",
     "getting-started/install-terraform",
