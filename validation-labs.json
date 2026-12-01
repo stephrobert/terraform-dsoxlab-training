@@ -1,7 +1,7 @@
 {
-  "genere_le": "2026-11-24 22:26:21",
+  "genere_le": "2026-12-01 11:50:54",
   "terraform": "Terraform v1.16.1",
-  "dsoxlab": "dsoxlab 0.11.1",
+  "dsoxlab": "dsoxlab 0.11.3",
   "labs": {
     "aws-backend-s3-remote-state": {
       "id": "aws-backend-s3-remote-state",
@@ -186,7 +186,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 11.3,
+      "duree_s": 11.5,
       "traces": [],
       "pourquoi": ""
     },
@@ -329,7 +329,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "5/5",
-      "duree_s": 6.4,
+      "duree_s": 7.4,
       "traces": [],
       "pourquoi": ""
     },
@@ -340,7 +340,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 8.0,
+      "duree_s": 9.0,
       "traces": [],
       "pourquoi": ""
     },
@@ -351,7 +351,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 8.2,
+      "duree_s": 9.7,
       "traces": [],
       "pourquoi": ""
     },
@@ -373,7 +373,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 6.4,
+      "duree_s": 7.1,
       "traces": [],
       "pourquoi": ""
     },
@@ -395,7 +395,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 15.9,
+      "duree_s": 18.2,
       "traces": [],
       "pourquoi": ""
     },
@@ -538,7 +538,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 8.2,
+      "duree_s": 8.8,
       "traces": [],
       "pourquoi": ""
     },
@@ -549,7 +549,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 8.9,
+      "duree_s": 8.4,
       "traces": [],
       "pourquoi": ""
     },
@@ -560,7 +560,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "9/9",
-      "duree_s": 5.2,
+      "duree_s": 5.5,
       "traces": [],
       "pourquoi": ""
     },
@@ -571,7 +571,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 7.9,
+      "duree_s": 9.6,
       "traces": [],
       "pourquoi": ""
     },
@@ -582,7 +582,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "11/11",
-      "duree_s": 11.4,
+      "duree_s": 13.5,
       "traces": [],
       "pourquoi": ""
     },
@@ -593,7 +593,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "7/7",
-      "duree_s": 9.5,
+      "duree_s": 9.9,
       "traces": [],
       "pourquoi": ""
     },
@@ -604,7 +604,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 6.0,
+      "duree_s": 6.6,
       "traces": [],
       "pourquoi": ""
     },
@@ -615,7 +615,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 2.6,
+      "duree_s": 2.9,
       "traces": [],
       "pourquoi": ""
     },
@@ -648,7 +648,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 3.7,
+      "duree_s": 4.2,
       "traces": [],
       "pourquoi": ""
     },
@@ -659,7 +659,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "6/6",
-      "duree_s": 5.1,
+      "duree_s": 5.8,
       "traces": [],
       "pourquoi": ""
     },
@@ -670,7 +670,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "7/7",
-      "duree_s": 7.1,
+      "duree_s": 7.4,
       "traces": [],
       "pourquoi": ""
     },
@@ -681,7 +681,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "9/9",
-      "duree_s": 63.9,
+      "duree_s": 64.4,
       "traces": [],
       "pourquoi": ""
     },
@@ -692,7 +692,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "14/14",
-      "duree_s": 6.5,
+      "duree_s": 5.9,
       "traces": [],
       "pourquoi": ""
     },
@@ -703,7 +703,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "5/5",
-      "duree_s": 4.1,
+      "duree_s": 4.4,
       "traces": [],
       "pourquoi": ""
     },
@@ -714,7 +714,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "6/6",
-      "duree_s": 6.1,
+      "duree_s": 6.5,
       "traces": [],
       "pourquoi": ""
     },
@@ -725,7 +725,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "12/12",
-      "duree_s": 7.5,
+      "duree_s": 6.4,
       "traces": [],
       "pourquoi": ""
     },
@@ -736,7 +736,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "5/5",
-      "duree_s": 5.4,
+      "duree_s": 6.1,
       "traces": [],
       "pourquoi": ""
     },
@@ -747,7 +747,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "15/15",
-      "duree_s": 5.7,
+      "duree_s": 7.1,
       "traces": [],
       "pourquoi": ""
     },
@@ -758,7 +758,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 9.6,
+      "duree_s": 7.1,
       "traces": [],
       "pourquoi": ""
     },
@@ -813,7 +813,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "6/6",
-      "duree_s": 5.0,
+      "duree_s": 5.6,
       "traces": [],
       "pourquoi": ""
     },
@@ -934,7 +934,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 5.9,
+      "duree_s": 6.8,
       "traces": [],
       "pourquoi": ""
     },
