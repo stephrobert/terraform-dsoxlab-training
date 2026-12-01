@@ -35,7 +35,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "certifications-professional-capstone2-dynamic-config"
@@ -73,52 +73,56 @@ def joue() -> Path:
     exiger_workdir(WORKDIR, LAB_ID)
 
     init = _tf("init", "-input=false", "-no-color")
-    assert init.returncode == 0, message(
-        en="`terraform init` failed.\n\n`init` PARSES the configuration: it "
-        "refuses in particular that a resource carries both `count` and "
-        "`for_each`. As long as it fails, no provider is installed, and "
-        "`validate` will answer \"Missing required provider\", which sends you "
-        f"looking in the wrong place.\n\n{init.stderr[-1200:]}",
-        fr="`terraform init` a échoué.\n\n`init` PARSE la configuration : il "
-        "refuse notamment qu'une ressource porte à la fois `count` et "
-        "`for_each`. Tant qu'il échoue, aucun provider n'est installé, et "
-        "`validate` répondra « Missing required provider », ce qui envoie "
-        f"chercher au mauvais endroit.\n\n{init.stderr[-1200:]}",
-    )
+    if init.returncode != 0:
+        return EtapeEnEchec(message(
+            en="`terraform init` failed.\n\n`init` PARSES the configuration: it "
+            "refuses in particular that a resource carries both `count` and "
+            "`for_each`. As long as it fails, no provider is installed, and "
+            "`validate` will answer \"Missing required provider\", which sends you "
+            f"looking in the wrong place.\n\n{init.stderr[-1200:]}",
+            fr="`terraform init` a échoué.\n\n`init` PARSE la configuration : il "
+            "refuse notamment qu'une ressource porte à la fois `count` et "
+            "`for_each`. Tant qu'il échoue, aucun provider n'est installé, et "
+            "`validate` répondra « Missing required provider », ce qui envoie "
+            f"chercher au mauvais endroit.\n\n{init.stderr[-1200:]}",
+        ))
 
     applique = _tf("apply", "-auto-approve", "-input=false", "-no-color")
-    assert applique.returncode == 0, message(
-        en="`terraform apply` failed.\n\nTwo frequent causes: an error "
-        "that `validate` still reports, or an output exposing a sensitive "
-        "value without declaring it, which Terraform refuses to plan.\n\n"
-        f"{applique.stderr[-1200:]}",
-        fr="`terraform apply` a échoué.\n\nDeux causes fréquentes : une erreur "
-        "que `validate` signale encore, ou une sortie qui expose une valeur "
-        "sensible sans le déclarer, ce que Terraform refuse de planifier.\n\n"
-        f"{applique.stderr[-1200:]}",
-    )
+    if applique.returncode != 0:
+        return EtapeEnEchec(message(
+            en="`terraform apply` failed.\n\nTwo frequent causes: an error "
+            "that `validate` still reports, or an output exposing a sensitive "
+            "value without declaring it, which Terraform refuses to plan.\n\n"
+            f"{applique.stderr[-1200:]}",
+            fr="`terraform apply` a échoué.\n\nDeux causes fréquentes : une erreur "
+            "que `validate` signale encore, ou une sortie qui expose une valeur "
+            "sensible sans le déclarer, ce que Terraform refuse de planifier.\n\n"
+            f"{applique.stderr[-1200:]}",
+        ))
     return WORKDIR
 
 
 @pytest.fixture(scope="module")
 def etat(joue: Path) -> dict:
     proc = _tf("show", "-json")
-    assert proc.returncode == 0, message(
-        en=f"`terraform show -json` failed.\n\nThe configuration was not "
-        f"applied, or it does not validate.\n{proc.stderr[-800:]}",
-        fr=f"`terraform show -json` a échoué.\n\nLa configuration n'a pas été "
-        f"appliquée, ou elle ne valide pas.\n{proc.stderr[-800:]}",
-    )
+    if proc.returncode != 0:
+        return EtapeEnEchec(message(
+            en=f"`terraform show -json` failed.\n\nThe configuration was not "
+            f"applied, or it does not validate.\n{proc.stderr[-800:]}",
+            fr=f"`terraform show -json` a échoué.\n\nLa configuration n'a pas été "
+            f"appliquée, ou elle ne valide pas.\n{proc.stderr[-800:]}",
+        ))
     return json.loads(proc.stdout)
 
 
 @pytest.fixture(scope="module")
 def sorties(joue: Path) -> dict:
     proc = _tf("output", "-json")
-    assert proc.returncode == 0, message(
-        en=f"`terraform output -json` failed.\n{proc.stderr[-800:]}",
-        fr=f"`terraform output -json` a échoué.\n{proc.stderr[-800:]}",
-    )
+    if proc.returncode != 0:
+        return EtapeEnEchec(message(
+            en=f"`terraform output -json` failed.\n{proc.stderr[-800:]}",
+            fr=f"`terraform output -json` a échoué.\n{proc.stderr[-800:]}",
+        ))
     return json.loads(proc.stdout or "{}")
 
 

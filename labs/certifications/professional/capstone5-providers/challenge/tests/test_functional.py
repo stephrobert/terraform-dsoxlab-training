@@ -45,7 +45,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "certifications-professional-capstone5-providers"
@@ -120,10 +120,11 @@ def _instances_vivantes(nom: str, region: str) -> list[str]:
 def joue() -> Path:
     exiger_workdir(WORKDIR, LAB_ID)
     init = _tf("init", "-input=false", "-no-color")
-    assert init.returncode == 0, message(
-        en=f"`terraform init` failed.\n{init.stderr[-1000:]}",
-        fr=f"`terraform init` a échoué.\n{init.stderr[-1000:]}",
-    )
+    if init.returncode != 0:
+        return EtapeEnEchec(message(
+            en=f"`terraform init` failed.\n{init.stderr[-1000:]}",
+            fr=f"`terraform init` a échoué.\n{init.stderr[-1000:]}",
+        ))
     return WORKDIR
 
 
@@ -131,18 +132,19 @@ def joue() -> Path:
 def configuration(joue: Path) -> dict:
     """La configuration telle que Terraform la comprend, pas telle qu'elle est ecrite."""
     plan = _tf("plan", "-out=providers.tfplan", "-input=false", "-no-color")
-    assert plan.returncode == 0, message(
-        en="`terraform plan` failed.\n\nIf the message mentions \"No valid "
-        "credential sources found\", the provider is looking for credentials where "
-        "there are none: it needs non-empty dummy credentials and "
-        "the options that spare it from going to check an identity.\n\n"
-        f"{plan.stderr[-1200:]}",
-        fr="`terraform plan` a échoué.\n\nSi le message parle de « No valid "
-        "credential sources found », le provider cherche des identifiants là où "
-        "il n'y en a pas : il lui faut des identifiants factices non vides et "
-        "les options qui le dispensent d'aller vérifier une identité.\n\n"
-        f"{plan.stderr[-1200:]}",
-    )
+    if plan.returncode != 0:
+        return EtapeEnEchec(message(
+            en="`terraform plan` failed.\n\nIf the message mentions \"No valid "
+            "credential sources found\", the provider is looking for credentials where "
+            "there are none: it needs non-empty dummy credentials and "
+            "the options that spare it from going to check an identity.\n\n"
+            f"{plan.stderr[-1200:]}",
+            fr="`terraform plan` a échoué.\n\nSi le message parle de « No valid "
+            "credential sources found », le provider cherche des identifiants là où "
+            "il n'y en a pas : il lui faut des identifiants factices non vides et "
+            "les options qui le dispensent d'aller vérifier une identité.\n\n"
+            f"{plan.stderr[-1200:]}",
+        ))
     montre = _tf("show", "-json", "providers.tfplan")
     montre.check_returncode()
     return json.loads(montre.stdout)["configuration"]
@@ -151,10 +153,11 @@ def configuration(joue: Path) -> dict:
 @pytest.fixture(scope="module")
 def etat(joue: Path) -> dict:
     applique = _tf("apply", "-auto-approve", "-input=false", "-no-color")
-    assert applique.returncode == 0, message(
-        en=f"`terraform apply` failed.\n{applique.stderr[-1200:]}",
-        fr=f"`terraform apply` a échoué.\n{applique.stderr[-1200:]}",
-    )
+    if applique.returncode != 0:
+        return EtapeEnEchec(message(
+            en=f"`terraform apply` failed.\n{applique.stderr[-1200:]}",
+            fr=f"`terraform apply` a échoué.\n{applique.stderr[-1200:]}",
+        ))
     proc = _tf("show", "-json")
     proc.check_returncode()
     return json.loads(proc.stdout)

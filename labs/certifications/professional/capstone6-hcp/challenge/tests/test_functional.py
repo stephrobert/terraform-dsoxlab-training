@@ -41,7 +41,14 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, output_json, terraform, workdir_lab
+from conftest import (
+    EtapeEnEchec,
+    exiger_workdir,
+    message,
+    output_json,
+    terraform,
+    workdir_lab,
+)
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "certifications-professional-capstone6-hcp"
@@ -156,26 +163,31 @@ def joue() -> Path:
 
 def _applique(repertoire: Path, ou: str) -> dict:
     init = terraform("init", "-input=false", "-no-color", cwd=repertoire)
-    assert init.returncode == 0, message(
-        en=f"`init` failed in `{ou}/`.\n{init.stderr[-800:]}",
-        fr=f"`init` a échoué dans `{ou}/`.\n{init.stderr[-800:]}",
-    )
+    if init.returncode != 0:
+        raise EtapeEnEchec(message(
+            en=f"`init` failed in `{ou}/`.\n{init.stderr[-800:]}",
+            fr=f"`init` a échoué dans `{ou}/`.\n{init.stderr[-800:]}",
+        ))
 
     applique = terraform(
         "apply", "-auto-approve", "-input=false", "-no-color", cwd=repertoire
     )
-    assert applique.returncode == 0, message(
-        en=f"`apply` failed in `{ou}/`.\n\nA `???` remains, or an expression "
-        f"does not hold.\n{applique.stderr[-1200:]}",
-        fr=f"`apply` a échoué dans `{ou}/`.\n\nUn `???` subsiste, ou une expression "
-        f"ne tient pas.\n{applique.stderr[-1200:]}",
-    )
+    if applique.returncode != 0:
+        raise EtapeEnEchec(message(
+            en=f"`apply` failed in `{ou}/`.\n\nA `???` remains, or an expression "
+            f"does not hold.\n{applique.stderr[-1200:]}",
+            fr=f"`apply` a échoué dans `{ou}/`.\n\nUn `???` subsiste, ou une expression "
+            f"ne tient pas.\n{applique.stderr[-1200:]}",
+        ))
     return {c: v["value"] for c, v in output_json(repertoire).items()}
 
 
 @pytest.fixture(scope="module")
 def sorties(joue: Path) -> dict:
-    return _applique(joue / AUDIT, AUDIT)
+    try:
+        return _applique(joue / AUDIT, AUDIT)
+    except EtapeEnEchec as echec:
+        return echec
 
 
 # --------------------------------------------------------------------------
@@ -325,7 +337,10 @@ def test_le_rattachement_designe_le_bon_workspace(joue: Path) -> None:
 # --------------------------------------------------------------------------
 @pytest.fixture(scope="module")
 def secret(joue: Path) -> dict:
-    return _applique(joue / REP_SECRET, REP_SECRET)
+    try:
+        return _applique(joue / REP_SECRET, REP_SECRET)
+    except EtapeEnEchec as echec:
+        return echec
 
 
 def test_le_jeton_n_entre_pas_dans_le_state(joue: Path, secret: dict) -> None:

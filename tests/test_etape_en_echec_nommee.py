@@ -52,13 +52,6 @@ RESTANTS = frozenset({
     "aws/launch-template-autoscaling",
     "aws/provider-aws-first-ec2",
     "aws/sg-subnet-instance",
-    "certifications/associate/mock-004",
-    "certifications/professional/capstone1-resource-lifecycle",
-    "certifications/professional/capstone2-dynamic-config",
-    "certifications/professional/capstone4-modules",
-    "certifications/professional/capstone5-providers",
-    "certifications/professional/capstone6-hcp",
-    "certifications/professional/mock-pro",
     "first-infra/ansible",
     "first-infra/debug-apply",
     "first-infra/first-infrastructure",
@@ -70,6 +63,13 @@ RESTANTS = frozenset({
 #: Labs repris dont les tests se jouent sans service extérieur : le faux
 #: terraform suffit à prouver qu'un refus ne produit aucune erreur.
 REPRIS = (
+    "certifications/associate/mock-004",
+    "certifications/professional/capstone1-resource-lifecycle",
+    "certifications/professional/capstone2-dynamic-config",
+    "certifications/professional/capstone4-modules",
+    "certifications/professional/capstone5-providers",
+    "certifications/professional/capstone6-hcp",
+    "certifications/professional/mock-pro",
     "environments/monorepo-vs-repo-per-stack",
     "environments/organize-terraform-repo",
     "environments/per-environment-variables",
@@ -87,9 +87,6 @@ REPRIS = (
     "hcp-terraform/hcp-terraform-overview",
     "hcp-terraform/hcp-workspaces",
     "hcp-terraform/policy-as-code",
-    # hcp-terraform/premier-run-distant n'est pas ici : sans jeton HCP
-    # Terraform, il saute tous ses tests, et la CI n'en a pas. Le contrôle
-    # statique le couvre. Banc réel avec jeton : 0 erreur (2026-12-01).
     "hcp-terraform/projects-teams",
     "hcp-terraform/remote-runs",
     "hcp-terraform/shared-credentials",
