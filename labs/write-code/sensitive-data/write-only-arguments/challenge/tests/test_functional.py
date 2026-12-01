@@ -25,6 +25,7 @@ from pathlib import Path
 import pytest
 
 from conftest import (
+    EtapeEnEchec,
     exiger_workdir,
     message,
     output_json,
@@ -54,6 +55,9 @@ def _floci_joignable() -> bool:
         return False
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def applied() -> Iterator[Path]:
     exiger_workdir(WORKDIR, LAB_ID)
@@ -67,24 +71,25 @@ def applied() -> Iterator[Path]:
             "(runtime.services).",
         )
         if os.environ.get("LAB_WORKDIR"):
-            pytest.fail(absence)
+            yield EtapeEnEchec(absence)
+            return
         pytest.skip(absence)
     init = terraform("init", "-input=false", "-no-color", cwd=WORKDIR)
     if init.returncode != 0:
-        pytest.fail(message(
+        yield EtapeEnEchec(message(
             en=f"`terraform init` failed.\n{init.stderr[-1200:]}",
             fr=f"`terraform init` a échoué.\n{init.stderr[-1200:]}",
         ))
+        return
     app = terraform("apply", "-auto-approve", "-input=false", "-no-color", cwd=WORKDIR)
     if app.returncode != 0:
-        pytest.fail(
-            message(
+        yield EtapeEnEchec(message(
             en="`terraform apply` failed. A leftover `???`, or `value_wo` without its "
             f"`value_wo_version` (the pair is mandatory)?\n{app.stderr[-1500:]}",
             fr="`terraform apply` a échoué. Un `???` restant, ou `value_wo` sans son "
             f"`value_wo_version` (le couple est obligatoire) ?\n{app.stderr[-1500:]}",
-        )
-        )
+        ))
+        return
     yield WORKDIR
     # Teardown : Floci est un etat EXTERNE partage (memoire, long-vecu sous
     # test-all). Sans destroy, le parametre SSM survit a l'apply et un run

@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from conftest import (
+    EtapeEnEchec,
     exiger_workdir,
     message,
     output_json,
@@ -26,6 +27,9 @@ from conftest import (
 WORKDIR = workdir_lab(__file__)
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def applied() -> Path:
     """Initialise et applique la configuration de l'apprenant, une seule fois."""
@@ -33,40 +37,40 @@ def applied() -> Path:
 
     init = terraform("init", "-input=false", "-no-color", cwd=WORKDIR)
     if init.returncode != 0:
-        pytest.fail(
-            message(
+        return EtapeEnEchec(message(
             en="`terraform init` failed. If the error mentions \"Unknown provider\", "
             "the declaration of the built-in provider is missing from versions.tf.\n"
             f"{init.stderr[-1500:]}",
             fr="`terraform init` a échoué. Si l'erreur mentionne « Unknown provider », "
             "il manque la déclaration du provider intégré dans versions.tf.\n"
             f"{init.stderr[-1500:]}",
-        )
-        )
+        ))
 
     apply = terraform("apply", "-auto-approve", "-input=false", "-no-color", cwd=WORKDIR)
     if apply.returncode != 0:
-        pytest.fail(
-            message(
+        return EtapeEnEchec(message(
             en="`terraform apply` failed: the configuration still has "
             "incomplete expressions.\n"
             f"{apply.stderr[-1500:]}",
             fr="`terraform apply` a échoué : la configuration comporte encore des "
             "expressions incomplètes.\n"
             f"{apply.stderr[-1500:]}",
-        )
-        )
+        ))
     return WORKDIR
 
 
 @pytest.fixture(scope="module")
 def outputs(applied: Path) -> dict:
+    if isinstance(applied, EtapeEnEchec):
+        return applied
     return {k: v["value"] for k, v in output_json(applied).items()}
 
 
 @pytest.fixture(scope="module")
 def instances(applied: Path) -> list[dict]:
     """Les instances gérées de type `local_file` présentes dans le state."""
+    if isinstance(applied, EtapeEnEchec):
+        return applied
     state = show_json(applied)
     resources = state.get("values", {}).get("root_module", {}).get("resources", [])
     return [

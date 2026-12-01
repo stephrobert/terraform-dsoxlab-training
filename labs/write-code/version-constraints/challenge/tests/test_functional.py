@@ -18,28 +18,29 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, terraform, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, terraform, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "write-code-version-constraints"
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def initialise() -> Path:
     """`init` seul suffit : c'est lui qui resout les contraintes et ecrit le lock."""
     exiger_workdir(WORKDIR, LAB_ID)
     init = terraform("init", "-input=false", "-no-color", cwd=WORKDIR)
     if init.returncode != 0:
-        pytest.fail(
-            message(
+        return EtapeEnEchec(message(
             en="`terraform init` failed. A leftover `???`, a non-literal "
             "required_version (Variables not allowed), or a provider constraint "
             f"that cannot be found?\n{init.stderr[-1500:]}",
             fr="`terraform init` a échoué. Un `???` restant, un required_version non "
             "littéral (Variables not allowed), ou une contrainte de provider "
             f"introuvable ?\n{init.stderr[-1500:]}",
-        )
-        )
+        ))
     return WORKDIR
 
 

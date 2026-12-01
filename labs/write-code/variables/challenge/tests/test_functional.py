@@ -23,6 +23,7 @@ from pathlib import Path
 import pytest
 
 from conftest import (
+    EtapeEnEchec,
     exiger_workdir,
     message,
     output_json,
@@ -43,12 +44,15 @@ def _plan_exitcode(cwd: Path, *var: str, env: dict | None = None) -> int:
     ).returncode
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def prepared() -> Path:
     exiger_workdir(WORKDIR, LAB_ID)
     init = terraform("init", "-input=false", "-no-color", cwd=WORKDIR)
     if init.returncode != 0:
-        pytest.fail(message(
+        return EtapeEnEchec(message(
             en=f"`terraform init` failed.\n{init.stderr[-1200:]}",
             fr=f"`terraform init` a échoué.\n{init.stderr[-1200:]}",
         ))
@@ -57,9 +61,11 @@ def prepared() -> Path:
 
 @pytest.fixture(scope="module")
 def applied(prepared: Path) -> Path:
+    if isinstance(prepared, EtapeEnEchec):
+        return prepared
     app = terraform("apply", "-auto-approve", "-input=false", "-no-color", cwd=prepared)
     if app.returncode != 0:
-        pytest.fail(message(
+        return EtapeEnEchec(message(
             en=f"`terraform apply` failed. A leftover `???`?\n{app.stderr[-1500:]}",
             fr=f"`terraform apply` a échoué. Un `???` restant ?\n{app.stderr[-1500:]}",
         ))

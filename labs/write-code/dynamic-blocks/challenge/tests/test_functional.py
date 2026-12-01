@@ -21,6 +21,7 @@ from pathlib import Path
 import pytest
 
 from conftest import (
+    EtapeEnEchec,
     exiger_workdir,
     message,
     output_json,
@@ -53,19 +54,21 @@ def apply_variante(base: Path, tmp: Path, var: str) -> Path:
     return tmp
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def applied() -> Path:
     exiger_workdir(WORKDIR, LAB_ID)
     init = terraform("init", "-input=false", "-no-color", cwd=WORKDIR)
     if init.returncode != 0:
-        pytest.fail(message(
+        return EtapeEnEchec(message(
             en=f"`terraform init` failed.\n{init.stderr[-1200:]}",
             fr=f"`terraform init` a échoué.\n{init.stderr[-1200:]}",
         ))
     app = terraform("apply", "-auto-approve", "-input=false", "-no-color", cwd=WORKDIR)
     if app.returncode != 0:
-        pytest.fail(
-            message(
+        return EtapeEnEchec(message(
             en="`terraform apply` failed. A `???` remains, or the `dynamic "
             "\"lifecycle\"` was not replaced by a literal `lifecycle` block "
             "(Terraform answers \"Blocks of type \\\"lifecycle\\\" are not "
@@ -76,8 +79,7 @@ def applied() -> Path:
             "littéral (Terraform répond « Blocks of type \"lifecycle\" are not "
             "expected here »).\n"
             f"{app.stderr[-1500:]}",
-        )
-        )
+        ))
     return WORKDIR
 
 

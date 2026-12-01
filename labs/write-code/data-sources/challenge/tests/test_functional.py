@@ -22,7 +22,14 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, show_json, terraform, workdir_lab
+from conftest import (
+    EtapeEnEchec,
+    exiger_workdir,
+    message,
+    show_json,
+    terraform,
+    workdir_lab,
+)
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "write-code-data-sources"
@@ -78,22 +85,23 @@ def exiger_presente_au_plan(plan: dict, adresse: str) -> None:
     )
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def applied() -> Path:
     exiger_workdir(WORKDIR, LAB_ID)
     init = terraform("init", "-input=false", "-no-color", cwd=WORKDIR)
     if init.returncode != 0:
-        pytest.fail(
-            message(
+        return EtapeEnEchec(message(
             en="`terraform init` failed. The configuration still contains "
             f"incomplete expressions.\n{init.stderr[-1200:]}",
             fr="`terraform init` a échoué. La configuration contient encore des "
             f"expressions incomplètes.\n{init.stderr[-1200:]}",
-        )
-        )
+        ))
     app = terraform("apply", "-auto-approve", "-input=false", "-no-color", cwd=WORKDIR)
     if app.returncode != 0:
-        pytest.fail(message(
+        return EtapeEnEchec(message(
             en=f"`terraform apply` failed.\n{app.stderr[-1500:]}",
             fr=f"`terraform apply` a échoué.\n{app.stderr[-1500:]}",
         ))
@@ -103,12 +111,16 @@ def applied() -> Path:
 @pytest.fixture(scope="module")
 def plan_stable(applied: Path) -> dict:
     """Plan sans rien faire bouger : tout doit être lu au plan."""
+    if isinstance(applied, EtapeEnEchec):
+        return applied
     return plan_json()
 
 
 @pytest.fixture(scope="module")
 def plan_mouvant(applied: Path) -> dict:
     """Plan où la ressource gérée change : les data qui en dépendent décalent."""
+    if isinstance(applied, EtapeEnEchec):
+        return applied
     return plan_json("-var", "revision=2")
 
 

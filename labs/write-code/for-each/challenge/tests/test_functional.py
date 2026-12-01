@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from conftest import (
+    EtapeEnEchec,
     exiger_workdir,
     message,
     output_json,
@@ -56,30 +57,33 @@ def identites_depart() -> dict[str, str]:
     return {SERVICES_ORIGINE[int(k)]: v for k, v in trouvees.items()}
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def applied() -> Path:
     exiger_workdir(WORKDIR, "write-code-for-each")
     init = terraform("init", "-input=false", "-no-color", cwd=WORKDIR)
     if init.returncode != 0:
-        pytest.fail(message(
+        return EtapeEnEchec(message(
             en=f"`terraform init` failed.\n{init.stderr[-1500:]}",
             fr=f"`terraform init` a échoué.\n{init.stderr[-1500:]}",
         ))
     apply = terraform("apply", "-auto-approve", "-input=false", "-no-color", cwd=WORKDIR)
     if apply.returncode != 0:
-        pytest.fail(
-            message(
+        return EtapeEnEchec(message(
             en="`terraform apply` failed: the configuration is not valid yet.\n"
             f"{apply.stderr[-1500:]}",
             fr="`terraform apply` a échoué : la configuration n'est pas encore valide.\n"
             f"{apply.stderr[-1500:]}",
-        )
-        )
+        ))
     return WORKDIR
 
 
 @pytest.fixture(scope="module")
 def etat(applied: Path) -> dict:
+    if isinstance(applied, EtapeEnEchec):
+        return applied
     return show_json(applied)
 
 
