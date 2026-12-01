@@ -1,176 +1,261 @@
-# Terraform, et ce qu'il garde en mémoire
+# Terraform garde une mémoire : le state
 
-On présente souvent Terraform comme « un outil qui lit des fichiers `.tf` et
-appelle des API ». C'est vrai, et c'est insuffisant : cette description ne dit
-pas pourquoi un second `apply` ne recrée rien, pourquoi supprimer un fichier à la
-main provoque un plan non vide, ni pourquoi renommer une ressource dans le code
-peut la **détruire**. Tout cela vient d'un seul objet, le **state**.
+La leçon dit que Terraform compare votre code à sa mémoire, le state, et ne
+change que ce qui diffère. Ce cours vous le fait constater. Vous comparez un
+script et Terraform lancés deux fois, vous retirez la mémoire pour voir ce que
+Terraform décide sans elle, vous modifiez un fichier à la main, et vous
+cherchez une valeur sensible dans le state.
 
-Ce tutoriel le montre sur une configuration purement locale : trois providers,
-aucun compte cloud, aucun coût. Le challenge vous fera ensuite prouver chacun de
-ces comportements.
+Vous travaillez dans un répertoire d'essai de votre dossier personnel, avec un
+fichier `serveurs-tf.txt`. Le challenge porte sur une autre configuration, que
+vous complèterez seul, à la fin.
 
-## Le state n'est pas un cache
+Page associée : [Qu'est-ce que Terraform ?](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/presentation-terraform/)
 
-Un cache, on peut le jeter : les données se retrouvent à la source. Le state,
-non. Il contient la **correspondance** entre une adresse dans votre code, par
-exemple `local_file.rapport`, et un objet réel, identifié par son `id` chez le
-provider. Jetez le state, et Terraform ne sait plus que cet objet lui
-appartient : il proposera de le **créer à nouveau**.
+## 🔧 Avant de commencer
+
+Lancez le lab :
 
 ```bash
-terraform show -json | jq '.values.root_module.resources[] | {mode, type, address}'
+dsoxlab run getting-started-terraform-overview
+```
+
+Vous êtes maintenant dans `challenge/work`, le répertoire du challenge. N'y
+touchez pas pendant le cours. Vérifiez votre version de Terraform :
+
+```bash
+terraform version
 ```
 
 ```text
-{"mode": "managed", "type": "random_pet",  "address": "random_pet.nom"}
-{"mode": "managed", "type": "local_file",  "address": "local_file.rapport"}
-{"mode": "data",    "type": "local_file",  "address": "data.local_file.inventaire"}
+Terraform v1.17.2
+on linux_amd64
 ```
 
-Deux modes cohabitent, et la distinction n'est pas décorative.
+Les sorties de ce cours ont été relevées le 1er décembre 2026 avec
+Terraform 1.17.2 et le provider `hashicorp/local` 2.9.1. Avec une autre
+version, un message peut changer légèrement de forme.
 
-## managed contre data : ce que Terraform détruira
+## 📜 Exercice 1 : relancer un script, puis relancer Terraform
 
-Une ressource en mode **`managed`** est sous la responsabilité de Terraform : il
-l'a créée, il la modifiera, il la **détruira** au `destroy`. Une entrée en mode
-**`data`** est seulement *lue* : elle est résolue à chaque plan, n'apparaît dans
-aucun `destroy`, et sa disparition du code n'efface rien sur le disque.
-
-```hcl
-# Terraform crée ce fichier, et le supprimera.
-resource "local_file" "rapport" {
-  content  = "..."
-  filename = "${path.module}/rapport.txt"
-}
-
-# Terraform lit ce fichier, et n'y touchera jamais.
-data "local_file" "inventaire" {
-  filename = "${path.module}/inventaire.txt"
-}
-```
-
-La conséquence pratique est brutale : déclarer par erreur en `resource` un
-fichier que quelqu'un a écrit à la main, c'est se donner le droit de le
-supprimer. Un objet que personne n'a déclaré, lui, reste parfaitement invisible
-pour Terraform. Il ne le surveille pas, ne le sauvegarde pas, et ne s'en plaindra
-jamais.
-
-## La référence, c'est la dépendance
-
-Il y a deux façons d'écrire un fichier qui contient un nom généré. Elles
-produisent le **même fichier sur le disque**, et elles ne valent pas la même
-chose :
-
-```hcl
-# Non : la valeur est recopiée. Aucune dépendance, et si le nom change,
-# le rapport ment.
-content = "ressource generee : clever-mongrel\n"
-
-# Oui : la valeur est CONSTRUITE. Terraform sait désormais que le rapport
-# dépend du nom, et ordonne les opérations en conséquence.
-content = "ressource generee : ${random_pet.nom.id}\n"
-```
-
-Terraform ne lit pas vos intentions : il construit un graphe à partir des
-**références** qu'il trouve dans les expressions. Pas de référence, pas d'arête,
-pas d'ordre garanti.
-
-## L'idempotence se prouve par un code retour
-
-« Le plan est vide » n'est pas une observation à faire à l'œil. La commande
-répond par un code :
+Un script refait ce qu'on lui demande à chaque lancement, sans savoir ce qu'il
+a déjà fait. Écrivez un script qui ajoute un serveur à une liste, et lancez-le
+deux fois :
 
 ```bash
-terraform plan -detailed-exitcode
-echo $?
-```
-
-| Code | Signification |
-|---|---|
-| `0` | aucun changement : code, state et réalité sont alignés |
-| `1` | erreur |
-| `2` | des changements sont prévus |
-
-C'est la forme à utiliser dans un script ou un test : elle ne dépend d'aucune
-tournure de phrase, et elle ne bougera pas à la prochaine version.
-
-## La dérive, et ce qui y survit
-
-Supprimez le rapport hors de Terraform, puis demandez un plan. Terraform
-rafraîchit d'abord son state, constate que l'objet a disparu, et propose de le
-recréer. Ce qui compte, c'est **ce qu'il ne propose pas** :
-
-```bash
-terraform plan -out=plan.tfplan
-terraform show -json plan.tfplan | jq '.resource_changes[] | {address, actions: .change.actions}'
+mkdir -p ~/essai-memoire && cd ~/essai-memoire
+cat > script.sh <<'EOF'
+#!/bin/sh
+echo "serveur web" >> serveurs.txt
+EOF
+sh script.sh; sh script.sh; wc -l serveurs.txt
 ```
 
 ```text
-{"address": "local_file.rapport", "actions": ["create"]}
-{"address": "random_pet.nom",     "actions": ["no-op"]}
+2 serveurs.txt
 ```
 
-Le `random_pet` est **intact**. C'est tout l'intérêt de la correspondance
-stockée : sans elle, Terraform ne saurait pas que ce nom existe déjà, le
-regénérerait, et le rapport recréé porterait un autre nom. La dérive se répare
-là où elle a eu lieu, pas partout.
+Deux lancements, deux lignes : le serveur est déclaré deux fois. Écrivez
+maintenant la même intention en Terraform, dans un fichier `main.tf` :
 
-## sensitive masque l'affichage, et rien d'autre
+```bash
+cat > main.tf <<'EOF'
+terraform {
+  required_providers {
+    local = {
+      source  = "hashicorp/local"
+      version = "~> 2.5"
+    }
+  }
+}
 
-Dernier point, et c'est le plus mal compris. Marquer une sortie `sensitive`
-change **une seule chose** : ce que Terraform imprime à l'écran.
+resource "local_file" "serveurs" {
+  filename = "${path.module}/serveurs-tf.txt"
+  content  = "serveur web\n"
+}
+EOF
+terraform init -input=false | grep -E "Installing|Installed|successfully"
+```
 
-```hcl
-output "nom_majuscule" {
-  value     = upper(random_pet.nom.id)
+```text
+- Installing hashicorp/local v2.9.1...
+- Installed hashicorp/local v2.9.1 (signed by HashiCorp)
+Terraform has been successfully initialized!
+```
+
+Appliquez deux fois de suite :
+
+```bash
+terraform apply -auto-approve | tail -1
+terraform apply -auto-approve | tail -1
+wc -l serveurs-tf.txt
+```
+
+```text
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+Apply complete! Resources: 0 added, 0 changed, 0 destroyed.
+1 serveurs-tf.txt
+```
+
+Le premier `apply` crée le fichier (`1 added`). Le second ne fait rien
+(`0 added`) : Terraform sait que le fichier existe déjà, et qu'il est conforme.
+Le fichier garde une seule ligne. C'est l'idempotence dont parle la leçon.
+
+## 🧠 Exercice 2 : retirer la mémoire, et Terraform veut tout recréer
+
+Comment Terraform sait-il que le fichier existe déjà ? Il ne parcourt pas votre
+disque : il lit `terraform.tfstate`, créé par le premier `apply`. Mettez ce
+fichier de côté, puis demandez un plan :
+
+```bash
+mv terraform.tfstate ~/memoire-de-cote.tfstate
+ls serveurs-tf.txt
+terraform plan | grep -E "will be created|^Plan:"
+```
+
+```text
+serveurs-tf.txt
+  # local_file.serveurs will be created
+Plan: 1 to add, 0 to change, 0 to destroy.
+```
+
+Le fichier `serveurs-tf.txt` est toujours là, et pourtant Terraform propose de
+le créer. Sans state, il ne sait plus qu'il l'a déjà fait. Un `apply` à ce
+moment écraserait le fichier existant. Remettez la mémoire en place :
+
+```bash
+mv ~/memoire-de-cote.tfstate terraform.tfstate
+terraform plan | tail -3
+```
+
+```text
+
+Terraform has compared your real infrastructure against your configuration
+and found no differences, so no changes are needed.
+```
+
+Avec son state, Terraform retrouve le fichier et ne propose plus rien. Retenez
+ce geste : on ne supprime jamais un state, et on le sauvegarde comme une donnée
+précieuse.
+
+## 🔍 Exercice 3 : une modification faite à la main est détectée
+
+Modifiez maintenant le fichier sans passer par Terraform, comme le ferait un
+collègue pressé. Puis demandez un plan :
+
+```bash
+echo "serveur base" >> serveurs-tf.txt
+terraform plan | grep -E "Refreshing|will be created|^Plan:"
+```
+
+```text
+local_file.serveurs: Refreshing state... [id=e2d02c5d2e7969e543c19199005103b4cef156f9]
+  # local_file.serveurs will be created
+Plan: 1 to add, 0 to change, 0 to destroy.
+```
+
+La ligne `Refreshing state` montre que Terraform relit l'objet réel avant de
+planifier. Le provider `local` compare le contenu du fichier avec l'empreinte
+gardée dans le state (l'`id` affiché). Elles ne correspondent plus : le
+fichier n'est plus celui que Terraform a écrit, et il propose de le recréer.
+Appliquez, puis regardez le fichier :
+
+```bash
+terraform apply -auto-approve | tail -1
+cat serveurs-tf.txt
+```
+
+```text
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+serveur web
+```
+
+La ligne ajoutée à la main a disparu. Terraform remet le réel au niveau du
+code : c'est le code qui fait foi, pas la dernière modification manuelle.
+
+## 🙈 Exercice 4 : une sortie sensible reste en clair dans le state
+
+Ajoutez une sortie marquée `sensitive`, qui fabrique un jeton à partir de
+l'`id` du fichier :
+
+```bash
+cat > sorties.tf <<'EOF'
+output "jeton" {
+  value     = "jeton-${local_file.serveurs.id}"
   sensitive = true
 }
-```
-
-```bash
+EOF
+terraform apply -auto-approve | tail -3
 terraform output
 ```
 
 ```text
-nom_animal     = "clever-mongrel"
-nom_majuscule  = <sensitive>
+Outputs:
+
+jeton = <sensitive>
+jeton = <sensitive>
 ```
 
-Ouvrez maintenant `terraform.tfstate` :
+L'écran masque la valeur, après `apply` comme avec `terraform output`.
+Demandez-la explicitement, puis cherchez-la dans le state :
 
-```json
-"nom_majuscule": {"value": "CLEVER-MONGREL", "type": "string", "sensitive": true}
+```bash
+terraform output -raw jeton; echo
+grep -c "jeton-" terraform.tfstate
 ```
 
-La valeur y est **en clair**. Le drapeau a bien été enregistré, mais il décrit
-une intention d'affichage, pas une protection.
+```text
+jeton-e2d02c5d2e7969e543c19199005103b4cef156f9
+1
+```
 
-<Aside type="caution" title="Un fichier de state est une donnée sensible">
-Tout ce que vos ressources manipulent finit dans le state, y compris les mots de
-passe générés et les valeurs marquées `sensitive`. Un state se range comme un
-secret : accès restreint, chiffrement au repos, jamais dans un dépôt git. Pour
-qu'une valeur n'y entre pas du tout, c'est `ephemeral = true` qu'il faut, pas
-`sensitive`.
-</Aside>
+`-raw` donne la valeur en clair, et `grep` la trouve dans
+`terraform.tfstate`. `sensitive` règle l'affichage, pas le stockage : le
+state contient les secrets en clair. C'est une raison de plus pour le protéger,
+et pour ne jamais le committer.
 
-## À vous de jouer
+## 🧹 Nettoyage
 
-Vous savez maintenant que le state porte la correspondance entre le code et le
-réel, que `managed` et `data` n'engagent pas la même responsabilité, qu'une
-référence crée une dépendance là où une valeur recopiée n'en crée aucune, que
-l'idempotence se lit dans un code retour, que la dérive épargne ce qui n'a pas
-bougé, et que `sensitive` ne chiffre rien.
+Détruisez ce que Terraform a créé, puis supprimez le répertoire d'essai. La
+dernière commande compte les répertoires d'essai qui restent :
 
-Le challenge vous fait établir ces six faits sur une configuration trouée, et les
-tests les prouvent dans le JSON.
+```bash
+terraform destroy -auto-approve | tail -1
+cd ~
+rm -rf ~/essai-memoire; ls -d ~/essai-* 2>/dev/null | wc -l
+```
+
+```text
+Destroy complete! Resources: 1 destroyed.
+0
+```
+
+Quittez ensuite la session du lab et remettez le lab à zéro. `dsoxlab reset`
+recopie les fichiers de départ du challenge dans `challenge/work`. Il vous
+demande de confirmer : répondez `y`.
+
+```bash
+exit
+dsoxlab reset getting-started-terraform-overview
+dsoxlab check getting-started-terraform-overview
+```
+
+```text
+╭─ Résultat : getting-started-terraform-overview ─╮
+│  0 / 100 pts                                    │
+│  ░░░░░░░░░░░░░░░░░░░░  0/8 tests                │
+╰─────────────────────────────────────────────────╯
+```
+
+0 sur 8 : c'est le résultat attendu. Le challenge vous attend, intact.
+
+## 🎯 Le challenge
+
+À vous, seul cette fois : compléter une configuration qui génère un nom,
+l'écrit dans un rapport, lit un fichier sans le gérer, et prouver par le state
+que Terraform garde la mémoire de ce qu'il a créé.
 
 ```bash
 dsoxlab run getting-started-terraform-overview
-dsoxlab check getting-started-terraform-overview
-dsoxlab hint getting-started-terraform-overview
+dsoxlab challenge getting-started-terraform-overview
 ```
-
-Sous-objectif d'examen visé : **1e** (state, import, dérive).
-
-Référence : [Présentation de Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/presentation-terraform/)

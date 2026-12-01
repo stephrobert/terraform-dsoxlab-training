@@ -1,4 +1,4 @@
-"""Ce que l'apprenant lit ne porte ni emoji décoratif ni tiret cadratin.
+"""Ce que l'apprenant lit ne porte ni emoji décoratif ni tiret cadratin, hors des titres.
 
 La règle est écrite dans `CONTRIBUTING.md`, et elle ne tient que si quelque
 chose la vérifie : une règle de rédaction sans contrôle dérive au premier lab
@@ -57,6 +57,21 @@ CADRATIN = chr(0x2014)
 
 #: Les briefs, où l'emoji est la convention du dépôt.
 TOLERE_LES_EMOJI = ("challenge/README.md", "challenge/README.fr.md")
+
+#: Le cours d'un lab, `README(.fr).md` à côté de son `lab.yaml`, peut porter un
+#: emoji dans ses TITRES (🔧 préparation, un par exercice, 🧹 nettoyage,
+#: 🎯 challenge), comme les cours des catalogues containers et kubernetes.
+#: Décision de Stéphane du 2026-12-01 : les cours terraform suivent ce modèle.
+#: Le corps du texte reste sans emoji.
+NOMS_DU_COURS = ("README.md", "README.fr.md")
+
+
+def _est_un_cours(fichier: Path) -> bool:
+    return fichier.name in NOMS_DU_COURS and (fichier.parent / "lab.yaml").exists()
+
+
+def _sans_titres(texte: str) -> str:
+    return "\n".join(ligne for ligne in texte.splitlines() if not ligne.startswith("#"))
 
 #: Fichiers portant encore un tiret cadratin, mesurés le 2026-09-25. La liste
 #: ne peut que décroître.
@@ -123,11 +138,13 @@ def test_pas_d_emoji_hors_des_briefs(fichier: Path) -> None:
     if rel.endswith(TOLERE_LES_EMOJI):
         pytest.skip("brief : l'emoji y est la convention du dépôt")
 
-    trouves = sorted(set(EMOJI.findall(fichier.read_text(encoding="utf-8", errors="ignore"))))
+    texte = fichier.read_text(encoding="utf-8", errors="ignore")
+    lu = _sans_titres(texte) if _est_un_cours(fichier) else texte
+    trouves = sorted(set(EMOJI.findall(lu)))
     assert not trouves, (
         f"{rel} porte {len(trouves)} pictogramme(s) : {trouves}\n\n"
-        "Ce que l'apprenant lit s'en passe, hors des briefs `challenge/README`, "
-        "où ils servent de repères de section."
+        "Ce que l'apprenant lit s'en passe, hors des briefs `challenge/README` "
+        "et des titres du cours, où ils servent de repères de section."
     )
 
 
