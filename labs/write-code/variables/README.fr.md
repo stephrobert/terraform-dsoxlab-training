@@ -1,174 +1,287 @@
-# Variables : typage, validation, nullable, sensitive et précédence
+# Ce que Terraform fait de la valeur que vous passez à une variable
 
-Déclarer une variable et poser un `default` ne fait échouer personne. Ce qui
-fait échouer, ce sont quatre pièges rarement enseignés : le **type par défaut**
-qui laisse tout passer, le `null` explicite qui **écrase** un `default`, le
-`sensitive` qu'on prend pour une protection alors qu'il ne masque que
-l'affichage, et l'**ordre de précédence** des sources de valeurs. Ce tutoriel
-les montre sur un exemple **jetable** de catalogue ; le challenge vous les fera
-enchaîner sur un autre cas.
+La leçon présente le bloc `variable`, ses types, la validation, `nullable`,
+`sensitive` et l'ordre de précédence des sources. Ce cours vous fait constater
+trois comportements à l'entrée des valeurs : la conversion d'une valeur passée
+en ligne de commande selon le type déclaré, la syntaxe qu'attend une variable
+d'environnement pour une liste, et l'avertissement `deprecated` qui prévient
+l'appelant d'un module.
 
-## Une variable, c'est plus qu'un default
+Vous travaillez dans des répertoires d'essai de votre dossier personnel, avec
+des variables `brut`, `taille`, `zones` et `capacite`, sans aucun provider. Le
+challenge porte sur d'autres variables et d'autres règles, que vous traiterez
+seul, à la fin.
 
-Le bloc `variable` accepte bien plus que `description`, `type` et `default`. Les
-arguments qui comptent vraiment sont `validation`, `sensitive`, `nullable`
-(défaut `true`) et, depuis Terraform 1.10, `ephemeral`. Sans contrainte de
-`type`, une variable vaut **`any`** : elle accepte n'importe quoi, et le bug
-n'apparaît qu'à l'usage.
+Page associée : [Les variables en Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/variables-terraform/)
 
-```hcl
-variable "region" {
-  type    = string
-  default = "eu-west-3"
-}
-```
+## 🔧 Avant de commencer
 
-Quelques noms sont **réservés** et ne peuvent pas nommer une variable : `source`,
-`version`, `providers`, `count`, `for_each`, `lifecycle`, `depends_on`,
-`locals`.
-
-## Les types complexes, et optional()
-
-Le sujet ne s'arrête pas à `list(string)`. Le type le plus utile en pratique est
-**`object({...})`**, souvent dans une `map`, avec des attributs **`optional()`**
-porteurs d'un défaut :
-
-```hcl
-variable "serveurs" {
-  type = map(object({
-    cpu     = number
-    memoire = optional(number, 512)
-    expose  = optional(bool, false)
-  }))
-}
-```
-
-Fournissez une entrée incomplète, et Terraform la **complète** avec les défauts
-des `optional()` :
-
-```hcl
-serveurs = {
-  api = { cpu = 2 }   # memoire = 512, expose = false ajoutes par Terraform
-}
-```
-
-`set(...)`, `tuple([...])` et les objets imbriqués suivent la même logique. Un
-`optional(x)` sans second argument vaut `null` par défaut ; avec un second
-argument, il vaut ce défaut.
-
-## La validation rejette avant tout provider
-
-Un bloc **`validation`** vérifie une condition sur la variable et **échoue au
-plan**, avant le moindre appel de provider. C'est la barrière la moins chère
-contre une valeur absurde :
-
-```hcl
-variable "taille" {
-  type = string
-
-  validation {
-    condition     = contains(["S", "M", "L"], var.taille)
-    error_message = "taille doit valoir S, M ou L."
-  }
-}
-```
-
-```bash
-terraform plan -var taille=XXL
-```
-
-```text
-Error: Invalid value for variable
-```
-
-La configuration ne consomme aucune ressource : l'erreur tombe à la validation.
-
-## Le piège du null : nullable
-
-Voici le piège le plus rentable du sujet. Une variable a un `default`, on croit
-donc être protégé. Mais passer **explicitement `null`** (souvent depuis un
-fichier de valeurs généré) **écrase** le default et propage `null` :
-
-```hcl
-variable "essais" {
-  type    = number
-  default = 3
-}
-```
-
-Avec `essais = null` dans un `terraform.tfvars`, la variable vaut **`null`**, pas
-`3`. Pour forcer le retour au défaut, on pose **`nullable = false`** :
-
-```hcl
-variable "essais" {
-  type     = number
-  default  = 3
-  nullable = false
-}
-```
-
-Désormais, un `null` explicite **retombe sur `3`**. C'est exactement le
-comportement attendu d'une variable qui ne doit jamais valoir `null`.
-
-## sensitive masque l'affichage, pas le state
-
-Dernier malentendu, et il est dangereux. **`sensitive = true` ne protège pas le
-secret.** Il masque la valeur dans la sortie humaine de `plan`, `apply` et
-`terraform output`, rien de plus. La documentation est explicite : « Terraform
-still records sensitive values in the state, so anyone who can access your state
-data can access your sensitive values. »
-
-```hcl
-variable "cle_api" {
-  type      = string
-  sensitive = true
-}
-```
-
-Concrètement, `terraform show -json` et `terraform output -json` rendent la
-valeur **en clair**, et le fichier d'état la stocke telle quelle.
-
-<Aside type="caution" title="sensitive n'est pas du chiffrement">
-Pour exclure réellement une valeur du plan et du state, c'est **`ephemeral =
-true`** (Terraform 1.10+), pas `sensitive`. `sensitive` reste utile contre les
-fuites dans les logs, mais ne remplace jamais un state chiffré et à accès
-restreint.
-</Aside>
-
-## L'ordre de précédence des sources
-
-Quand plusieurs sources donnent une valeur à la même variable, Terraform les
-applique dans un **ordre fixe**, du plus faible au plus fort :
-
-1. le `default` du bloc `variable` ;
-2. la variable d'environnement **`TF_VAR_<nom>`** ;
-3. le fichier **`terraform.tfvars`** ;
-4. le fichier **`terraform.tfvars.json`** ;
-5. les fichiers **`*.auto.tfvars`** (et `.json`), chargés en **ordre
-   lexical** : le dernier nom dans l'alphabet gagne ;
-6. les options **`-var`** et **`-var-file`** de la ligne de commande, appliquées
-   dans l'ordre où elles sont fournies.
-
-Deux surprises fréquentes : un `*.auto.tfvars` l'emporte sur un `TF_VAR_`
-exporté, et entre deux `*.auto.tfvars`, c'est l'ordre alphabétique qui tranche,
-pas l'ordre d'écriture. La ligne de commande, elle, gagne toujours.
-
-## À vous de jouer
-
-Vous savez qu'une variable sans `type` vaut `any`, qu'un `object` porte des
-`optional()` à défaut, qu'une `validation` rejette au plan, qu'un `null`
-explicite écrase un `default` sauf `nullable = false`, que `sensitive` ne masque
-que l'affichage, et dans quel ordre les sources s'appliquent. Le challenge vous
-fait poser ces contraintes sur une configuration troée, et les tests les
-prouvent dans le JSON.
+Lancez le lab :
 
 ```bash
 dsoxlab run write-code-variables
-dsoxlab check write-code-variables
-dsoxlab hint write-code-variables
 ```
 
-Sous-objectifs d'examen visés : **2e** (variables et types complexes) et **2f**
-(données sensibles).
+Vous êtes maintenant dans `challenge/work`, le répertoire du challenge. N'y
+touchez pas pendant le cours. Les sorties ont été relevées le 1er décembre 2026
+avec Terraform 1.17.2. `deprecated`, utilisé à l'exercice 3, demande
+Terraform 1.15 ou plus récent.
 
-Référence : [Les variables en Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/variables-terraform/)
+## 🔢 Exercice 1 : le type décide de ce que devient la valeur
+
+Déclarez une variable sans type, `brut`, et une variable `taille` de type
+`number`. Les sorties passent leurs valeurs à `jsonencode`, qui montre si
+Terraform tient une chaîne ou un nombre :
+
+```bash
+mkdir -p ~/essai-variables && cd ~/essai-variables
+cat > main.tf <<'EOF'
+variable "brut" {}
+
+variable "taille" {
+  type    = number
+  default = 1
+}
+
+output "brut" {
+  value = jsonencode(var.brut)
+}
+
+output "taille" {
+  value = jsonencode(var.taille)
+}
+
+output "double" {
+  value = var.taille * 2
+}
+EOF
+terraform init -input=false | grep successfully
+terraform apply -auto-approve -var brut=8 -var taille=8 | sed -n '/^Outputs:/,$p'
+```
+
+```text
+Terraform has been successfully initialized!
+Outputs:
+
+brut = "\"8\""
+double = 16
+taille = "8"
+```
+
+Une valeur passée par `-var` arrive toujours comme une chaîne. `taille` est
+déclarée `number` : Terraform convertit `"8"` en `8`, et `jsonencode` rend `8`
+sans guillemets. `brut` n'a pas de type, donc elle vaut `any` et garde la
+chaîne : `jsonencode` rend `"8"` avec ses guillemets. Passez maintenant une
+valeur qui ne se convertit pas :
+
+```bash
+terraform plan -var brut=8 -var taille=huit
+```
+
+```text
+
+Planning failed. Terraform encountered an error while generating this plan.
+
+
+Error: Invalid value for input variable
+
+  on main.tf line 3:
+   3: variable "taille" {
+
+Unsuitable value for var.taille set using -var="taille=...": a number is
+required.
+```
+
+Le refus arrive à l'entrée, sur la ligne de la déclaration. Une variable `any`
+aurait accepté `huit`, et l'erreur serait apparue plus loin, au premier calcul
+qui l'utilise.
+
+## 📋 Exercice 2 : une variable sans défaut, et une liste en variable d'environnement
+
+Déclarez une liste `zones` sans `default` :
+
+```bash
+mkdir -p ~/essai-requise && cd ~/essai-requise
+cat > main.tf <<'EOF'
+variable "zones" {
+  type = list(string)
+}
+
+output "nombre" {
+  value = length(var.zones)
+}
+EOF
+terraform init -input=false | grep successfully
+terraform plan -input=false
+```
+
+```text
+Terraform has been successfully initialized!
+
+Error: No value for required variable
+
+  on main.tf line 1:
+   1: variable "zones" {
+
+The root module input variable "zones" is not set, and has no default value.
+Use a -var or -var-file command line argument to provide a value for this
+variable.
+```
+
+Sans `default`, la variable est obligatoire. En session interactive, Terraform
+vous demanderait la valeur. Avec `-input=false`, comme en CI, il refuse.
+Donnez-la par la variable d'environnement `TF_VAR_zones`, d'abord comme un
+simple mot :
+
+```bash
+TF_VAR_zones=nord terraform plan -input=false
+```
+
+```text
+
+Error: Variables not allowed
+
+  on <value for var.zones> line 1:
+  (source code not available)
+
+Variables may not be used here.
+
+Error: No value for required variable
+
+  on main.tf line 1:
+   1: variable "zones" {
+
+The root module input variable "zones" is not set, and has no default value.
+Use a -var or -var-file command line argument to provide a value for this
+variable.
+```
+
+Pour un type complexe, Terraform lit la valeur comme une expression HCL. `nord`
+sans guillemets y désigne une référence, d'où « Variables not allowed ». Écrivez
+la liste en syntaxe HCL, entourée d'apostrophes pour le shell :
+
+```bash
+TF_VAR_zones='["nord", "sud"]' terraform apply -auto-approve -input=false | tail -1
+```
+
+```text
+nombre = 2
+```
+
+La même règle vaut pour `-var` et pour une map : `-var 'tags={equipe="ops"}'`.
+
+## 🚧 Exercice 3 : retirer une variable sans casser ses appelants
+
+Un module `stockage` remplace sa variable `capacite` par `taille_go`. Pour ne
+pas casser les appelants du jour au lendemain, il garde `capacite` et la marque
+`deprecated`. La racine l'utilise encore :
+
+```bash
+mkdir -p ~/essai-deprecie/modules/stockage && cd ~/essai-deprecie
+cat > modules/stockage/main.tf <<'EOF'
+variable "taille_go" {
+  type    = number
+  default = 10
+}
+
+variable "capacite" {
+  type       = number
+  default    = null
+  deprecated = "Utilisez taille_go. capacite sera retirée à la prochaine version majeure."
+}
+
+output "taille" {
+  value = coalesce(var.capacite, var.taille_go)
+}
+EOF
+cat > main.tf <<'EOF'
+module "stockage" {
+  source   = "./modules/stockage"
+  capacite = 20
+}
+
+output "taille" {
+  value = module.stockage.taille
+}
+EOF
+terraform init -input=false | grep -E "stockage in|successfully"
+terraform validate
+```
+
+```text
+- stockage in modules/stockage
+Terraform has been successfully initialized!
+
+Warning: Deprecated variable got a value
+
+  on main.tf line 3, in module "stockage":
+   3:   capacite = 20
+
+Utilisez taille_go. capacite sera retirée à la prochaine version majeure.
+Success! The configuration is valid, but there were some validation warnings
+as shown above.
+```
+
+La configuration reste valide. L'avertissement pointe la ligne de l'appelant et
+affiche le message écrit par l'auteur du module. Passez à la nouvelle variable :
+
+```bash
+sed -i 's/capacite = 20/taille_go = 20/' main.tf
+terraform validate
+terraform apply -auto-approve | tail -1
+```
+
+```text
+Success! The configuration is valid.
+
+taille = 20
+```
+
+Plus d'avertissement, et la valeur arrive par `taille_go`. Le `coalesce` du
+module prend la première valeur non nulle : il sert les anciens appelants comme
+les nouveaux pendant la transition.
+
+## 🧹 Nettoyage
+
+Tout ce que ces exercices ont créé se trouve dans les trois répertoires
+d'essai. Supprimez-les. La dernière commande compte les répertoires d'essai qui
+restent :
+
+```bash
+cd ~
+rm -rf ~/essai-variables ~/essai-requise ~/essai-deprecie; ls -d ~/essai-* 2>/dev/null | wc -l
+```
+
+```text
+0
+```
+
+Quittez ensuite la session du lab et remettez le lab à zéro. `dsoxlab reset`
+recopie les fichiers de départ du challenge dans `challenge/work`. Il vous
+demande de confirmer : répondez `y`.
+
+```bash
+exit
+dsoxlab reset write-code-variables
+dsoxlab check write-code-variables
+```
+
+```text
+╭─ Résultat : write-code-variables ─╮
+│  0 / 100 pts                      │
+│  ░░░░░░░░░░░░░░░░░░░░  0/8 tests  │
+╰───────────────────────────────────╯
+```
+
+0 sur 8 : c'est le résultat attendu. Le challenge vous attend, intact.
+
+## 🎯 Le challenge
+
+À vous, seul cette fois : typer une map d'objets avec des attributs optionnels,
+refuser une valeur hors liste avant tout provider, empêcher un `null` de
+remplacer un défaut, et prévoir quelle source de valeur l'emporte.
+
+```bash
+dsoxlab run write-code-variables
+dsoxlab challenge write-code-variables
+```

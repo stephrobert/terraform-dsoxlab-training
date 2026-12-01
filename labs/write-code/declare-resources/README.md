@@ -1,156 +1,276 @@
-# A resource's lifecycle is read in the plan
+# What Terraform does with a resource name, a plan and a provisioner
 
-Declaring a `resource {}` block is trivial. Saying, **before** applying, whether
-Terraform will update the resource in place or destroy it to recreate it, is not.
-Yet that is what the exam asks about, and what avoids bad surprises in
-production. The answer is always in the plan, in JSON format.
+The lesson presents the `resource` block, the address that serves as the state
+key, and the four operations a plan can propose. This course makes you see
+three consequences the lesson announces without showing them: renaming a
+resource recreates it, `plan -detailed-exitcode` answers with a code a script
+can test, and a failed provisioner leaves a resource marked for replacement.
 
-This tutorial builds a **throwaway** example, a versioned artefact, and reads its
-four lifecycle operations from the `resource_changes[].actions` array. Everything
-runs on `local`, `random` and the built-in `terraform_data` resource, with no
-cloud.
+You work in scratch directories in your home directory, with a `local_file`
+and a `terraform_data`. The challenge is about four other resources and their
+dependencies, which you will handle on your own at the end.
 
-## The four operations, and their signature
+Related lesson: [Declaring resources](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/declarer-ressources/) (in French)
 
-Terraform only does four things to a resource, and each has a signature in the
-JSON plan:
+## 🔧 Before you start
 
-| Operation | `actions` in the plan |
-|---|---|
-| Create | `["create"]` |
-| Update **in place** | `["update"]` |
-| Replace (destroy then create) | `["delete", "create"]` |
-| Destroy | `["delete"]` |
-
-A fifth value, `["no-op"]`, signals there is nothing to do. The whole subject
-comes down to telling an **in-place update** from a **replacement**: one is
-painless, the other rebuilds the object.
-
-## Setting up the example
-
-In a separate directory, three resources and two variables:
-
-```hcl
-variable "niveau" {
-  type    = string
-  default = "beta"
-}
-
-variable "cycle" {
-  type    = number
-  default = 1
-}
-
-resource "random_pet" "serie" {
-  length  = 2
-  keepers = { cycle = var.cycle }
-}
-
-resource "local_file" "paquet" {
-  filename = "${path.module}/out/paquet-${random_pet.serie.id}.txt"
-  content  = "serie=${random_pet.serie.id}\n"
-
-  lifecycle {
-    create_before_destroy = true
-  }
-}
-
-resource "terraform_data" "jeton" {
-  input            = var.niveau
-  triggers_replace = random_pet.serie.id
-}
-```
-
-Two points of vocabulary. The type + name pair (`terraform_data.jeton`) is the
-resource's **address** in state: renaming it amounts to destroying then
-recreating the object, barring a `moved` block. And **`terraform_data`** belongs
-to no provider: it is a built-in resource offering the full lifecycle (`input`,
-`triggers_replace`, the computed `output` attribute).
-
-After `terraform init` and `terraform apply`, an empty plan proposes nothing:
-
-```bash
-terraform plan -out=tfplan
-terraform show -json tfplan | jq -c '[.resource_changes[] | {a: .address, ops: .change.actions}]'
-```
-
-```json
-[{"a":"local_file.paquet","ops":["no-op"]},{"a":"random_pet.serie","ops":["no-op"]},{"a":"terraform_data.jeton","ops":["no-op"]}]
-```
-
-## Updating in place
-
-Change the **level**. The token's `input` argument changes, but nothing requires
-recreating the resource: Terraform updates it in place.
-
-```bash
-terraform plan -var 'niveau=stable' -out=tfplan
-terraform show -json tfplan | jq -c '.resource_changes[] | select(.address=="terraform_data.jeton") | .change.actions'
-```
-
-```text
-["update"]
-```
-
-`["update"]`: the object is modified, not recreated. It is the least expensive
-case, and often the expected result.
-
-## Replacing, and the order of the replacement
-
-Now change the **cycle**. `random_pet.serie`'s `keepers` depend on it, so the
-series is **replaced**, its id changes, and the effect propagates.
-
-```bash
-terraform plan -var 'cycle=2' -out=tfplan
-terraform show -json tfplan | jq -c '.resource_changes[] | {a: .address, ops: .change.actions}'
-```
-
-```json
-{"a":"random_pet.serie","ops":["create","delete"]}
-{"a":"local_file.paquet","ops":["create","delete"]}
-{"a":"terraform_data.jeton","ops":["delete","create"]}
-```
-
-Three replacements, but **two different orders**, and that is the whole point:
-
-- `local_file.paquet` carries `create_before_destroy`, hence
-  `["create", "delete"]`: the new file exists before the old one leaves, with no
-  gap;
-- `random_pet.serie`, which the package depends on, **inherits** the rule by
-  propagation: it too switches to `["create", "delete"]`, although nothing is
-  written on it;
-- `terraform_data.jeton`, which is nobody's dependency carrying the rule, keeps
-  the default order `["delete", "create"]`: it destroys before creating.
-
-It is `triggers_replace` that triggered the token's replacement: it holds the
-series' id, which has just changed.
-
-## Destroying
-
-A destruction plan shows the last operation:
-
-```bash
-terraform plan -destroy -out=tfplan
-terraform show -json tfplan | jq -c '.resource_changes[] | select(.address=="local_file.paquet") | .change.actions'
-```
-
-```text
-["delete"]
-```
-
-## Over to you
-
-You can now read from the plan whether a resource will be updated, replaced or
-destroyed. The challenge has you build a configuration where those operations
-fire on demand, and the tests check every signature.
+Start the lab:
 
 ```bash
 dsoxlab run write-code-declare-resources
-dsoxlab check write-code-declare-resources
-dsoxlab hint write-code-declare-resources
 ```
 
-Exam objective targeted: **1c** (Terraform Authoring and Operations
-Professional).
+You are now in `challenge/work`, the challenge directory. Leave it alone during
+the course. This course uses `jq` to read JSON:
 
-Reference: [declaring Terraform resources](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/declarer-ressources/) (in French)
+```bash
+jq --version
+```
+
+```text
+jq-1.7
+```
+
+The outputs were captured on 1 December 2026 with Terraform 1.17.2, the
+`hashicorp/local` provider 2.9.1 and jq 1.7.
+
+## 🏷️ Exercise 1: renaming a resource recreates it
+
+Create a file managed by a resource named `carnet`:
+
+```bash
+mkdir -p ~/essai-ressources && cd ~/essai-ressources
+cat > main.tf <<'EOF'
+terraform {
+  required_providers {
+    local = {
+      source  = "hashicorp/local"
+      version = "~> 2.5"
+    }
+  }
+}
+
+resource "local_file" "carnet" {
+  filename = "${path.module}/carnet.txt"
+  content  = "premiere ligne\n"
+}
+EOF
+terraform init -input=false | grep successfully
+terraform apply -auto-approve | tail -1
+terraform state list
+```
+
+```text
+Terraform has been successfully initialized!
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+local_file.carnet
+```
+
+Rename the resource to `registre`, and change nothing else. The file, its name
+and its content stay the same:
+
+```bash
+sed -i 's/"carnet" {/"registre" {/' main.tf
+grep resource main.tf
+terraform plan -out=essai.tfplan | grep -E "^  # |^Plan:"
+terraform show -json essai.tfplan | jq -c '.resource_changes[] | {adresse: .address, actions: .change.actions}'
+```
+
+```text
+resource "local_file" "registre" {
+  # local_file.carnet will be destroyed
+  # (because local_file.carnet is not in configuration)
+  # local_file.registre will be created
+Plan: 1 to add, 0 to change, 1 to destroy.
+{"adresse":"local_file.carnet","actions":["delete"]}
+{"adresse":"local_file.registre","actions":["create"]}
+```
+
+Terraform does not see a rename. It sees an address that left the code, so an
+object to destroy, and a new address, so an object to create. Apply:
+
+```bash
+terraform apply essai.tfplan | grep -E "Destroying|Creating|Apply complete"
+terraform state list; cat carnet.txt
+```
+
+```text
+local_file.carnet: Destroying... [id=50148a436563d7db4f65c28e98df242f3e4cb4ae]
+local_file.registre: Creating...
+Apply complete! Resources: 1 added, 0 changed, 1 destroyed.
+local_file.registre
+premiere ligne
+```
+
+The file was deleted, then written again identically. For a file, this does
+not matter. For a database, it means losing data. The `moved` block, covered
+later in the path, renames without destroying.
+
+## 🔢 Exercise 2: the exit code of a plan
+
+In a script or a CI, you do not read the plan output, you test its exit code.
+`-detailed-exitcode` gives three of them. The configuration has just been
+applied:
+
+```bash
+terraform plan -detailed-exitcode > /dev/null; echo "code : $?"
+```
+
+```text
+code : 0
+```
+
+0: nothing to do. Change the content of the file in the code:
+
+```bash
+sed -i 's/premiere ligne/deuxieme ligne/' main.tf
+terraform plan -detailed-exitcode > /dev/null; echo "code : $?"
+```
+
+```text
+code : 2
+```
+
+2: changes are waiting for an `apply`. Add a resource with a typo in an
+argument name:
+
+```bash
+cat >> main.tf <<'EOF'
+
+resource "local_file" "casse" {
+  filename = "x"
+  contenu  = "y"
+}
+EOF
+terraform plan -detailed-exitcode > /dev/null; echo "code : $?"
+```
+
+```text
+
+Error: Unsupported argument
+
+  on main.tf line 17, in resource "local_file" "casse":
+  17:   contenu  = "y"
+
+An argument named "contenu" is not expected here. Did you mean "content"?
+code : 1
+```
+
+1: the plan failed. The error shows despite the `> /dev/null`, because
+Terraform writes it to standard error. A script that only tests "0 or anything
+else" would mistake a broken configuration for pending changes. You have to
+tell 1 and 2 apart.
+
+## 🪝 Exercise 3: a provisioner that fails
+
+A `local-exec` provisioner runs a command on your machine after creation. Write
+one that requires a `feu-vert.txt` file, which is missing for now:
+
+```bash
+mkdir -p ~/essai-provisioner && cd ~/essai-provisioner
+cat > main.tf <<'EOF'
+resource "terraform_data" "livraison" {
+  input = "v1"
+
+  provisioner "local-exec" {
+    command = "test -f feu-vert.txt"
+  }
+}
+EOF
+terraform init -input=false | grep successfully
+terraform apply -auto-approve 2>&1 | grep -E "Creating|Provisioning|Executing|Error"
+```
+
+```text
+Terraform has been successfully initialized!
+terraform_data.livraison: Creating...
+terraform_data.livraison: Provisioning with 'local-exec'...
+terraform_data.livraison (local-exec): Executing: ["/bin/sh" "-c" "test -f feu-vert.txt"]
+Error: local-exec provisioner error
+Error running command 'test -f feu-vert.txt': exit status 1. Output: 
+```
+
+`2>&1` sends standard error into the pipe, so that `grep` also filters the
+error message. The `apply` fails. Yet look at the state:
+
+```bash
+terraform state list
+terraform show -json | jq -c '.values.root_module.resources[] | {adresse: .address, tainted: .tainted}'
+```
+
+```text
+terraform_data.livraison
+{"adresse":"terraform_data.livraison","tainted":true}
+```
+
+The resource was created, then the provisioner failed. Terraform keeps it in
+the state, marked `tainted`: it does not know what state the command left it
+in. Create the expected file, and look at the plan:
+
+```bash
+touch feu-vert.txt
+terraform plan | grep -E "^  # |^Plan:"
+terraform apply -auto-approve | grep -E "Destroying|Creating|Provisioning|Apply complete"
+terraform plan | grep -E "^Plan:|No changes"
+```
+
+```text
+  # terraform_data.livraison is tainted, so must be replaced
+Plan: 1 to add, 0 to change, 1 to destroy.
+terraform_data.livraison: Destroying... [id=b429b9cf-ed83-7a8e-1d0b-adaf0ab22ddb]
+terraform_data.livraison: Creating...
+terraform_data.livraison: Provisioning with 'local-exec'...
+Apply complete! Resources: 1 added, 0 changed, 1 destroyed.
+No changes. Your infrastructure matches the configuration.
+```
+
+The code did not change, and yet the plan replaces the resource. A `tainted`
+resource is always destroyed and created again, provisioner included. This is
+one of the reasons why the documentation keeps provisioners for cases no
+resource covers. Your ID will differ.
+
+## 🧹 Clean up
+
+Everything these exercises created lives in the two scratch directories: the
+files, the state and the downloaded providers. Remove them. The last command
+counts the scratch directories left:
+
+```bash
+cd ~
+rm -rf ~/essai-ressources ~/essai-provisioner; ls -d ~/essai-* 2>/dev/null | wc -l
+```
+
+```text
+0
+```
+
+Then leave the lab session and reset the lab. `dsoxlab reset` copies the
+challenge starting files back into `challenge/work`. It asks you to confirm:
+answer `y`.
+
+```bash
+exit
+dsoxlab reset write-code-declare-resources
+dsoxlab check write-code-declare-resources
+```
+
+```text
+╭─ Result: write-code-declare-resources ─╮
+│  0 / 100 pts                           │
+│  ░░░░░░░░░░░░░░░░░░░░  0/7 tests       │
+╰────────────────────────────────────────╯
+```
+
+0 out of 7: this is the expected result. The challenge is waiting for you,
+untouched.
+
+## 🎯 The challenge
+
+Your turn, on your own this time: declare four resources, link them with
+references and with a single justified `depends_on`, and get the intended
+operation for each one when a variable changes.
+
+```bash
+dsoxlab run write-code-declare-resources
+dsoxlab challenge write-code-declare-resources
+```
