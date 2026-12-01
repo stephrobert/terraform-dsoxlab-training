@@ -1,253 +1,275 @@
-# À quel moment Terraform lit-il une data source ?
+# Lire une famille de fichiers, refuser une donnée non conforme, lire un autre state
 
-Écrire un bloc `data` est trivial. Savoir **quand** Terraform le lit l'est
-beaucoup moins, et c'est pourtant ce qui explique deux situations frustrantes :
-un plan qui affiche `(known after apply)` là où vous attendiez une valeur, et un
-plan qui annonce des changements alors qu'aucune ligne de HCL n'a bougé.
+La leçon explique ce qu'est une data source, quand Terraform la lit, et
+quels meta-arguments elle accepte. Ce cours vous fait pratiquer trois de ces
+usages : lire tous les fichiers d'un répertoire avec `for_each`, faire échouer
+le plan quand la donnée lue n'a pas le bon format, et lire les outputs d'un
+autre projet avec `terraform_remote_state`, en constatant ce que cet accès
+ouvre.
 
-Ce tutoriel enseigne le mécanisme sur un exemple **jetable** : une station météo
-qui lit des seuils et produit des relevés. Rien à voir avec le challenge, qui
-vous demandera d'appliquer ces mêmes idées à un autre cas. Tout tourne sur
-`local` et `random`, sans cloud ni VM.
+Vous travaillez dans des répertoires d'essai de votre dossier personnel, avec
+des fichiers d'astreinte, un fichier `seuils.json` et deux petits projets,
+`essai-socle` et `essai-appli`. Le challenge porte sur un autre fichier et sur
+le moment de lecture des data sources, que vous traiterez seul, à la fin.
 
-## Monter l'exemple
+Page associée : [Les data sources en Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/data-sources/)
 
-Créez un répertoire à part, hors du challenge, avec un fichier `seuils.txt` et
-un `main.tf` :
+## 🔧 Avant de commencer
 
-```text
-seuil_alerte=38
-station=eu-nord
-```
-
-```hcl
-variable "cycle" {
-  type    = number
-  default = 1
-}
-
-resource "random_pet" "station" {
-  length  = 2
-  keepers = { cycle = var.cycle }
-}
-
-resource "local_file" "releve" {
-  filename = "${path.module}/out/releve-${random_pet.station.id}.txt"
-  content  = "cycle=${var.cycle}\n"
-}
-```
-
-Vous ajouterez les data sources au fil des sections. Lancez d'abord
-`terraform init` puis `terraform apply` pour partir d'un état stable.
-
-## Une lecture qui reste connue au plan
-
-Ajoutez une data source dont l'argument ne dépend d'aucune ressource, seulement
-d'un chemin :
-
-```hcl
-data "local_file" "seuils" {
-  filename = "${path.module}/seuils.txt"
-}
-```
-
-Après un `apply`, demandez au plan quelles data sources il compte lire :
-
-```bash
-terraform plan -out=tf.plan
-terraform show -json tf.plan | jq '.resource_changes[] | select(.mode == "data")'
-```
-
-La sortie est vide. C'est le signe que la lecture a **déjà eu lieu pendant le
-plan** : il n'y a rien à planifier. Vous la retrouvez, avec ses valeurs réelles,
-dans l'état antérieur :
-
-```bash
-terraform show -json tf.plan | jq '.prior_state.values.root_module.resources[].address'
-```
-
-```text
-"data.local_file.seuils"
-"local_file.releve"
-"random_pet.station"
-```
-
-Toute la suite repose sur cette opposition : lue au plan, une data source est
-dans `prior_state` et absente de `resource_changes`.
-
-## Une lecture qui se décale à l'apply
-
-Ajoutez maintenant une data source qui relit le fichier **produit** par
-`local_file.releve`, en référençant son attribut. C'est la référence qui crée la
-dépendance, ne recopiez pas le chemin à la main :
-
-```hcl
-data "local_file" "releve_relue" {
-  filename = local_file.releve.filename
-}
-```
-
-Faites bouger la ressource gérée en changeant `cycle`, et regardez les data
-sources du plan :
-
-```bash
-terraform apply -auto-approve
-terraform plan -var 'cycle=2' -out=tf.plan
-terraform show -json tf.plan | jq -c '.resource_changes[] | select(.mode == "data") | {address, actions: .change.actions}'
-```
-
-```text
-{"address":"data.local_file.releve_relue","actions":["read"]}
-```
-
-La lecture est reportée à l'apply : elle apparaît cette fois dans
-`resource_changes`, avec `mode: data` et `actions: ["read"]`. Terraform ne peut
-pas la lire au plan, puisque le fichier visé n'a pas encore son nom définitif.
-Relancez la même commande sans `-var 'cycle=2'` et la sortie redevient vide : le
-même bloc bascule d'un cas à l'autre selon l'état de sa dépendance, sans qu'une
-ligne change.
-
-## depends_on ne décale rien
-
-C'est la croyance qu'il faut casser, et le cœur du challenge à venir. Ajoutez une
-troisième data source qui lit le même `seuils.txt`, avec en plus une dépendance
-explicite :
-
-```hcl
-data "local_file" "seuils_ordonnes" {
-  filename   = "${path.module}/seuils.txt"
-  depends_on = [random_pet.station]
-}
-```
-
-Avec tout stable, comptez les data sources reportées :
-
-```bash
-terraform apply -auto-approve
-terraform plan -out=tf.plan
-terraform show -json tf.plan | jq '[.resource_changes[] | select(.mode == "data")] | length'
-```
-
-```text
-0
-```
-
-Malgré son `depends_on`, cette data source est lue au plan, exactement comme la
-première. Beaucoup de tutoriels affirment le contraire. Faites bouger la
-ressource visée, et elle rejoint les reportées :
-
-```bash
-terraform plan -var 'cycle=2' -out=tf.plan
-terraform show -json tf.plan | jq '.resource_changes[] | select(.mode == "data") | .address'
-```
-
-```text
-"data.local_file.releve_relue"
-"data.local_file.seuils_ordonnes"
-```
-
-Ce n'est donc pas `depends_on` qui décide du report, mais le fait que la
-ressource visée soit **configurée pour changer dans le plan courant**.
-
-## D'où vient le (known after apply)
-
-Exposez les deux lectures dans des outputs :
-
-```hcl
-output "seuils" {
-  value = data.local_file.seuils.content
-}
-
-output "releve" {
-  value = data.local_file.releve_relue.content
-}
-```
-
-Un output qui dérive d'une lecture reportée ne peut pas être connu au plan. Le
-champ `after_unknown` le confirme :
-
-```bash
-terraform apply -auto-approve
-terraform plan -var 'cycle=2' -out=tf.plan
-terraform show -json tf.plan | jq -c '.output_changes | map_values(.after_unknown)'
-```
-
-```text
-{"releve":true,"seuils":false}
-```
-
-`releve` porte `after_unknown: true` : c'est l'origine exacte du
-`(known after apply)` que vous lisez dans le plan en clair. `seuils`, dont la
-source est lue au plan, reste connu.
-
-## La dérive qui ne vient pas de votre code
-
-Cette conséquence surprend toujours. Sans toucher un seul `.tf`, modifiez le
-fichier lu :
-
-```bash
-terraform apply -auto-approve
-terraform plan -detailed-exitcode ; echo "code = $?"
-```
-
-```text
-code = 0
-```
-
-```bash
-echo "seuil_max=45" >> seuils.txt
-terraform plan -detailed-exitcode ; echo "code = $?"
-```
-
-```text
-code = 2
-```
-
-Le code `2` signale des changements planifiés. Une data source est relue à chaque
-plan, et c'est cette lecture fraîche, non une valeur conservée dans l'état, qui
-alimente le diff.
-
-## Ce que devient une data source au destroy
-
-Terraform ne détruit pas ce qu'il n'a jamais créé. Le plan de destruction ignore
-les data sources :
-
-```bash
-terraform plan -destroy -out=tf.plan
-terraform show -json tf.plan | jq '[.resource_changes[] | select(.mode == "data")] | length'
-```
-
-```text
-0
-```
-
-Allez au bout, la nuance compte. Appliquez ce plan, puis listez l'état :
-
-```bash
-terraform apply -auto-approve tf.plan
-terraform state list
-```
-
-La sortie est vide. Les data resources ont disparu de l'état avec le reste :
-elles ne sont pas détruites, elles cessent simplement d'exister. Dire qu'une data
-source « survit » à un destroy serait donc faux.
-
-## À vous de jouer
-
-Vous savez maintenant lire le moment d'une data source dans le plan JSON. Le
-challenge applique tout cela à un autre décor, et vérifie chaque cas :
+Lancez le lab :
 
 ```bash
 dsoxlab run write-code-data-sources
-dsoxlab check write-code-data-sources
-dsoxlab hint write-code-data-sources
 ```
 
-Gardez en tête la seule question qui compte : le critère de report n'est jamais
-« cette data source a une dépendance », mais « la ressource dont elle dépend
-change-t-elle dans ce plan ? ».
+Vous êtes maintenant dans `challenge/work`, le répertoire du challenge. N'y
+touchez pas pendant le cours. Les sorties ont été relevées le 1er décembre 2026
+avec Terraform 1.17.2 et le provider `hashicorp/local` 2.9.1.
 
-Sous-objectif d'examen visé : **2b** (Terraform Authoring and Operations
-Professional).
+## 🔁 Exercice 1 : lire tous les fichiers d'un répertoire
 
-Référence : [Les data sources Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/data-sources/)
+Créez trois fichiers d'astreinte, un par équipe, et une data source qui les lit
+tous. `fileset` liste les fichiers qui correspondent au motif, et `for_each`
+crée une lecture par fichier :
+
+```bash
+mkdir -p ~/essai-lectures/equipes && cd ~/essai-lectures
+echo "Alice" > equipes/reseau.txt
+echo "Bruno" > equipes/stockage.txt
+echo "Chloé" > equipes/securite.txt
+cat > main.tf <<'EOF'
+terraform {
+  required_providers {
+    local = {
+      source  = "hashicorp/local"
+      version = "~> 2.5"
+    }
+  }
+}
+
+data "local_file" "astreinte" {
+  for_each = fileset(path.module, "equipes/*.txt")
+  filename = "${path.module}/${each.value}"
+}
+
+output "responsables" {
+  value = { for chemin, f in data.local_file.astreinte : trimsuffix(basename(chemin), ".txt") => trimspace(f.content) }
+}
+EOF
+terraform init -input=false | grep successfully
+terraform apply -auto-approve | sed -n '/^Outputs:/,$p'
+terraform state list
+```
+
+```text
+Terraform has been successfully initialized!
+Outputs:
+
+responsables = {
+  "reseau" = "Alice"
+  "securite" = "Chloé"
+  "stockage" = "Bruno"
+}
+data.local_file.astreinte["equipes/reseau.txt"]
+data.local_file.astreinte["equipes/securite.txt"]
+data.local_file.astreinte["equipes/stockage.txt"]
+```
+
+Chaque fichier devient une instance de la data source, adressée par son
+chemin. Ajoutez une équipe, sans toucher au code :
+
+```bash
+echo "David" > equipes/base.txt
+terraform apply -auto-approve | sed -n '/^Outputs:/,$p'
+```
+
+```text
+Outputs:
+
+responsables = {
+  "base" = "David"
+  "reseau" = "Alice"
+  "securite" = "Chloé"
+  "stockage" = "Bruno"
+}
+```
+
+Le nouveau fichier est lu au plan suivant. La liste des lectures suit le
+contenu du répertoire, et non le code.
+
+## ✅ Exercice 2 : refuser une donnée mal formée
+
+Ajoutez une data source qui lit un fichier `seuils.json`, avec une
+`postcondition` : le contenu doit être du JSON portant une clé `cpu_max`.
+Écrivez d'abord un fichier qui se trompe de clé :
+
+```bash
+cat >> main.tf <<'EOF'
+
+data "local_file" "seuils" {
+  filename = "${path.module}/seuils.json"
+
+  lifecycle {
+    postcondition {
+      condition     = can(jsondecode(self.content).cpu_max)
+      error_message = "seuils.json doit être du JSON avec une clé cpu_max."
+    }
+  }
+}
+
+output "cpu_max" {
+  value = jsondecode(data.local_file.seuils.content).cpu_max
+}
+EOF
+echo '{"cpu": 80}' > seuils.json
+terraform plan 2>&1 | sed -n '/^Planning failed/,$p'
+```
+
+```text
+Planning failed. Terraform encountered an error while generating this plan.
+
+
+Error: Resource postcondition failed
+
+  on main.tf line 24, in data "local_file" "seuils":
+  24:       condition     = can(jsondecode(self.content).cpu_max)
+    ├────────────────
+    │ self.content is "{\"cpu\": 80}\n"
+
+seuils.json doit être du JSON avec une clé cpu_max.
+```
+
+Le plan échoue juste après la lecture. Dans une `postcondition`, `self` désigne
+ce qui vient d'être lu, et Terraform affiche sa valeur sous la condition.
+`can()` rend `false` au lieu d'une erreur quand la clé manque. Sans cette
+condition, l'erreur serait apparue dans l'output, avec un message moins clair.
+Corrigez le fichier :
+
+```bash
+echo '{"cpu_max": 80}' > seuils.json
+terraform apply -auto-approve | sed -n '/^Outputs:/,$p' | grep cpu_max
+```
+
+```text
+cpu_max = 80
+```
+
+## 🛰️ Exercice 3 : lire les outputs d'un autre projet
+
+Créez un premier projet, `essai-socle`, qui publie un sous-réseau et un mot de
+passe marqué sensible :
+
+```bash
+mkdir -p ~/essai-socle && cd ~/essai-socle
+cat > main.tf <<'EOF'
+output "sous_reseau" {
+  value = "10.20.0.0/24"
+}
+
+output "mot_de_passe_admin" {
+  value     = "Socle-2026!"
+  sensitive = true
+}
+EOF
+terraform init -input=false | grep successfully
+terraform apply -auto-approve | tail -4
+```
+
+```text
+Terraform has been successfully initialized!
+Outputs:
+
+mot_de_passe_admin = <sensitive>
+sous_reseau = "10.20.0.0/24"
+```
+
+Un second projet, `essai-appli`, lit le state du socle avec
+`terraform_remote_state`. Le backend `local` désigne un fichier de state sur
+le disque. En équipe, ce serait un bucket ou HCP Terraform :
+
+```bash
+mkdir -p ~/essai-appli && cd ~/essai-appli
+cat > main.tf <<'EOF'
+data "terraform_remote_state" "socle" {
+  backend = "local"
+
+  config = {
+    path = "${path.module}/../essai-socle/terraform.tfstate"
+  }
+}
+
+output "reseau_du_socle" {
+  value = data.terraform_remote_state.socle.outputs.sous_reseau
+}
+EOF
+terraform init -input=false | grep successfully
+terraform apply -auto-approve | sed -n '/^Outputs:/,$p'
+```
+
+```text
+Terraform has been successfully initialized!
+Outputs:
+
+reseau_du_socle = "10.20.0.0/24"
+```
+
+L'appli récupère le sous-réseau sans le recopier. Elle n'a pourtant demandé que
+celui-là. Regardez ce qu'elle peut lire d'autre :
+
+```bash
+echo 'data.terraform_remote_state.socle.outputs.mot_de_passe_admin' | terraform console
+```
+
+```text
+"Socle-2026!"
+```
+
+Le mot de passe du socle s'affiche en clair dans le projet de l'appli. Lire les
+outputs d'un state, c'est avoir accès à ce state. Pour partager une seule
+valeur sans ouvrir le reste, la leçon recommande un magasin dédié, comme Vault
+ou SSM Parameter Store.
+
+## 🧹 Nettoyage
+
+Tout ce que ces exercices ont créé se trouve dans les trois répertoires
+d'essai. Supprimez-les. La dernière commande compte les répertoires d'essai qui
+restent :
+
+```bash
+cd ~
+rm -rf ~/essai-lectures ~/essai-socle ~/essai-appli; ls -d ~/essai-* 2>/dev/null | wc -l
+```
+
+```text
+0
+```
+
+Quittez ensuite la session du lab et remettez le lab à zéro. `dsoxlab reset`
+recopie les fichiers de départ du challenge dans `challenge/work`. Il vous
+demande de confirmer : répondez `y`.
+
+```bash
+exit
+dsoxlab reset write-code-data-sources
+dsoxlab check write-code-data-sources
+```
+
+```text
+╭─ Résultat : write-code-data-sources ─╮
+│  0 / 100 pts                         │
+│  ░░░░░░░░░░░░░░░░░░░░  0/11 tests    │
+╰──────────────────────────────────────╯
+```
+
+0 sur 11 : c'est le résultat attendu. Le challenge vous attend, intact.
+
+## 🎯 Le challenge
+
+À vous, seul cette fois : écrire trois data sources, l'une lue au plan, l'autre
+reportée à l'apply par une référence, la troisième par un `depends_on`, et
+prouver chaque moment de lecture dans le JSON du plan.
+
+```bash
+dsoxlab run write-code-data-sources
+dsoxlab challenge write-code-data-sources
+```

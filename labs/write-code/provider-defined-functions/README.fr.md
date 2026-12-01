@@ -1,94 +1,220 @@
-# Les fonctions définies par les providers
+# Trouver, appeler et dater une fonction de provider
 
-Depuis **Terraform 1.8**, un provider n'apporte plus seulement des ressources et
-des data sources : il peut aussi exposer ses propres **fonctions**. On les appelle
-par un namespace dédié, **`provider::<nom_local>::<fonction>`**, qui les distingue
-sans ambiguïté des fonctions intégrées du langage (`max`, `jsonencode`…). Ce
-tutoriel montre le mécanisme sur le provider **intégré `terraform`**, utilisable
-**hors ligne** ; le challenge vous le fera pratiquer sur deux autres de ses
-fonctions.
+La leçon explique ce qu'est une fonction définie par un provider, comment
+déclarer le provider qui la porte, et comment prouver d'où elle vient. Elle
+s'appuie sur le provider intégré `terraform` et sur `hashicorp/local`. Ce cours
+applique ces gestes à un autre provider, `hashicorp/time` : lire la signature
+d'une fonction dans le schéma, l'appeler dans la console, et constater qu'une
+fonction n'existe qu'à partir d'une version donnée du provider.
 
-## Déclarer le provider, même intégré
+Vous travaillez dans un répertoire d'essai de votre dossier personnel. Le
+challenge porte sur d'autres providers et d'autres fonctions, que vous
+appellerez seul, à la fin.
 
-Une fonction de provider n'est disponible que si le provider est **déclaré** dans
-`required_providers`, y compris le provider intégré `terraform` :
+Page associée : [Les fonctions définies par les providers](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/provider-defined-functions/)
 
-```hcl
-terraform {
-  required_providers {
-    terraform = {
-      source = "terraform.io/builtin/terraform"
-    }
-  }
-}
-```
+## 🔧 Avant de commencer
 
-Sans cette déclaration, l'appel échoue avec **`Unknown provider function`**, qui
-rappelle justement d'ajouter le provider à `required_providers`. Le nom local
-choisi ici (`terraform`) est celui qui apparaît dans le namespace d'appel.
-
-## Appeler une fonction du provider
-
-Le provider intégré `terraform` expose trois fonctions, toutes hors ligne. La
-plus simple à observer est **`encode_expr`**, qui sérialise n'importe quelle
-valeur en **syntaxe d'expression Terraform** :
-
-```hcl
-output "expr" {
-  value = provider::terraform::encode_expr([1, "deux", true, null])
-}
-```
-
-L'output vaut la chaîne `[1, "deux", true, null]`. C'est utile pour **générer**
-du code Terraform ou un fragment de configuration à partir de données calculées,
-sans assembler la chaîne à la main.
-
-## Ce que le namespace garantit
-
-Le préfixe `provider::` n'est pas décoratif : il **lève toute ambiguïté** entre
-une fonction du langage et une fonction de provider, et rend explicite **de quel
-provider** vient la fonction. Deux providers peuvent exposer une fonction du même
-nom sans collision, puisque le nom local les sépare
-(`provider::terraform::…` contre `provider::autre::…`).
-
-Une fonction de provider est une **fonction pure** : elle prend des arguments,
-rend une valeur, ne touche à rien. Elle s'évalue au plan, ne crée aucune
-ressource, et n'apparaît pas dans le state.
-
-## Une fonction peut exiger une version précise du provider
-
-Une fonction n'existe qu'à partir de la **version du provider** qui l'a
-introduite. Une contrainte trop basse dans `required_providers` **passe l'`init`**
-mais fait échouer l'**appel** : la fonction n'est tout simplement pas dans le
-plugin installé. Poser la bonne borne de version fait donc partie de l'exercice,
-au même titre que l'appel lui-même.
-
-Deux commandes prouvent d'où vient une fonction, sans ambiguïté :
-
-- **`terraform providers schema -json`** décrit les fonctions de chaque provider,
-  dans `provider_schemas[<adresse>].functions` ;
-- **`terraform metadata functions -json`** ne liste **que** les ~238 fonctions du
-  langage. Une fonction absente d'ici mais présente dans un schéma de provider
-  vient du plugin.
-
-## À vous de jouer
-
-Vous savez qu'une fonction de provider s'appelle par
-`provider::<nom_local>::<fonction>`, que le provider doit être déclaré dans
-`required_providers` (même le provider intégré, ici sous le nom `tfcore`), qu'une
-fonction peut exiger une version minimale du provider, et que ces fonctions sont
-pures. Le challenge vous fait **sérialiser** un objet en tfvars, faire
-**l'inverse**, produire une **syntaxe d'expression**, et tester l'existence d'un
-répertoire avec une fonction d'un provider tiers. Les tests le prouvent sur les
-sorties JSON.
+Lancez le lab :
 
 ```bash
 dsoxlab run write-code-provider-defined-functions
-dsoxlab check write-code-provider-defined-functions
-dsoxlab hint write-code-provider-defined-functions
 ```
 
-Sous-objectif d'examen visé : **2c** (fonctions), appui **5a** (providers),
-niveau Professional.
+Vous êtes maintenant dans `challenge/work`, le répertoire du challenge. N'y
+touchez pas pendant le cours. Ce cours utilise `jq` pour lire du JSON :
 
-Référence : [Provider-defined functions](https://developer.hashicorp.com/terraform/language/functions)
+```bash
+jq --version
+```
+
+```text
+jq-1.7
+```
+
+Les sorties ont été relevées le 1er décembre 2026 avec Terraform 1.17.2, le
+provider `hashicorp/time` 0.14.2 (et 0.12.1 à l'exercice 3) et jq 1.7.
+
+## 🔍 Exercice 1 : lire la signature d'une fonction
+
+Déclarez le provider `time` et initialisez :
+
+```bash
+mkdir -p ~/essai-fonctions && cd ~/essai-fonctions
+cat > main.tf <<'EOF'
+terraform {
+  required_providers {
+    time = {
+      source  = "hashicorp/time"
+      version = "~> 0.14"
+    }
+  }
+}
+EOF
+terraform init -input=false | grep -E "Installed|successfully"
+terraform providers schema -json | jq -r '.provider_schemas["registry.terraform.io/hashicorp/time"].functions | keys[]'
+```
+
+```text
+- Installed hashicorp/time v0.14.2 (signed by HashiCorp)
+Terraform has been successfully initialized!
+duration_parse
+rfc3339_parse
+unix_timestamp_parse
+```
+
+Le provider apporte trois fonctions. Le schéma dit aussi ce que chacune attend
+et ce qu'elle rend :
+
+```bash
+terraform providers schema -json | jq -c '.provider_schemas["registry.terraform.io/hashicorp/time"].functions.duration_parse | {summary, parametres: [.parameters[] | {name, type}], retour: .return_type[0]}'
+```
+
+```text
+{"summary":"Parse a [Go duration string](https://pkg.go.dev/time#ParseDuration) into an object","parametres":[{"name":"duration","type":"string"}],"retour":"object"}
+```
+
+`duration_parse` prend une chaîne et rend un objet. C'est la documentation de
+la version installée, lue sans quitter le terminal.
+
+## ⏱️ Exercice 2 : appeler les fonctions dans la console
+
+Une fonction de provider s'appelle `provider::<nom local>::<fonction>`.
+Découpez une date au format RFC 3339 :
+
+```bash
+echo 'provider::time::rfc3339_parse("2026-12-01T08:30:00+01:00")' | terraform console
+```
+
+```text
+{
+  "day" = 1
+  "hour" = 8
+  "iso_week" = 49
+  "iso_year" = 2026
+  "minute" = 30
+  "month" = 12
+  "month_name" = "December"
+  "second" = 0
+  "unix" = 1796110200
+  "weekday" = 2
+  "weekday_name" = "Tuesday"
+  "year" = 2026
+  "year_day" = 335
+}
+```
+
+Le numéro de semaine, le jour de la semaine ou l'horodatage Unix sortent
+directement. Avec les seules fonctions du langage, il faudrait les recalculer.
+L'objet rendu se lit comme n'importe quel objet :
+
+```bash
+echo 'provider::time::duration_parse("1h30m").minutes' | terraform console
+echo 'provider::time::rfc3339_parse("01/12/2026")' | terraform console
+```
+
+```text
+90
+
+Error: Invalid function argument
+
+  on <console-input> line 1:
+  (source code not available)
+
+Invalid value for "timestamp" parameter: Error parsing RFC3339 timestamp:
+"01/12/2026" is not a valid RFC3339 timestamp.
+
+```
+
+Une date au mauvais format est refusée par le provider, avec un message qui
+nomme le paramètre fautif.
+
+## 📅 Exercice 3 : une fonction absente d'une version plus ancienne
+
+Resserrez la contrainte sur la série 0.12, et réinstallez :
+
+```bash
+sed -i 's/version = "~> 0.14"/version = "~> 0.12.0"/' main.tf
+terraform init -input=false -upgrade | grep -E "Installed|successfully"
+echo 'provider::time::rfc3339_parse("2026-12-01T08:30:00Z").year' | terraform console
+echo 'provider::time::duration_parse("1h30m").minutes' | terraform console
+```
+
+```text
+- Installed hashicorp/time v0.12.1 (signed by HashiCorp)
+Terraform has been successfully initialized!
+2026
+
+Error: Unknown provider function
+
+  on <console-input> line 1:
+  (source code not available)
+
+The function "duration_parse" is not available from the provider "time".
+
+```
+
+L'`init` réussit, et `rfc3339_parse` fonctionne, car elle existe depuis la
+0.11.0. `duration_parse` n'est arrivée qu'en 0.13.0 : en 0.12.1, Terraform ne
+la connaît pas. Le message ne parle pas de version, il faut faire le lien
+vous-même. La contrainte doit donc couvrir la version qui a introduit chaque
+fonction appelée :
+
+```bash
+sed -i 's/version = "~> 0.12.0"/version = ">= 0.13.0"/' main.tf
+terraform init -input=false -upgrade | grep -E "Installed|successfully"
+echo 'provider::time::duration_parse("1h30m").minutes' | terraform console
+```
+
+```text
+- Installed hashicorp/time v0.14.2 (signed by HashiCorp)
+Terraform has been successfully initialized!
+90
+```
+
+La date d'arrivée d'une fonction se lit dans le CHANGELOG du provider.
+
+## 🧹 Nettoyage
+
+Tout ce que ces exercices ont créé se trouve dans le répertoire d'essai.
+Supprimez-le. La dernière commande compte les répertoires d'essai qui
+restent :
+
+```bash
+cd ~
+rm -rf ~/essai-fonctions; ls -d ~/essai-* 2>/dev/null | wc -l
+```
+
+```text
+0
+```
+
+Quittez ensuite la session du lab et remettez le lab à zéro. `dsoxlab reset`
+recopie les fichiers de départ du challenge dans `challenge/work`. Il vous
+demande de confirmer : répondez `y`.
+
+```bash
+exit
+dsoxlab reset write-code-provider-defined-functions
+dsoxlab check write-code-provider-defined-functions
+```
+
+```text
+╭─ Résultat : write-code-provider-defined-functions ─╮
+│  0 / 100 pts                                       │
+│  ░░░░░░░░░░░░░░░░░░░░  0/6 tests                   │
+╰────────────────────────────────────────────────────╯
+```
+
+0 sur 6 : c'est le résultat attendu. Le challenge vous attend, intact.
+
+## 🎯 Le challenge
+
+À vous, seul cette fois : déclarer le provider intégré sous un autre nom local,
+poser les bonnes contraintes de version, et faire circuler une valeur décodée
+puis réencodée jusqu'à un fichier.
+
+```bash
+dsoxlab run write-code-provider-defined-functions
+dsoxlab challenge write-code-provider-defined-functions
+```

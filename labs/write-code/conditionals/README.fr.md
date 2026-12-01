@@ -1,235 +1,228 @@
-# Placer chaque garde-fou au bon niveau
+# Tester une liste vide, placer les parenthèses, vérifier toute une liste
 
-Terraform offre **quatre** mécanismes pour refuser une valeur absurde, et le
-piège n'est pas d'écrire une condition : c'est de la placer au bon endroit. Un
-bloc `validation`, une `precondition`, une `postcondition` et un bloc `check` ne
-s'évaluent pas au même moment et ne bloquent pas la même chose.
+La leçon présente l'expression conditionnelle, la conversion des branches, la
+priorité des opérateurs, le piège de l'égalité sur les collections et les
+quatre niveaux de conditions. Ce cours vous fait écrire trois conditions qui
+piègent en pratique : savoir si une liste est vide, combiner `||` et `&&` sans
+autoriser plus que prévu, et vérifier une règle sur chaque élément d'une liste.
 
-Ce tutoriel les construit un par un sur un exemple **jetable** : un bon de
-commande qui calcule un total et le refuse s'il est absurde. Le challenge, lui,
-vous fera transposer ces quatre outils à un autre cas. Le lab tourne sur le seul
-provider `local`.
+Vous travaillez dans un répertoire d'essai de votre dossier personnel, avec des
+variables `alias_dns`, `env`, `urgence`, `approuve` et `ports`, sans aucun
+provider. Le challenge porte sur d'autres variables et sur les blocs de
+contrôle, que vous écrirez seul, à la fin.
 
-## Monter l'exemple
+Page associée : [Les conditions en Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/conditions-terraform/)
 
-Dans un répertoire à part, un `main.tf` qui déclare une région, une quantité, et
-un reçu :
+## 🔧 Avant de commencer
 
-```hcl
-variable "region" {
-  type    = string
-  default = "eu-ouest"
-}
-
-variable "quantite" {
-  type    = number
-  default = 10
-}
-
-locals {
-  total = var.quantite * 10
-}
-
-resource "local_file" "recu" {
-  filename = "${path.module}/recu.json"
-  content  = jsonencode({ region = var.region, quantite = var.quantite, total = local.total })
-}
-```
-
-Lancez `terraform init`. Vous ajouterez chaque garde-fou au fil des sections.
-
-## validation : filtrer une variable d'entrée
-
-Le mécanisme le plus simple vit sur la variable elle-même, et refuse la valeur
-**avant même** que le plan ne soit généré. Ajoutez un bloc `validation` à
-`region` :
-
-```hcl
-variable "region" {
-  type    = string
-  default = "eu-ouest"
-
-  validation {
-    condition     = contains(["eu-ouest", "eu-nord", "us-est"], var.region)
-    error_message = "region inconnue."
-  }
-}
-```
-
-```bash
-terraform plan -var 'region=lune'
-```
-
-```text
-Error: Invalid value for variable
-
-  on main.tf line 1:
-```
-
-Le plan s'arrête net. Point clé : une `validation` **ne voit que sa propre
-variable**. Elle ne peut rien dire d'un `local` ni du résultat d'une ressource.
-
-## Une validation qui regarde une autre variable
-
-Depuis Terraform 1.9, une `validation` peut référencer **une autre variable**.
-Ajoutez une option express, valable seulement dans une région :
-
-```hcl
-variable "express" {
-  type    = bool
-  default = false
-
-  validation {
-    condition     = !var.express || var.region == "eu-ouest"
-    error_message = "l'option express n'existe qu'en eu-ouest."
-  }
-}
-```
-
-La condition se lit « pas d'express, **ou** région eu-ouest ». Testez les deux
-cas :
-
-```bash
-terraform plan -var 'express=true' -var 'region=us-est'
-```
-
-```text
-Error: Invalid value for variable
-
-  on main.tf line 16:
-```
-
-```bash
-terraform plan -var 'express=true' -var 'region=eu-ouest'
-```
-
-Ce second plan passe. La règle ne se déclenche que dans la combinaison visée.
-
-## precondition : contrôler avant l'action
-
-Certaines vérifications portent sur une valeur calculée, hors de portée d'une
-`validation`. La `precondition` vit dans le bloc `lifecycle` de la ressource et
-s'évalue **avant** de l'écrire. Exigez une quantité d'au moins 1 :
-
-```hcl
-resource "local_file" "recu" {
-  filename = "${path.module}/recu.json"
-  content  = jsonencode({ region = var.region, quantite = var.quantite, total = local.total })
-
-  lifecycle {
-    precondition {
-      condition     = var.quantite >= 1
-      error_message = "quantite doit valoir au moins 1."
-    }
-  }
-}
-```
-
-```bash
-terraform plan -var 'quantite=0'
-```
-
-```text
-Error: Resource precondition failed
-
-  on main.tf line 36, in resource "local_file" "recu":
-```
-
-La précondition bloque avant que le fichier ne soit écrit.
-
-## postcondition : vérifier le résultat réel
-
-Une `postcondition` s'évalue **après** l'action et voit l'objet produit via
-`self`. Ajoutez-la sous la précondition pour garantir que le reçu porte bien un
-total :
-
-```hcl
-    postcondition {
-      condition     = can(jsondecode(self.content).total)
-      error_message = "le recu ne porte pas de total."
-    }
-```
-
-C'est le seul mécanisme qui dispose de `self`. Une `validation` ou une
-`precondition` ne peuvent pas relire un résultat qui n'existe pas encore au
-moment où elles s'évaluent.
-
-## check : avertir sans bloquer
-
-Les quatre premiers mécanismes **arrêtent** Terraform. Parfois, on veut
-seulement un signal. Le bloc `check` s'écrit **au niveau racine**, jamais dans
-une ressource :
-
-```hcl
-check "quota_mensuel" {
-  assert {
-    condition     = local.total <= 1000
-    error_message = "quota mensuel depasse."
-  }
-}
-```
-
-Poussez la quantité au-delà du quota et appliquez :
-
-```bash
-terraform apply -var 'quantite=120'
-```
-
-```text
-Warning: Check block assertion failed
-
-  on main.tf line 48, in check "quota_mensuel":
-
-Apply complete! Resources: 1 added, 0 changed, 1 destroyed.
-```
-
-C'est un **Warning**, pas une **Error**, et l'apply se termine. Un `check`
-observe et signale, il ne garde pas la porte.
-
-## Lire où chaque garde a été posé
-
-Le plan JSON expose un tableau `checks` dont le champ `kind` prouve le **niveau**
-de chaque contrôle :
-
-```bash
-terraform show -json | jq -c '.checks[] | {kind: .address.kind, addr: .address.to_display, status}'
-```
-
-```text
-{"kind":"check","addr":"check.quota_mensuel","status":"fail"}
-{"kind":"resource","addr":"local_file.recu","status":"pass"}
-{"kind":"var","addr":"var.express","status":"pass"}
-{"kind":"var","addr":"var.region","status":"pass"}
-```
-
-`kind: var` pour les validations, `kind: resource` pour la précondition et la
-postcondition, `kind: check` pour le bloc. Et `quota_mensuel` est en `fail`
-alors que l'apply a réussi : la preuve, dans les données, qu'un `check` ne bloque
-pas.
-
-## À vous de jouer
-
-Vous savez distinguer les quatre garde-fous par leur niveau et leur effet. Le
-challenge applique tout cela à un autre décor, et les tests vérifient le `kind`
-de chaque contrôle que vous posez :
+Lancez le lab :
 
 ```bash
 dsoxlab run write-code-conditionals
-dsoxlab check write-code-conditionals
-dsoxlab hint write-code-conditionals
 ```
 
-| Mécanisme | Porte sur | S'évalue | En cas d'échec | `kind` |
-|---|---|---|---|---|
-| `validation` | une variable d'entrée | avant le plan | arrête | `var` |
-| `precondition` | toute expression, dont un `local` | avant l'action | arrête | `resource` |
-| `postcondition` | le résultat réel, via `self` | après l'action | arrête | `resource` |
-| bloc `check` | toute expression | à l'apply | **avertit seulement** | `check` |
+Vous êtes maintenant dans `challenge/work`, le répertoire du challenge. N'y
+touchez pas pendant le cours. Les sorties ont été relevées le 1er décembre 2026
+avec Terraform 1.17.2.
 
-Le choix ne dépend pas de la condition à écrire, mais de deux questions : **sur
-quoi** porte le contrôle, et **doit-il bloquer** ?
+## ⚖️ Exercice 1 : savoir si une liste est vide
 
-Sous-objectif d'examen visé : **2a** (Terraform Authoring and Operations
-Professional).
+Déclarez une liste d'alias DNS, vide par défaut, et testez-la de deux façons :
 
-Référence : [Valider les entrées d'une configuration Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/conditions-terraform/)
+```bash
+mkdir -p ~/essai-conditions && cd ~/essai-conditions
+cat > main.tf <<'EOF'
+variable "alias_dns" {
+  type    = list(string)
+  default = []
+}
+
+output "sans_alias_egalite" {
+  value = var.alias_dns == []
+}
+
+output "sans_alias_longueur" {
+  value = length(var.alias_dns) == 0
+}
+EOF
+terraform init -input=false | grep successfully
+terraform apply -auto-approve | sed -n '/^Outputs:/,$p'
+```
+
+```text
+Terraform has been successfully initialized!
+Outputs:
+
+sans_alias_egalite = false
+sans_alias_longueur = true
+```
+
+La liste est vide, et pourtant `== []` rend `false`. Regardez les deux types :
+
+```bash
+echo 'type([])' | terraform console
+echo 'type(var.alias_dns)' | terraform console
+```
+
+```text
+tuple([])
+list(string)
+```
+
+`[]` écrit dans le code est un tuple vide. La variable est une
+`list(string)`. `==` compare aussi les types, donc les deux ne sont jamais
+égaux. Une condition `var.alias_dns == [] ? ... : ...` prendrait toujours la
+même branche, sans erreur ni avertissement. Pour tester qu'une collection est
+vide, comparez sa longueur à 0.
+
+## 🔀 Exercice 2 : `&&` passe avant `||`
+
+La règle voulue : un déploiement doit être approuvé, et avoir lieu en `dev` ou
+en urgence. Écrivez-la sans parenthèses :
+
+```bash
+cat > garde.tf <<'EOF'
+variable "env" {
+  type    = string
+  default = "dev"
+}
+
+variable "urgence" {
+  type    = bool
+  default = true
+}
+
+variable "approuve" {
+  type    = bool
+  default = false
+}
+
+output "deploiement_autorise" {
+  value = var.env == "dev" || var.urgence && var.approuve
+}
+EOF
+terraform apply -auto-approve -var env=dev -var urgence=false | grep "^deploiement"
+```
+
+```text
+deploiement_autorise = true
+```
+
+Le déploiement n'est pas approuvé, et il est autorisé quand même. `&&` est
+évalué avant `||`, donc Terraform lit `dev || (urgence && approuve)` : en
+`dev`, l'approbation ne compte plus. Placez les parenthèses qui expriment la
+règle :
+
+```bash
+sed -i 's/value = var.env == "dev" || var.urgence \&\& var.approuve/value = (var.env == "dev" || var.urgence) \&\& var.approuve/' garde.tf
+grep "value =" garde.tf
+terraform apply -auto-approve -var env=dev -var urgence=false | grep "^deploiement"
+terraform apply -auto-approve -var env=dev -var urgence=false -var approuve=true | grep "^deploiement"
+```
+
+```text
+  value = (var.env == "dev" || var.urgence) && var.approuve
+deploiement_autorise = false
+deploiement_autorise = true
+```
+
+Sans approbation, le déploiement est maintenant refusé. Avec, il passe. Dès
+qu'une condition mélange `||` et `&&`, écrivez les parenthèses, même quand
+l'ordre par défaut convient : la personne qui relit n'a pas à connaître la
+table des priorités.
+
+## ✅ Exercice 3 : vérifier chaque élément d'une liste
+
+`alltrue` rend `true` si tous les éléments d'une liste sont vrais, `anytrue` si
+au moins un l'est. Combinés à une expression `for`, ils vérifient une règle sur
+chaque élément. Retirez le fichier de l'exercice 2 et déclarez une liste de
+ports :
+
+```bash
+rm garde.tf
+cat > ports.tf <<'EOF'
+variable "ports" {
+  type    = list(number)
+  default = [8080, 8443, 9100]
+}
+
+output "tous_non_privilegies" {
+  value = alltrue([for p in var.ports : p >= 1024])
+}
+
+output "expose_le_web" {
+  value = anytrue([for p in var.ports : contains([80, 443, 8080, 8443], p)])
+}
+EOF
+terraform apply -auto-approve | grep -E "^(tous|expose)"
+terraform apply -auto-approve -var 'ports=[22, 9100]' | grep -E '^(tous|expose)'
+```
+
+```text
+expose_le_web = true
+tous_non_privilegies = true
+expose_le_web = false
+tous_non_privilegies = false
+```
+
+Avec le port 22, un port privilégié, `alltrue` passe à `false`, et aucun port
+web n'est plus exposé. Essayez une liste vide :
+
+```bash
+terraform apply -auto-approve -var 'ports=[]' | grep -E '^(tous|expose)'
+```
+
+```text
+expose_le_web = false
+tous_non_privilegies = true
+```
+
+Sur une liste vide, `alltrue` rend `true` : aucun élément ne contredit la
+règle. Si une liste vide doit être refusée, ajoutez la condition
+`length(var.ports) > 0`. C'est ce type d'expression qu'on place ensuite dans
+une `validation` ou une `precondition`.
+
+## 🧹 Nettoyage
+
+Tout ce que ces exercices ont créé se trouve dans le répertoire d'essai.
+Supprimez-le. La dernière commande compte les répertoires d'essai qui
+restent :
+
+```bash
+cd ~
+rm -rf ~/essai-conditions; ls -d ~/essai-* 2>/dev/null | wc -l
+```
+
+```text
+0
+```
+
+Quittez ensuite la session du lab et remettez le lab à zéro. `dsoxlab reset`
+recopie les fichiers de départ du challenge dans `challenge/work`. Il vous
+demande de confirmer : répondez `y`.
+
+```bash
+exit
+dsoxlab reset write-code-conditionals
+dsoxlab check write-code-conditionals
+```
+
+```text
+╭─ Résultat : write-code-conditionals ─╮
+│  0 / 100 pts                         │
+│  ░░░░░░░░░░░░░░░░░░░░  0/15 tests    │
+╰──────────────────────────────────────╯
+```
+
+0 sur 15 : c'est le résultat attendu. Le challenge vous attend, intact.
+
+## 🎯 Le challenge
+
+À vous, seul cette fois : choisir des valeurs selon l'environnement, refuser
+une variable selon la valeur d'une autre, faire disparaître un output, et
+placer chaque garde au bon niveau.
+
+```bash
+dsoxlab run write-code-conditionals
+dsoxlab challenge write-code-conditionals
+```
