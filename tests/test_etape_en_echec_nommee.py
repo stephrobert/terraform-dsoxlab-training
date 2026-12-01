@@ -49,7 +49,6 @@ RESTANTS = frozenset({
     "aws/provider-aws-first-ec2",
     "aws/sg-subnet-instance",
     "environments/monorepo-vs-repo-per-stack",
-    "environments/organize-terraform-repo",
     "environments/per-environment-variables",
     "environments/separate-environments",
     "environments/terraform-in-automation",
@@ -63,8 +62,6 @@ RESTANTS = frozenset({
     "first-infra/vm-libvirt",
     "getting-started/cli-terraform",
     "getting-started/declarative-vs-imperative",
-    "getting-started/install-terraform",
-    "getting-started/terraform-overview",
     "getting-started/terraform-vs-opentofu",
     "hcp-terraform/premier-run-distant",
     "hcp-terraform/remote-runs",
@@ -82,14 +79,10 @@ RESTANTS = frozenset({
     "state/terraform-state-mv",
     "state/terraform-state-rm",
     "state/terraform-state-show",
-    "state/understand-state",
-    "write-code/conditionals",
-    "write-code/count",
     "write-code/data-sources",
     "write-code/declare-resources",
     "write-code/depends-on",
     "write-code/dynamic-blocks",
-    "write-code/expressions",
     "write-code/for-each",
     "write-code/for-loops",
     "write-code/functions",
@@ -100,7 +93,6 @@ RESTANTS = frozenset({
     "write-code/providers",
     "write-code/sensitive-data/ephemeral-values",
     "write-code/sensitive-data/sensitive-values",
-    "write-code/sensitive-data/vault-secrets",
     "write-code/sensitive-data/write-only-arguments",
     "write-code/style-guide",
     "write-code/tfvars-files",
@@ -112,9 +104,17 @@ RESTANTS = frozenset({
 #: Labs repris dont les tests se jouent sans service extérieur : le faux
 #: terraform suffit à prouver qu'un refus ne produit aucune erreur.
 REPRIS = (
+    "environments/organize-terraform-repo",
+    "getting-started/install-terraform",
+    "getting-started/terraform-overview",
     "modules/create-modules",
     "modules/module-anti-patterns",
     "modules/test-module",
+    "state/understand-state",
+    "write-code/conditionals",
+    "write-code/count",
+    "write-code/expressions",
+    "write-code/sensitive-data/vault-secrets",
 )
 
 

@@ -83,6 +83,18 @@ def _plan(racine: Path) -> dict:
     return json.loads(montre.stdout)
 
 
+def _appel_du_module(racine: Path) -> dict:
+    """Le bloc `module` du projet. Au point de départ, il n'existe pas encore."""
+    appels = _plan(racine)["configuration"]["root_module"].get("module_calls", {})
+    assert appels, message(
+        en="The project calls no module yet: move the plate and its token into "
+        "a module, then call it from the project.",
+        fr="Le projet n'appelle encore aucun module : déplacez la plaque et son "
+        "jeton dans un module, puis appelez-le depuis le projet.",
+    )
+    return next(iter(appels.values()))
+
+
 # Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
 # dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
 # (voir EtapeEnEchec dans le conftest.py du dépôt).
@@ -245,9 +257,7 @@ def test_l_interface_du_module_est_documentee(racine: Path) -> None:
     Structure impose : « All variables and outputs should have one or two
     sentence descriptions. »
     """
-    appel = next(
-        iter(_plan(racine)["configuration"]["root_module"]["module_calls"].values())
-    )
+    appel = _appel_du_module(racine)
     variables = appel["module"].get("variables", {})
     sorties = appel["module"].get("outputs", {})
     assert variables, message(
@@ -296,9 +306,7 @@ def test_la_sortie_du_projet_n_a_pas_change(refactore: Path) -> None:
 # --------------------------------------------------------------------------
 
 def test_l_arbre_des_modules_reste_plat(racine: Path) -> None:
-    appel = next(
-        iter(_plan(racine)["configuration"]["root_module"]["module_calls"].values())
-    )
+    appel = _appel_du_module(racine)
     imbriques = appel["module"].get("module_calls", {})
     assert not imbriques, message(
         en=f"The module itself calls {sorted(imbriques)}. The documentation is "
