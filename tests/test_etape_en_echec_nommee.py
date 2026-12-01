@@ -87,7 +87,9 @@ REPRIS = (
     "hcp-terraform/hcp-terraform-overview",
     "hcp-terraform/hcp-workspaces",
     "hcp-terraform/policy-as-code",
-    "hcp-terraform/premier-run-distant",
+    # hcp-terraform/premier-run-distant n'est pas ici : sans jeton HCP
+    # Terraform, il saute tous ses tests, et la CI n'en a pas. Le contrôle
+    # statique le couvre. Banc réel avec jeton : 0 erreur (2026-12-01).
     "hcp-terraform/projects-teams",
     "hcp-terraform/remote-runs",
     "hcp-terraform/shared-credentials",
