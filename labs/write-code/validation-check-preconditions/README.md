@@ -1,106 +1,300 @@
-# The four Terraform validation levels
+# The count = 0 trap, messages that quote the value, a check that reads nothing
 
-Terraform has **four** mechanisms to validate a configuration. They look alike on
-paper, but only one **does not stop** the operation. Knowing which to put where,
-and which one blocks, is exam objective **2a**. This tutorial lays them on a
-throwaway sizing example; the challenge makes you have them coexist and prove it.
+The lesson presents the four validation levels: `validation`, `precondition`,
+`postcondition` and the `check` block. It points out that a `precondition` is
+never evaluated on a resource with zero instances, without making you see it.
+This course makes you go through that trap and its fix, write several rules on
+the same variable with messages that quote the rejected value, and see what a
+`check` block does when its data source cannot read anything.
 
-## 1. `validation`: reject an input before the plan
+You work in a scratch directory in your home directory, with the variables
+`replicas`, `zone` and `port` and `terraform_data` resources. The challenge is
+about other variables and makes the four levels coexist: you will write it on
+your own, at the end.
 
-In a `variable` block, a `validation` block rejects an input value **before any
-plan**. Since Terraform **1.9**, its `condition` can reference **another
-variable** (cross-validation):
+Related lesson: [Custom conditions](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/custom-conditions/) (in French)
 
-```hcl
-variable "replicas" {
-  type = number
-  validation {
-    condition     = var.replicas <= var.replicas_max
-    error_message = "replicas cannot exceed replicas_max."
-  }
-}
-```
+## 🔧 Before you start
 
-## 2. `precondition`: reject an assumption before creation
-
-In `lifecycle`, a `precondition` checks an **assumption** at plan time, before the
-resource is created. Beware: on a resource with `count = 0` there is **no
-instance**, so the precondition is **not evaluated**.
-
-```hcl
-resource "aws_instance" "web" {
-  # ...
-  lifecycle {
-    precondition {
-      condition     = var.instance_type != "t2.nano"
-      error_message = "t2.nano is too small for this role."
-    }
-  }
-}
-```
-
-## 3. `postcondition`: reject a result after creation
-
-Still in `lifecycle`, a `postcondition` checks the **result** after creation. It
-is the **only** one with **`self`**, the created object:
-
-```hcl
-    postcondition {
-      condition     = self.private_ip != ""
-      error_message = "The instance did not receive a private IP."
-    }
-```
-
-## 4. `check`: watch without blocking
-
-A root-level `check` block **watches** an invariant. Unlike the three above, a
-failing `assert` **does not stop** apply: it produces a **warning**, not an
-error. It is meant for service-continuity checks you do not want to be blocking.
-
-```hcl
-check "http_health" {
-  data "http" "home" {
-    url = "https://${aws_instance.web.public_ip}/"
-  }
-  assert {
-    condition     = data.http.home.status_code == 200
-    error_message = "The home page does not return 200."
-  }
-}
-```
-
-A `check` may contain a **scoped data source**, as here. Worth knowing: this data
-source is **re-read on every plan**, so it always shows up as action `read` in the
-plan. Consequence: **`terraform plan -detailed-exitcode` returns `2`** ("changes
-present"), even on a converged configuration. A CI that decides on that code will
-always believe changes remain.
-
-## Read the verdict of all four: the `checks` array
-
-`terraform show -json` exposes a top-level **`checks`** array. Each entry carries
-an `address.kind` (`var`, `resource`, `output_value`, `check`) and a `status`
-(`pass` / `fail`). A failing `check` carries its message in
-`instances[].problems[].message`. This is **the** machine proof of the four
-levels, without ever reading human output.
-
-One last trap: **`terraform validate` does not run these conditions**. It does not
-know the variable values, so it returns `valid: true` on an input the **plan**
-will refuse. `validate` checks the shape, the plan checks the values.
-
-## Your turn
-
-You know that `validation`, `precondition` and `postcondition` **block**, that the
-`check` block only **warns**, that `postcondition` alone has `self`, that a
-`check`'s data source makes `plan -detailed-exitcode` return 2, and that the
-`checks` array of `show -json` gives the verdict of all four. The challenge makes
-you fill the four levels and prove it.
+Start the lab:
 
 ```bash
 dsoxlab run write-code-validation-check-preconditions
-dsoxlab check write-code-validation-check-preconditions
-dsoxlab hint write-code-validation-check-preconditions
 ```
 
-Target exam objective: **2a** (validate the configuration), Professional level.
+You are now in `challenge/work`, the challenge directory. Leave it alone during
+the course. This course uses `jq` to read JSON:
 
-Reference: [Custom conditions](https://developer.hashicorp.com/terraform/language/expressions/custom-conditions)
+```bash
+jq --version
+```
+
+```text
+jq-1.7
+```
+
+The outputs were captured on 1 December 2026 with Terraform 1.17.2, the
+`hashicorp/local` provider 2.9.1 and jq 1.7.
+
+## 🕳️ Exercise 1: a precondition that stays silent at zero instances
+
+A resource using `count` carries a `precondition`: the zone must be set.
+
+```bash
+mkdir -p ~/essai-garde && cd ~/essai-garde
+cat > main.tf <<'EOF'
+variable "replicas" {
+  type    = number
+  default = 1
+}
+
+variable "zone" {
+  type    = string
+  default = ""
+}
+
+resource "terraform_data" "replica" {
+  count = var.replicas
+  input = "replica-${count.index}"
+
+  lifecycle {
+    precondition {
+      condition     = var.zone != ""
+      error_message = "La zone doit être renseignée."
+    }
+  }
+}
+EOF
+terraform init -input=false | grep successfully
+terraform plan -input=false 2>&1 | grep -E "^Error|renseignée"
+```
+
+```text
+Terraform has been successfully initialized!
+Error: Resource precondition failed
+La zone doit être renseignée.
+```
+
+With one replica, the empty zone is refused. Go down to zero replicas, the zone
+still empty:
+
+```bash
+terraform plan -input=false -var replicas=0 2>&1 | grep -E "^(Error|No changes)"
+```
+
+```text
+No changes. Your infrastructure matches the configuration.
+```
+
+The plan goes through. The `precondition` is evaluated for each instance, and
+there are none: the rule is no longer checked at all. When a rule is about an
+input and must hold whatever the number of instances, it belongs in the
+variable's `validation`. Rewrite `main.tf`:
+
+```bash
+cat > main.tf <<'EOF'
+variable "replicas" {
+  type    = number
+  default = 1
+}
+
+variable "zone" {
+  type    = string
+  default = ""
+
+  validation {
+    condition     = var.zone != ""
+    error_message = "La zone doit être renseignée."
+  }
+}
+
+resource "terraform_data" "replica" {
+  count = var.replicas
+  input = "replica-${count.index}"
+}
+EOF
+terraform plan -input=false -var replicas=0 2>&1 | grep -E "^(Error|No changes)|renseignée"
+terraform plan -input=false -var replicas=0 -var zone=eu 2>&1 | grep -E "^(Error|No changes)"
+```
+
+```text
+Error: Invalid value for variable
+La zone doit être renseignée.
+No changes. Your infrastructure matches the configuration.
+```
+
+At zero replicas, the empty zone is now refused. With a zone, the plan goes
+through.
+
+## 💬 Exercise 2: several rules, one message per rule
+
+A variable can carry several `validation` blocks. Each block has its own
+message, and that message can quote the rejected value. Add a `port` variable
+with two rules, and a resource that uses it:
+
+```bash
+cat > port.tf <<'EOF'
+variable "port" {
+  type    = number
+  default = 8080
+
+  validation {
+    condition     = var.port >= 1024
+    error_message = "Le port ${var.port} est privilégié : choisissez 1024 ou plus."
+  }
+
+  validation {
+    condition     = floor(var.port) == var.port
+    error_message = "Le port doit être un entier, pas ${var.port}."
+  }
+}
+
+resource "terraform_data" "service" {
+  input = var.port
+}
+EOF
+terraform plan -input=false -var zone=eu -var port=80 2>&1 | grep -E "^Error|Le port"
+```
+
+```text
+Error: Invalid value for variable
+Le port 80 est privilégié : choisissez 1024 ou plus.
+```
+
+The message says which value was refused. Now give a value that breaks both
+rules:
+
+```bash
+terraform plan -input=false -var zone=eu -var port=80.5 2>&1 | grep -E "^Error|Le port"
+terraform plan -input=false -var zone=eu 2>&1 | grep -E "^(Error|Plan)"
+```
+
+```text
+Error: Invalid value for variable
+Le port 80.5 est privilégié : choisissez 1024 ou plus.
+Error: Invalid value for variable
+Le port doit être un entier, pas 80.5.
+Plan: 2 to add, 0 to change, 0 to destroy.
+```
+
+Terraform evaluates every rule and shows one error per broken rule. A single
+rule testing everything at once could only show one message, without saying
+what is wrong. With the default value, 8080, the plan goes through.
+
+## 🩺 Exercise 3: a check whose data source fails
+
+A `check` block verifies that a backup report exists and is not empty. Its data
+source reads a `rapport.txt` file that does not exist yet:
+
+```bash
+cat > sante.tf <<'EOF'
+check "rapport_present" {
+  data "local_file" "rapport" {
+    filename = "${path.module}/rapport.txt"
+  }
+
+  assert {
+    condition     = length(data.local_file.rapport.content) > 0
+    error_message = "Le rapport est vide."
+  }
+}
+EOF
+terraform init -input=false | grep -E "Installed|successfully"
+terraform apply -auto-approve -input=false -var zone=eu 2>&1 | sed -n '/^Warning/,$p'
+```
+
+```text
+- Installed hashicorp/local v2.9.1 (signed by HashiCorp)
+Terraform has been successfully initialized!
+Warning: Read local file data source error
+
+  with data.local_file.rapport,
+  on sante.tf line 2, in check "rapport_present":
+   2:   data "local_file" "rapport" {
+
+The file at given path cannot be read.
+
++Original Error: open ./rapport.txt: no such file or directory
+
+Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
+```
+
+Outside a `check`, a data source that cannot read its file makes the plan fail.
+Inside a `check`, its error becomes a warning, and the apply creates the
+resources. The `assert` message does not show up: the condition could not be
+evaluated. The verdict can still be read in the state:
+
+```bash
+terraform show -json | jq -c '.checks[] | {kind: .address.kind, status}'
+```
+
+```text
+{"kind":"check","status":"fail"}
+{"kind":"var","status":"pass"}
+{"kind":"var","status":"pass"}
+```
+
+Create the report, then apply again:
+
+```bash
+echo "sauvegarde OK" > rapport.txt
+terraform apply -auto-approve -input=false -var zone=eu 2>&1 | grep -E "^(Warning|Apply)"
+terraform show -json | jq -c '.checks[] | {kind: .address.kind, status}'
+```
+
+```text
+Apply complete! Resources: 0 added, 0 changed, 0 destroyed.
+{"kind":"check","status":"pass"}
+{"kind":"var","status":"pass"}
+{"kind":"var","status":"pass"}
+```
+
+The warning is gone and the `check` turns `pass`. A `check` can therefore watch
+something that does not exist yet, or no longer exists, without ever blocking
+the deployment: that is its job. To follow it, read its `status` rather than
+the apply output.
+
+## 🧹 Clean up
+
+Everything these exercises created lives in the scratch directory. Remove it.
+The last command counts the scratch directories left:
+
+```bash
+cd ~
+rm -rf ~/essai-garde; ls -d ~/essai-* 2>/dev/null | wc -l
+```
+
+```text
+0
+```
+
+Then leave the lab session and reset the lab. `dsoxlab reset` copies the
+challenge starting files back into `challenge/work`. It asks you to confirm:
+answer `y`.
+
+```bash
+exit
+dsoxlab reset write-code-validation-check-preconditions
+dsoxlab check write-code-validation-check-preconditions
+```
+
+```text
+╭─ Result: write-code-validation-check-preconditions ─╮
+│  0 / 100 pts                                        │
+│  ░░░░░░░░░░░░░░░░░░░░  0/5 tests                    │
+╰─────────────────────────────────────────────────────╯
+```
+
+0 out of 5: this is the expected result. The challenge is waiting for you,
+untouched.
+
+## 🎯 The challenge
+
+Your turn, on your own this time: make the four levels coexist in the same
+configuration, and prove, on JSON and exit codes, which one stops the operation
+and which one only warns.
+
+```bash
+dsoxlab run write-code-validation-check-preconditions
+dsoxlab challenge write-code-validation-check-preconditions
+```

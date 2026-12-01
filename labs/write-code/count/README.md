@@ -1,155 +1,254 @@
-# count, for_each and the positional-index trap
+# A count known at plan time, a multiplied module, a count added without destroying anything
 
-The **`count`** and **`for_each`** meta-arguments both create several instances
-of a single resource. They look alike, but one detail separates them and causes
-collateral destruction: `count` indexes instances by an **integer**, `for_each`
-by a **key**. This tutorial shows the difference on a throwaway signs example,
-the index-shift trap, the conditional `count`, and migrating `count` to
-`for_each` without destroying anything. The challenge then makes you pick the
-right meta-argument on a different case.
+The lesson presents `count`, addressing by index, the splat, the index shift
+trap, the migration to `for_each` and the conditional `count`. It also mentions
+three cases without making you practise them: a `count` that depends on a value
+unknown at plan time, a `count` on a module, and adding `count = 1` to a
+resource that already exists. This course makes you play them.
 
-Proof always comes from the **JSON plan** (`terraform show -json`), never the
-human output, which is read too fast.
+You work in a scratch directory in your home directory, with disks, volumes and
+a log materialised as files. The challenge is about services, workers and a
+report, which you will handle on your own, at the end.
 
-## count: a number of copies, indexed by integer
+Related lesson: [count in Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/count-terraform/) (in French)
 
-`count = N` creates `N` identical instances, addressed `resource.name[0]`,
-`resource.name[1]`, and so on. The current index is `count.index`, starting at
-**0**:
+## 🔧 Before you start
 
-```hcl
-resource "local_file" "copy" {
-  count    = 3
-  filename = "${path.module}/copy-${count.index}.txt"
-  content  = "item ${count.index}\n"
-}
-```
-
-`count` needs a value **known before apply**: it cannot depend on an attribute
-that only exists once the resource is created.
-
-## for_each: one instance per key
-
-`for_each` takes a **map** or a **set** and creates one instance per element,
-addressed by its **key**: `resource.name["north"]`. Inside the block, `each.key`
-is the current key and `each.value` its value:
-
-```hcl
-resource "local_file" "sign" {
-  for_each = toset(["north", "south", "east"])
-  filename = "${path.module}/sign-${each.key}.txt"
-  content  = "zone ${each.key}\n"
-}
-```
-
-A single block cannot carry both: `count` **and** `for_each` together raise
-`Error: Invalid combination of "count" and "for_each"`.
-
-## The trap: count's positional index
-
-Here is the whole point. With `count`, an instance's identity is its
-**position**. Remove an element from the **middle** of a list, and everything
-after it **shifts by one**. Terraform does not see "an element disappeared", it
-sees "the instance at this index changed its content".
-
-```hcl
-variable "zones" {
-  type    = list(string)
-  default = ["north", "south", "east"]
-}
-
-resource "local_file" "post" {
-  count    = length(var.zones)
-  filename = "${path.module}/post-${var.zones[count.index]}.txt"
-  content  = "zone=${var.zones[count.index]}\n"
-}
-```
-
-Apply with the three zones, then drop `south` (the middle one). The JSON plan is
-unambiguous:
-
-```json
-{"address":"local_file.post[0]","actions":["no-op"]}
-{"address":"local_file.post[1]","actions":["delete","create"]}
-{"address":"local_file.post[2]","actions":["delete"]}
-```
-
-`post[1]` (which held `south`) is **destroyed and recreated** with `east`, and
-`post[2]` is **destroyed**. Removing one zone recreated another. Harmless on a
-file; an incident on a database or a volume.
-
-## for_each does not have this trap
-
-Same zones, keyed by name. Drop `south`: Terraform only touches `south`, because
-identity is the **key**, not the position.
-
-```json
-{"address":"local_file.post[\"north\"]","actions":["no-op"]}
-{"address":"local_file.post[\"south\"]","actions":["delete"]}
-{"address":"local_file.post[\"east\"]","actions":["no-op"]}
-```
-
-Hence the official rule: `count` when instances are **interchangeable** (a number
-of identical copies); `for_each` as soon as they have their **own identity** that
-adding or removing one must not shift.
-
-## Conditional count: 0 or 1 instance
-
-The one truly common use of `count` is the **on/off**: a resource present or
-absent depending on a boolean, with `count = condition ? 1 : 0`.
-
-```hcl
-resource "local_file" "banner" {
-  count    = var.display ? 1 : 0
-  filename = "${path.module}/banner.txt"
-  content  = "promo\n"
-}
-```
-
-At `false`, no instance exists. Going from 0 to 1 creates `banner[0]` and
-**destroys nothing else**: the "count 0 to 1 destroys the others" claim is a
-myth. To expose the attribute of a 0-or-1 resource, the splat `banner[*].id` has
-length 0 or 1, and **`one()`** reduces it to a single value, or `null` if empty:
-
-```hcl
-output "banner_id" {
-  value = one(local_file.banner[*].id)
-}
-```
-
-## Migrating count to for_each without destroying
-
-This is what separates beginner from professional use. Change a `count` block to
-`for_each` **without care** and you destroy and recreate everything: addresses go
-from `post[0]` to `post["north"]`, and Terraform cannot guess the mapping. A
-**`moved`** block gives it:
-
-```hcl
-moved {
-  from = local_file.post[0]
-  to   = local_file.post["north"]
-}
-```
-
-The plan becomes **entirely no-op**, and each address change is traced in the
-JSON by `previous_address`. A simpler case is handled **automatically** by recent
-versions: adding `count = 1` to a resource that had none migrates `post` to
-`post[0]` with no destruction. But as soon as **keys** must be guessed, as with
-`for_each`, the `moved` block is mandatory.
-
-## Your turn
-
-You know that `count` indexes by integer and `for_each` by key, that count's
-index shift recreates the following instances, that `count = cond ? 1 : 0` with
-`one()` handles the optional case, and that `moved` migrates without destroying.
+Start the lab:
 
 ```bash
 dsoxlab run write-code-count
-dsoxlab check write-code-count
-dsoxlab hint write-code-count
 ```
 
-Exam objectives: **4b** (Terraform Associate, meta-arguments) and the
-Professional `moved` migration.
+You are now in `challenge/work`, the challenge directory. Leave it alone during
+the course. The outputs were captured on 1 December 2026 with Terraform 1.17.2
+and the `hashicorp/local` 2.9.1 and `hashicorp/random` 3.9.1 providers.
 
-Reference: [count and for_each in Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/count-terraform/) (in French)
+## 🎲 Exercise 1: a count Terraform cannot predict
+
+The number of disks is drawn at random by a `random_integer` resource:
+
+```bash
+mkdir -p ~/essai-compteurs && cd ~/essai-compteurs
+cat > tirage.tf <<'EOF'
+resource "random_integer" "nb_disques" {
+  min = 1
+  max = 3
+}
+
+resource "local_file" "disque" {
+  count    = random_integer.nb_disques.result
+  filename = "${path.module}/disques/disque-${count.index}.img"
+  content  = "vide\n"
+}
+EOF
+terraform init -input=false | grep successfully
+terraform version | grep provider
+terraform plan -input=false 2>&1 | sed -n '/^Error/,$p'
+```
+
+```text
+Terraform has been successfully initialized!
++ provider registry.terraform.io/hashicorp/local v2.9.1
++ provider registry.terraform.io/hashicorp/random v3.9.1
+Error: Invalid count argument
+
+  on tirage.tf line 7, in resource "local_file" "disque":
+   7:   count    = random_integer.nb_disques.result
+
+The "count" value depends on resource attributes that cannot be determined
+until apply, so Terraform cannot predict how many instances will be created.
+To work around this, use the -target argument to first apply only the
+resources that the count depends on.
+```
+
+The draw only happens at apply time, and the plan must know how many instances
+it creates. The message suggests `-target`, which works around the problem by
+applying in two steps. The real fix is to base `count` on a value known at plan
+time, such as a variable:
+
+```bash
+cat > tirage.tf <<'EOF'
+variable "nb_disques" {
+  type    = number
+  default = 2
+}
+
+resource "local_file" "disque" {
+  count    = var.nb_disques
+  filename = "${path.module}/disques/disque-${count.index}.img"
+  content  = "vide\n"
+}
+EOF
+terraform apply -auto-approve -input=false | grep -E "^Apply"
+terraform state list
+```
+
+```text
+Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
+local_file.disque[0]
+local_file.disque[1]
+```
+
+## 🧩 Exercise 2: three instances of a module
+
+`count` also goes on a `module` block. Write a small local module that creates
+a volume label and exposes its path:
+
+```bash
+mkdir -p modules/volume
+cat > modules/volume/main.tf <<'EOF'
+variable "nom" {
+  type = string
+}
+
+resource "local_file" "etiquette" {
+  filename = "${path.root}/volumes/${var.nom}.txt"
+  content  = "volume=${var.nom}\n"
+}
+
+output "chemin" {
+  value = local_file.etiquette.filename
+}
+EOF
+```
+
+Call it three times with `count`, and expose the three paths with a splat on the
+module:
+
+```bash
+cat > volumes.tf <<'EOF'
+module "volume" {
+  source = "./modules/volume"
+  count  = 3
+  nom    = "vol-${count.index}"
+}
+
+output "chemins_volumes" {
+  value = module.volume[*].chemin
+}
+EOF
+terraform init -input=false | grep successfully
+terraform apply -auto-approve -input=false | sed -n '/^Apply/,$p'
+terraform state list | grep module
+```
+
+```text
+Terraform has been successfully initialized!
+Apply complete! Resources: 3 added, 0 changed, 0 destroyed.
+
+Outputs:
+
+chemins_volumes = [
+  "./volumes/vol-0.txt",
+  "./volumes/vol-1.txt",
+  "./volumes/vol-2.txt",
+]
+module.volume[0].local_file.etiquette
+module.volume[1].local_file.etiquette
+module.volume[2].local_file.etiquette
+```
+
+A new module needs an `init`. The index goes on the module, `module.volume[1]`,
+and each instance carries its own copy of the module's resources. The splat
+`module.volume[*].chemin` reads an output from each instance, just as
+`resource[*].attribute` does for a resource.
+
+## ➕ Exercise 3: add count to an existing resource
+
+Create a log without `count`:
+
+```bash
+cat > journal.tf <<'EOF'
+resource "local_file" "journal" {
+  filename = "${path.module}/journal.log"
+  content  = "demarrage\n"
+}
+EOF
+terraform apply -auto-approve -input=false | grep -E "^Apply"
+```
+
+```text
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+```
+
+Its address is `local_file.journal`. Add `count = 1` to it, which turns it into
+`local_file.journal[0]`:
+
+```bash
+sed -i 's|^resource "local_file" "journal" {|resource "local_file" "journal" {\n  count    = 1|' journal.tf
+cat journal.tf
+terraform plan -input=false | grep -E "has moved|^Plan"
+```
+
+```text
+resource "local_file" "journal" {
+  count    = 1
+  filename = "${path.module}/journal.log"
+  content  = "demarrage\n"
+}
+  # local_file.journal has moved to local_file.journal[0]
+Plan: 0 to add, 0 to change, 0 to destroy.
+```
+
+The address changes, and yet nothing is destroyed: Terraform links `journal` to
+`journal[0]` on its own, without a `moved` block. Apply:
+
+```bash
+terraform apply -auto-approve -input=false | grep -E "^Apply"
+terraform state list | grep journal
+```
+
+```text
+Apply complete! Resources: 0 added, 0 changed, 0 destroyed.
+local_file.journal[0]
+```
+
+This automatic move only covers this case, an address without an index moving
+to index 0. When a key has to be guessed, as when switching to `for_each`,
+Terraform no longer makes the link on its own.
+
+## 🧹 Clean up
+
+Everything these exercises created lives in the scratch directory. Remove it.
+The last command counts the scratch directories left:
+
+```bash
+cd ~
+rm -rf ~/essai-compteurs; ls -d ~/essai-* 2>/dev/null | wc -l
+```
+
+```text
+0
+```
+
+Then leave the lab session and reset the lab. `dsoxlab reset` copies the
+challenge starting files back into `challenge/work`. It asks you to confirm:
+answer `y`.
+
+```bash
+exit
+dsoxlab reset write-code-count
+dsoxlab check write-code-count
+```
+
+```text
+╭──── Result: write-code-count ─────╮
+│  0 / 100 pts                      │
+│  ░░░░░░░░░░░░░░░░░░░░  0/8 tests  │
+╰───────────────────────────────────╯
+```
+
+0 out of 8: this is the expected result. The challenge is waiting for you,
+untouched.
+
+## 🎯 The challenge
+
+Your turn, on your own this time: see the index shift on a list of services,
+migrate without destroying anything, and pick for each resource the right way
+to create several of them, or none.
+
+```bash
+dsoxlab run write-code-count
+dsoxlab challenge write-code-count
+```
