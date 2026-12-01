@@ -35,7 +35,14 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, show_json, terraform, workdir_lab
+from conftest import (
+    EtapeEnEchec,
+    exiger_workdir,
+    message,
+    show_json,
+    terraform,
+    workdir_lab,
+)
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "state-terraform-state-mv"
@@ -101,29 +108,30 @@ def _deplacements(plan: dict) -> list[dict]:
     return [c for c in plan.get("resource_changes", []) if c.get("previous_address")]
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def applied() -> Iterator[Path]:
     exiger_workdir(WORKDIR, LAB_ID)
     init = terraform("init", "-input=false", "-no-color", cwd=WORKDIR)
     if init.returncode != 0:
-        pytest.fail(
-            message(
+        yield EtapeEnEchec(message(
             en="`terraform init` failed. A leftover `???` in moved.tf?"
             f"\n{init.stderr[-1200:]}",
             fr="`terraform init` a échoué. Un `???` restant dans moved.tf ?"
             f"\n{init.stderr[-1200:]}",
-        )
-        )
+        ))
+        return
     app = terraform("apply", "-auto-approve", "-input=false", "-no-color", cwd=WORKDIR)
     if app.returncode != 0:
-        pytest.fail(
-            message(
+        yield EtapeEnEchec(message(
             en="`terraform apply` failed. Is the reconciliation finished?"
             f"\n{app.stderr[-1500:]}",
             fr="`terraform apply` a échoué. La réconciliation est-elle terminée ?"
             f"\n{app.stderr[-1500:]}",
-        )
-        )
+        ))
+        return
     # Aucun `destroy` ici. Il détruisait les ressources de l'apprenant après
     # chaque check : au suivant, l'apply les recréait avec des valeurs neuves,
     # et test_les_valeurs_dorigine_ont_survecu accusait une solution juste

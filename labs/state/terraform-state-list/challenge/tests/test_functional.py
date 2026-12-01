@@ -32,6 +32,7 @@ from pathlib import Path
 import pytest
 
 from conftest import (
+    EtapeEnEchec,
     exiger_workdir,
     message,
     output_json,
@@ -70,6 +71,9 @@ def _reponses_non_remplies() -> list[str]:
     return sorted(nom for nom, v in valeurs.items() if v in ('"???"', "0"))
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def applied() -> Iterator[Path]:
     exiger_workdir(WORKDIR, LAB_ID)
@@ -77,36 +81,33 @@ def applied() -> Iterator[Path]:
     # garde, l'état de départ passait 8 contrôles sur 14 sans aucune réponse.
     reste = _reponses_non_remplies()
     if reste:
-        pytest.fail(
-            message(
+        yield EtapeEnEchec(message(
                 en=f"reponses.auto.tfvars still holds placeholders: {', '.join(reste)}. "
                 "Fill in the five answers before checking.",
                 fr=f"reponses.auto.tfvars porte encore des placeholders : {', '.join(reste)}. "
                 "Remplissez les cinq réponses avant de valider.",
-            )
-        )
+            ))
+        return
     init = terraform("init", "-input=false", "-no-color", cwd=WORKDIR)
     if init.returncode != 0:
-        pytest.fail(
-            message(
+        yield EtapeEnEchec(message(
             en="`terraform init` failed. A leftover `???` in "
             f"reponses.auto.tfvars?\n{init.stderr[-1200:]}",
             fr="`terraform init` a échoué. Un `???` restant dans "
             f"reponses.auto.tfvars ?\n{init.stderr[-1200:]}",
-        )
-        )
+        ))
+        return
     app = terraform("apply", "-auto-approve", "-input=false", "-no-color", cwd=WORKDIR)
     if app.returncode != 0:
-        pytest.fail(
-            message(
+        yield EtapeEnEchec(message(
             en="`terraform apply` failed. The five answers must be "
             "valid values (four strings and one number)."
             f"\n{app.stderr[-1500:]}",
             fr="`terraform apply` a échoué. Les cinq réponses doivent être des "
             "valeurs valides (quatre chaînes et un nombre)."
             f"\n{app.stderr[-1500:]}",
-        )
-        )
+        ))
+        return
     yield WORKDIR
     terraform("destroy", "-auto-approve", "-input=false", "-no-color", cwd=WORKDIR)
 
@@ -114,6 +115,8 @@ def applied() -> Iterator[Path]:
 @pytest.fixture(scope="module")
 def verite(applied: Path) -> dict:
     """La table de verite, reconstruite depuis le JSON du state."""
+    if isinstance(applied, EtapeEnEchec):
+        return applied
     instances = _instances(applied)
     sorties = {nom: bloc["value"] for nom, bloc in output_json(applied).items()}
     return {

@@ -20,6 +20,7 @@ from pathlib import Path
 import pytest
 
 from conftest import (
+    EtapeEnEchec,
     exiger_workdir,
     message,
     output_json,
@@ -43,12 +44,15 @@ REGISTRE_OPENTOFU = "registry.opentofu.org"
 SECOND_OUTIL = "tofu"
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def prepared() -> Path:
     exiger_workdir(WORKDIR, LAB_ID)
     init = terraform("init", "-input=false", "-no-color", cwd=WORKDIR)
     if init.returncode != 0:
-        pytest.fail(message(
+        return EtapeEnEchec(message(
             en=f"`terraform init` failed.\n{init.stderr[-1200:]}",
             fr=f"`terraform init` a échoué.\n{init.stderr[-1200:]}",
         ))
@@ -71,26 +75,27 @@ def verrou_regenere(prepared: Path, tmp_path_factory) -> Path:
     La reconstruction re-résout depuis SA configuration : sans déclaration, le
     verrou revient sans contrainte, et la mesure garde tout son sens.
     """
+    if isinstance(prepared, EtapeEnEchec):
+        return prepared
     copie = tmp_path_factory.mktemp("verrou") / "work"
     shutil.copytree(prepared, copie)
     (copie / ".terraform.lock.hcl").unlink(missing_ok=True)
     init = terraform("init", "-input=false", "-no-color", cwd=copie)
     if init.returncode != 0:
-        pytest.fail(
-            message(
+        return EtapeEnEchec(message(
             en=f"Rebuilding the lock failed.\n{init.stderr[-1200:]}",
             fr=f"La reconstruction du verrou a échoué.\n{init.stderr[-1200:]}",
-        )
-        )
+        ))
     return copie
 
 
 @pytest.fixture(scope="module")
 def applied(prepared: Path) -> Path:
+    if isinstance(prepared, EtapeEnEchec):
+        return prepared
     app = terraform("apply", "-auto-approve", "-input=false", "-no-color", cwd=prepared)
     if app.returncode != 0:
-        pytest.fail(
-            message(
+        return EtapeEnEchec(message(
             en="`terraform apply` failed.\n\nIf the message mentions \"Provider "
             "configuration not present\", it is because the provider named by "
             "alias in main.tf is not configured yet: that is the whole "
@@ -99,8 +104,7 @@ def applied(prepared: Path) -> Path:
             "configuration not present », c'est que le provider désigné par "
             "alias dans main.tf n'est pas encore configuré : c'est tout le "
             f"travail du lab.\n{app.stderr[-1500:]}",
-        )
-        )
+        ))
     return prepared
 
 
@@ -294,6 +298,8 @@ def copie_pour_le_second_outil(applied: Path, tmp_path_factory) -> Path:
     Le faire dans le répertoire de l'apprenant rendrait son `terraform` inutile
     jusqu'à un `init -upgrade`. Un test ne casse pas ce qu'il mesure.
     """
+    if isinstance(applied, EtapeEnEchec):
+        return applied
     if not outil_second_present():
         pytest.skip(
             f"{SECOND_OUTIL} n'est pas installé : la démonstration croisée est "

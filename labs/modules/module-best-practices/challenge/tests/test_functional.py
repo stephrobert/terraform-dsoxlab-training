@@ -23,7 +23,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, terraform, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, terraform, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "modules-module-best-practices"
@@ -37,7 +37,7 @@ REPERTOIRE = "sorties"
 def _projet(racine: Path) -> Path:
     chemin = racine / PROJET
     if not chemin.is_dir():
-        pytest.fail(message(
+        raise EtapeEnEchec(message(
             en=f"The {PROJET}/ directory is missing from challenge/work.",
             fr=f"Le répertoire {PROJET}/ est absent de challenge/work.",
         ))
@@ -49,16 +49,14 @@ def _plan_json(racine: Path) -> dict:
     plan = terraform("plan", "-input=false", "-no-color", "-out=analyse.tfplan",
                      cwd=projet)
     if plan.returncode != 0:
-        pytest.fail(
-            message(
+        raise EtapeEnEchec(message(
             en=f"`terraform plan` failed in {PROJET}. A leftover `???`, a "
             "missing `providers`, or a module still configuring its own "
             f"provider?\n{plan.stderr[-1100:]}",
             fr=f"`terraform plan` a échoué dans {PROJET}. Un `???` restant, un "
             "`providers` manquant, ou un module qui configure encore son "
             f"provider ?\n{plan.stderr[-1100:]}",
-        )
-        )
+        ))
     montre = terraform("show", "-json", "analyse.tfplan", cwd=projet)
     montre.check_returncode()
     return json.loads(montre.stdout)
@@ -70,24 +68,35 @@ def _etat_json(racine: Path) -> dict:
     return json.loads(montre.stdout)
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def racine() -> Iterator[Path]:
-    exiger_workdir(WORKDIR, LAB_ID)
-    projet = _projet(WORKDIR)
-    init = terraform("init", "-input=false", "-no-color", cwd=projet)
-    if init.returncode != 0:
-        pytest.fail(
-            message(
-            en=f"`terraform init` failed in {PROJET}.\n{init.stderr[-1100:]}",
-            fr=f"`terraform init` a échoué dans {PROJET}.\n{init.stderr[-1100:]}",
-        )
-        )
-    yield WORKDIR
+    try:
+        exiger_workdir(WORKDIR, LAB_ID)
+        projet = _projet(WORKDIR)
+        init = terraform("init", "-input=false", "-no-color", cwd=projet)
+        if init.returncode != 0:
+            yield EtapeEnEchec(message(
+                en=f"`terraform init` failed in {PROJET}.\n{init.stderr[-1100:]}",
+                fr=f"`terraform init` a échoué dans {PROJET}.\n{init.stderr[-1100:]}",
+            ))
+            return
+        yield WORKDIR
+    except EtapeEnEchec as echec:
+        yield echec
+        return
 
 
 @pytest.fixture(scope="module")
 def plan(racine: Path) -> dict:
-    return _plan_json(racine)
+    if isinstance(racine, EtapeEnEchec):
+        return racine
+    try:
+        return _plan_json(racine)
+    except EtapeEnEchec as echec:
+        return echec
 
 
 # --------------------------------------------------------------------------

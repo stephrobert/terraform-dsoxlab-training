@@ -27,7 +27,14 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, show_json, terraform, workdir_lab
+from conftest import (
+    EtapeEnEchec,
+    exiger_workdir,
+    message,
+    show_json,
+    terraform,
+    workdir_lab,
+)
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "modules-module-structure"
@@ -45,30 +52,31 @@ FICHIERS_ATTENDUS = [
 ENVIRONNEMENTS = {"dev", "prod"}
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def applique() -> Iterator[Path]:
     exiger_workdir(WORKDIR, LAB_ID)
     init = terraform("init", "-input=false", "-no-color", cwd=WORKDIR)
     if init.returncode != 0:
-        pytest.fail(
-            message(
+        yield EtapeEnEchec(message(
             en="`terraform init` failed. A leftover `???` in the configuration, "
             "or a block declared twice after splitting `tout.tf`?"
             f"\n{init.stderr[-1200:]}",
             fr="`terraform init` a échoué. Un `???` restant dans la configuration, "
             "ou un bloc déclaré deux fois après l'éclatement de `tout.tf` ?"
             f"\n{init.stderr[-1200:]}",
-        )
-        )
+        ))
+        return
     if "values" not in show_json(WORKDIR):
-        pytest.fail(
-            message(
+        yield EtapeEnEchec(message(
             en="The state is empty: the configuration was never applied. "
             "Run `terraform apply` once the refactoring is finished.",
             fr="Le state est vide : la configuration n'a jamais été appliquée. "
             "Lancez `terraform apply` une fois le refactoring terminé.",
-        )
-        )
+        ))
+        return
     yield WORKDIR
 
 
