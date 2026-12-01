@@ -27,7 +27,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "aws-backend-s3-remote-state"
@@ -170,110 +170,115 @@ def _exiger_floci() -> None:
         "service s'arrête quand vous la quittez.",
     )
     if os.environ.get("LAB_WORKDIR"):
-        pytest.fail(explication)
+        raise EtapeEnEchec(explication)
     pytest.skip(explication)
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def travail() -> Iterator[Path]:
-    exiger_workdir(WORKDIR, LAB_ID)
-    _exiger_floci()
+    try:
+        exiger_workdir(WORKDIR, LAB_ID)
+        _exiger_floci()
 
-    # La sonde est REESSAYEE : un emulateur conteneurise refuse parfois une
-    # requete isolee alors qu'il est sain, notamment quand plusieurs rejeux
-    # s'enchainent. Mesure a l'appui : une meme suite echouait en 1,5 s sur
-    # cette seule ligne, puis passait en 19 s quelques secondes plus tard,
-    # bucket intact et conteneur `healthy`. Un test qui tombe pour cela mesure
-    # sa propre impatience, pas le travail de l'apprenant.
-    sonde = None
-    for _tentative in range(6):
-        sonde = _aws("s3", "ls")
-        if sonde.returncode == 0:
-            break
-        time.sleep(2)
-    if sonde is None or sonde.returncode != 0:
-        pytest.fail(
-            message(
-            en=f"The S3 emulator does not answer on {ENDPOINT} after 6 attempts. "
-            "The lab declares it under `runtime.services`: `dsoxlab run` and "
-            "`dsoxlab check` start it on their own.\n"
-            f"{sonde.stderr[-400:] if sonde else ''}",
-            fr=f"L'émulateur S3 ne répond pas sur {ENDPOINT} après 6 tentatives. "
-            "Le lab le déclare en `runtime.services` : `dsoxlab run` et "
-            "`dsoxlab check` le démarrent tout seuls.\n"
-            f"{sonde.stderr[-400:] if sonde else ''}",
-        )
-        )
+        # La sonde est REESSAYEE : un emulateur conteneurise refuse parfois une
+        # requete isolee alors qu'il est sain, notamment quand plusieurs rejeux
+        # s'enchainent. Mesure a l'appui : une meme suite echouait en 1,5 s sur
+        # cette seule ligne, puis passait en 19 s quelques secondes plus tard,
+        # bucket intact et conteneur `healthy`. Un test qui tombe pour cela mesure
+        # sa propre impatience, pas le travail de l'apprenant.
+        sonde = None
+        for _tentative in range(6):
+            sonde = _aws("s3", "ls")
+            if sonde.returncode == 0:
+                break
+            time.sleep(2)
+        if sonde is None or sonde.returncode != 0:
+            yield EtapeEnEchec(message(
+                en=f"The S3 emulator does not answer on {ENDPOINT} after 6 attempts. "
+                "The lab declares it under `runtime.services`: `dsoxlab run` and "
+                "`dsoxlab check` start it on their own.\n"
+                f"{sonde.stderr[-400:] if sonde else ''}",
+                fr=f"L'émulateur S3 ne répond pas sur {ENDPOINT} après 6 tentatives. "
+                "Le lab le déclare en `runtime.services` : `dsoxlab run` et "
+                "`dsoxlab check` le démarrent tout seuls.\n"
+                f"{sonde.stderr[-400:] if sonde else ''}",
+            ))
+            return
 
-    # L'ordre compte, et il n'est pas negociable : le backend du producer VIT
-    # dans le bucket que le bootstrap cree. Initialiser le producer avant
-    # d'avoir applique le bootstrap echoue donc sur un emulateur neuf, avec
-    # « Failed to get existing workspaces: S3 bucket does not exist ». C'est
-    # pourquoi init et apply sont traites stack par stack, dans l'ordre des
-    # dependances, et non en deux boucles separees.
-    #
-    # Aucun etat n'est fige dans la solution de reference, et c'est delibere.
-    #
-    # Deux raisons, toutes deux constatees. D'abord le consumer LIT un state
-    # distant, donc partage : sa valeur n'est juste qu'au moment de son propre
-    # apply, et une re-application du producer regenere `random_pet` en amont,
-    # ce qui perime son etat. Ensuite un rejeu peut partir d'un emulateur NEUF,
-    # car recreer son conteneur vide son contenu et le bucket disparait avec
-    # lui ; un etat fige affirmerait alors l'existence d'un bucket absent.
-    #
-    # On applique donc chaque stack UNIQUEMENT quand elle ne porte aucune
-    # ressource, dans l'ordre de leurs dependances. Pour l'apprenant, qui a
-    # applique lui-meme, les etats existent : rien n'est joue a sa place, et
-    # une stack jamais appliquee continue de faire echouer les tests qui la
-    # verifient.
-    # Le bootstrap cree une ressource PARTAGEE par tous les rejeux : le bucket.
-    # Son idempotence se juge donc sur l'API de l'emulateur, jamais sur un etat
-    # local. Le reappliquer alors que le bucket existe deja rendrait
-    # `BucketAlreadyOwnedByYou` (HTTP 409), constate en rejouant deux fois de
-    # suite dans deux repertoires differents.
-    a_faire = ["producer", "consumer"]
-    if _aws("s3api", "head-bucket", "--bucket", BUCKET).returncode != 0:
-        a_faire.insert(0, "bootstrap")
+        # L'ordre compte, et il n'est pas negociable : le backend du producer VIT
+        # dans le bucket que le bootstrap cree. Initialiser le producer avant
+        # d'avoir applique le bootstrap echoue donc sur un emulateur neuf, avec
+        # « Failed to get existing workspaces: S3 bucket does not exist ». C'est
+        # pourquoi init et apply sont traites stack par stack, dans l'ordre des
+        # dependances, et non en deux boucles separees.
+        #
+        # Aucun etat n'est fige dans la solution de reference, et c'est delibere.
+        #
+        # Deux raisons, toutes deux constatees. D'abord le consumer LIT un state
+        # distant, donc partage : sa valeur n'est juste qu'au moment de son propre
+        # apply, et une re-application du producer regenere `random_pet` en amont,
+        # ce qui perime son etat. Ensuite un rejeu peut partir d'un emulateur NEUF,
+        # car recreer son conteneur vide son contenu et le bucket disparait avec
+        # lui ; un etat fige affirmerait alors l'existence d'un bucket absent.
+        #
+        # On applique donc chaque stack UNIQUEMENT quand elle ne porte aucune
+        # ressource, dans l'ordre de leurs dependances. Pour l'apprenant, qui a
+        # applique lui-meme, les etats existent : rien n'est joue a sa place, et
+        # une stack jamais appliquee continue de faire echouer les tests qui la
+        # verifient.
+        # Le bootstrap cree une ressource PARTAGEE par tous les rejeux : le bucket.
+        # Son idempotence se juge donc sur l'API de l'emulateur, jamais sur un etat
+        # local. Le reappliquer alors que le bucket existe deja rendrait
+        # `BucketAlreadyOwnedByYou` (HTTP 409), constate en rejouant deux fois de
+        # suite dans deux repertoires differents.
+        a_faire = ["producer", "consumer"]
+        if _aws("s3api", "head-bucket", "--bucket", BUCKET).returncode != 0:
+            a_faire.insert(0, "bootstrap")
 
-    for nom in a_faire:
-        stack = WORKDIR / nom
-        if not stack.is_dir() or _porte_des_ressources(stack):
-            continue
-        # Une stack appliquee a neuf a besoin d'un `init` a jour : le fichier de
-        # verrouillage livre avec les fixtures peut ne pas selectionner tous les
-        # providers de la solution, et l'apply rendrait alors « Inconsistent
-        # dependency lock file ». L'init est idempotent, il ne coute rien ici.
-        _tf("init", "-input=false", "-no-color", cwd=stack)
-        applique = _tf("apply", "-auto-approve", "-input=false", "-no-color",
-                       cwd=stack)
-        if applique.returncode != 0:
-            pytest.fail(
-                message(
-                en=f"`terraform apply` fails in {nom}/ although that stack carried "
-                f"no resource.\n{applique.stderr[-800:]}",
-                fr=f"`terraform apply` échoue dans {nom}/ alors que cette stack ne "
-                f"portait aucune ressource.\n{applique.stderr[-800:]}",
-            )
-            )
+        for nom in a_faire:
+            stack = WORKDIR / nom
+            if not stack.is_dir() or _porte_des_ressources(stack):
+                continue
+            # Une stack appliquee a neuf a besoin d'un `init` a jour : le fichier de
+            # verrouillage livre avec les fixtures peut ne pas selectionner tous les
+            # providers de la solution, et l'apply rendrait alors « Inconsistent
+            # dependency lock file ». L'init est idempotent, il ne coute rien ici.
+            _tf("init", "-input=false", "-no-color", cwd=stack)
+            applique = _tf("apply", "-auto-approve", "-input=false", "-no-color",
+                           cwd=stack)
+            if applique.returncode != 0:
+                yield EtapeEnEchec(message(
+                    en=f"`terraform apply` fails in {nom}/ although that stack carried "
+                    f"no resource.\n{applique.stderr[-800:]}",
+                    fr=f"`terraform apply` échoue dans {nom}/ alors que cette stack ne "
+                    f"portait aucune ressource.\n{applique.stderr[-800:]}",
+                ))
+                return
 
-    yield WORKDIR
+        yield WORKDIR
 
-    # Teardown : detruire PENDANT que l'emulateur repond encore.
-    #
-    # Floci lance un conteneur Docker par instance EC2, et ces conteneurs
-    # survivent a son propre arret. Sans ce destroy, chaque execution de la
-    # suite en abandonne quelques-uns, indefiniment.
-    #
-    # Volontairement tolerant : une configuration d'apprenant incomplete fera
-    # echouer le destroy, et ce n'est pas au teardown de faire echouer la suite.
-    #
-    # L'ORDRE compte, et il n'est pas negociable : le `consumer` lit l'etat
-    # distant du `producer` par une data source. Detruire le producer d'abord
-    # lui retirerait ce qu'il lit, et le destroy du consumer echouerait sur une
-    # lecture impossible.
-    for nom in ("consumer", "producer"):
-        stack = WORKDIR / nom
-        if stack.is_dir():
-            _tf("destroy", "-auto-approve", "-input=false", "-no-color", cwd=stack)
+        # Teardown : detruire PENDANT que l'emulateur repond encore.
+        #
+        # Floci lance un conteneur Docker par instance EC2, et ces conteneurs
+        # survivent a son propre arret. Sans ce destroy, chaque execution de la
+        # suite en abandonne quelques-uns, indefiniment.
+        #
+        # Volontairement tolerant : une configuration d'apprenant incomplete fera
+        # echouer le destroy, et ce n'est pas au teardown de faire echouer la suite.
+        #
+        # L'ORDRE compte, et il n'est pas negociable : le `consumer` lit l'etat
+        # distant du `producer` par une data source. Detruire le producer d'abord
+        # lui retirerait ce qu'il lit, et le destroy du consumer echouerait sur une
+        # lecture impossible.
+        for nom in ("consumer", "producer"):
+            stack = WORKDIR / nom
+            if stack.is_dir():
+                _tf("destroy", "-auto-approve", "-input=false", "-no-color", cwd=stack)
+    except EtapeEnEchec as echec:
+        yield echec
+        return
 
 
 # ── 1. Le bucket de state ───────────────────────────────────────────────────

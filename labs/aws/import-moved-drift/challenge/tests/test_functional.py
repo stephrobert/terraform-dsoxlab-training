@@ -25,7 +25,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "aws-import-moved-drift"
@@ -70,7 +70,7 @@ def _exiger_floci() -> None:
             "`dsoxlab check` DEPUIS cette session.",
     )
     if os.environ.get("LAB_WORKDIR"):
-        pytest.fail(explication)
+        raise EtapeEnEchec(explication)
     pytest.skip(explication)
 
 
@@ -94,11 +94,18 @@ def _aws(*args: str) -> dict:
     return json.loads(proc.stdout or "{}")
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module", autouse=True)
 def joue() -> Iterator[None]:
-    exiger_workdir(WORKDIR, LAB_ID)
-    _exiger_floci()
-    yield
+    try:
+        exiger_workdir(WORKDIR, LAB_ID)
+        _exiger_floci()
+        yield
+    except EtapeEnEchec as echec:
+        yield echec
+        return
     # L'instance heritee n'appartient PAS a ce lab : elle preexistait. On ne la
     # detruit donc pas ici, `dsoxlab clean` s'en charge avec le service.
 

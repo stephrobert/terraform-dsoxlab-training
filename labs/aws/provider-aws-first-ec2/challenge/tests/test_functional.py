@@ -31,7 +31,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "aws-provider-aws-first-ec2"
@@ -128,9 +128,12 @@ def _exiger_floci() -> None:
             "service s'arrête quand vous la quittez.",
     )
     if os.environ.get("LAB_WORKDIR"):
-        pytest.fail(explication)
+        raise EtapeEnEchec(explication)
     pytest.skip(explication)
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module", autouse=True)
 def applique() -> Iterator[None]:
     """Initialise et applique une fois pour tout le module.
@@ -139,45 +142,47 @@ def applique() -> Iterator[None]:
     Le message doit donc porter la sortie de Terraform, sinon l'apprenant lit
     « erreur de fixture » la ou il a laisse un `???`.
     """
-    exiger_workdir(WORKDIR, LAB_ID)
-    _exiger_floci()
-    _HOME_NU.mkdir(parents=True, exist_ok=True)
+    try:
+        exiger_workdir(WORKDIR, LAB_ID)
+        _exiger_floci()
+        _HOME_NU.mkdir(parents=True, exist_ok=True)
 
-    init = _tf("init", "-input=false", "-no-color")
-    if init.returncode != 0:
-        pytest.fail(
-            message(
-            en="`terraform init` failed. Is the provider's `source` or `version` "
-            f"still set to `???`?\n{(init.stderr or init.stdout).strip()[:1500]}",
-            fr="`terraform init` a échoué. Le `source` ou la `version` du provider "
-            f"est-il encore à `???` ?\n{(init.stderr or init.stdout).strip()[:1500]}",
-        )
-        )
+        init = _tf("init", "-input=false", "-no-color")
+        if init.returncode != 0:
+            yield EtapeEnEchec(message(
+                en="`terraform init` failed. Is the provider's `source` or `version` "
+                f"still set to `???`?\n{(init.stderr or init.stdout).strip()[:1500]}",
+                fr="`terraform init` a échoué. Le `source` ou la `version` du provider "
+                f"est-il encore à `???` ?\n{(init.stderr or init.stdout).strip()[:1500]}",
+            ))
+            return
 
-    app = _tf("apply", "-auto-approve", "-input=false", "-no-color")
-    if app.returncode != 0:
-        pytest.fail(
-            message(
-            en="`terraform apply` failed. Incomplete provider configuration "
-            "(credentials, endpoints, skip_*) or outputs still set to `???`?\n"
-            f"{(app.stderr or app.stdout).strip()[:1500]}",
-            fr="`terraform apply` a échoué. Configuration du provider incomplète "
-            "(identifiants, endpoints, skip_*) ou outputs encore à `???` ?\n"
-            f"{(app.stderr or app.stdout).strip()[:1500]}",
-        )
-        )
+        app = _tf("apply", "-auto-approve", "-input=false", "-no-color")
+        if app.returncode != 0:
+            yield EtapeEnEchec(message(
+                en="`terraform apply` failed. Incomplete provider configuration "
+                "(credentials, endpoints, skip_*) or outputs still set to `???`?\n"
+                f"{(app.stderr or app.stdout).strip()[:1500]}",
+                fr="`terraform apply` a échoué. Configuration du provider incomplète "
+                "(identifiants, endpoints, skip_*) ou outputs encore à `???` ?\n"
+                f"{(app.stderr or app.stdout).strip()[:1500]}",
+            ))
+            return
 
-    yield
+        yield
 
-    # Teardown : detruire PENDANT que l'emulateur repond encore.
-    #
-    # Floci lance un conteneur Docker par instance EC2, et ces conteneurs
-    # survivent a son propre arret. Sans ce destroy, chaque execution de la
-    # suite en abandonne quelques-uns, indefiniment.
-    #
-    # Volontairement tolerant : une configuration d'apprenant incomplete fera
-    # echouer le destroy, et ce n'est pas au teardown de faire echouer la suite.
-    _tf("destroy", "-auto-approve", "-input=false", "-no-color")
+        # Teardown : detruire PENDANT que l'emulateur repond encore.
+        #
+        # Floci lance un conteneur Docker par instance EC2, et ces conteneurs
+        # survivent a son propre arret. Sans ce destroy, chaque execution de la
+        # suite en abandonne quelques-uns, indefiniment.
+        #
+        # Volontairement tolerant : une configuration d'apprenant incomplete fera
+        # echouer le destroy, et ce n'est pas au teardown de faire echouer la suite.
+        _tf("destroy", "-auto-approve", "-input=false", "-no-color")
+    except EtapeEnEchec as echec:
+        yield echec
+        return
 
 
 def _plan_json() -> dict:

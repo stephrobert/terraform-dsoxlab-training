@@ -26,7 +26,7 @@ import subprocess
 
 import pytest
 
-from conftest import exiger_workdir, message, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "aws-launch-template-autoscaling"
@@ -43,6 +43,9 @@ def _tf(*args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def plan() -> dict:
     """Le plan, ecrit en binaire puis relu en JSON par l'outil.
@@ -55,7 +58,7 @@ def plan() -> dict:
 
     init = _tf("init", "-input=false", "-no-color")
     if init.returncode != 0:
-        pytest.fail(message(
+        return EtapeEnEchec(message(
             en=f"`terraform init` failed:\n{init.stderr[-1200:]}",
             fr=f"`terraform init` a échoué :\n{init.stderr[-1200:]}",
         ))
@@ -64,18 +67,16 @@ def plan() -> dict:
         "plan", "-refresh=false", "-input=false", "-no-color", "-out=verification.tfplan"
     )
     if produit.returncode != 0:
-        pytest.fail(
-            message(
+        return EtapeEnEchec(message(
             en="`terraform plan` failed. Are there leftover `???`?\n"
             f"{(produit.stderr or produit.stdout)[-1800:]}",
             fr="`terraform plan` a échoué. Des `???` subsistent-ils ?\n"
             f"{(produit.stderr or produit.stdout)[-1800:]}",
-        )
-        )
+        ))
 
     montre = _tf("show", "-json", "verification.tfplan")
     if montre.returncode != 0:
-        pytest.fail(message(
+        return EtapeEnEchec(message(
             en=f"`show -json` of the plan failed:\n{montre.stderr[-800:]}",
             fr=f"`show -json` du plan a échoué :\n{montre.stderr[-800:]}",
         ))

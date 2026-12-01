@@ -31,7 +31,8 @@ changements du catalogue, et l'unité qui compte est le lab.
   `write-code-*`, les six labs `environments-*`, les neuf labs
   `hcp-terraform-*`, `getting-started-providers-resources-data-sources` et
   `getting-started-terraform-project-structure`, et les sept épreuves de
-  certification (`certifications-*`). Les 12 autres labs concernés
+  certification (`certifications-*`) et les six labs `aws-*`. Les 6 autres
+  labs concernés
   sont listés dans `tests/test_etape_en_echec_nommee.py`, qui refuse toute
   nouvelle fixture appelant `pytest.fail` **ou contenant un `assert`** (un
   assert qui échoue dans une fixture est la même erreur de préparation), et
