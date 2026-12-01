@@ -15,7 +15,14 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, show_json, terraform, workdir_lab
+from conftest import (
+    EtapeEnEchec,
+    exiger_workdir,
+    message,
+    show_json,
+    terraform,
+    workdir_lab,
+)
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "write-code-conditionals"
@@ -28,19 +35,21 @@ def plan(*args: str) -> int:
     return terraform("plan", "-input=false", "-no-color", *args, cwd=WORKDIR).returncode
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def applied() -> Path:
     exiger_workdir(WORKDIR, LAB_ID)
     init = terraform("init", "-input=false", "-no-color", cwd=WORKDIR)
     if init.returncode != 0:
-        pytest.fail(message(
+        return EtapeEnEchec(message(
             en=f"`terraform init` failed.\n{init.stderr[-1200:]}",
             fr=f"`terraform init` a échoué.\n{init.stderr[-1200:]}",
         ))
     app = terraform("apply", "-auto-approve", "-input=false", "-no-color", *PROD, cwd=WORKDIR)
     if app.returncode != 0:
-        pytest.fail(
-            message(
+        return EtapeEnEchec(message(
             en="`terraform apply` in prod failed: the configuration still has "
             "incomplete expressions, or a blocking mechanism was "
             "placed where it should not be.\n"
@@ -49,14 +58,15 @@ def applied() -> Path:
             "encore des expressions incomplètes, ou un mécanisme bloquant a été "
             "placé là où il ne fallait pas.\n"
             f"{app.stderr[-1200:]}",
-        )
-        )
+        ))
     return WORKDIR
 
 
 @pytest.fixture(scope="module")
 def controles(applied: Path) -> dict[str, dict]:
     """Le tableau `checks`, indexé par adresse affichable."""
+    if isinstance(applied, EtapeEnEchec):
+        return applied
     return {
         c["address"].get("to_display", ""): c
         for c in show_json(applied).get("checks", [])

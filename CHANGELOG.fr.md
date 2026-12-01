@@ -13,6 +13,28 @@ changements du catalogue, et l'unité qui compte est le lab.
 
 ### Corrigé
 
+- Une étape que Terraform refuse (`init`, `plan`, `apply`, `show`) fait
+  désormais échouer les tests qui en dépendent, avec le message qui la nomme.
+  Elle arrêtait la fixture, et dsoxlab affichait alors tous les critères du lab
+  « non évalués » : un apprenant dont la configuration avait une faute voyait un
+  lab bloqué. Le patron vit dans `conftest.py` (`EtapeEnEchec`) : la fixture
+  renvoie l'échec au lieu de le lever. Labs repris à ce jour :
+  `modules-create-modules`, `modules-module-anti-patterns`,
+  `modules-test-module`, `getting-started-terraform-overview`,
+  `getting-started-install-terraform`, `write-code-conditionals`,
+  `write-code-count`, `write-code-expressions`, `state-understand-state`,
+  `environments-organize-terraform-repo`,
+  `write-code-sensitive-data-vault-secrets`, les cinq autres labs
+  `modules-*`, les huit labs `state-*`, `getting-started-cli-terraform`,
+  `getting-started-declarative-vs-imperative` et
+  `getting-started-terraform-vs-opentofu`. Les 41 autres labs concernés sont
+  listés dans `tests/test_etape_en_echec_nommee.py`, qui refuse
+  toute nouvelle fixture appelant `pytest.fail` et joue chaque lab repris
+  contre un faux `terraform` qui refuse tout : aucune erreur admise.
+- `modules-module-anti-patterns` : au point de départ, deux tests
+  affichaient un `'module_calls'` brut (un `KeyError`) au lieu d'un message.
+  Ils disent désormais que le projet n'appelle encore aucun module.
+
 - `state-backends` : une solution juste passait le premier `dsoxlab check`,
   puis bloquait tous les suivants. Le test renommait `backend.tf` dans
   `challenge/work` et migrait sur place : l'`init` suivant tombait sur

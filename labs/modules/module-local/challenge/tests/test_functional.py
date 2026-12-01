@@ -29,7 +29,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, terraform, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, terraform, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "modules-module-local"
@@ -59,6 +59,9 @@ def _outputs(projet: Path) -> dict:
     return json.loads(sortie.stdout)
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def racine() -> Iterator[Path]:
     exiger_workdir(WORKDIR, LAB_ID)
@@ -66,16 +69,15 @@ def racine() -> Iterator[Path]:
         chemin = WORKDIR / projet
         init = terraform("init", "-input=false", "-no-color", cwd=chemin)
         if init.returncode != 0:
-            pytest.fail(
-                message(
+            yield EtapeEnEchec(message(
                 en=f"`terraform init` failed in {projet}. A leftover `???`, or "
                 "an argument that has no place on a local source?"
                 f"\n{init.stderr[-1100:]}",
                 fr=f"`terraform init` a échoué dans {projet}. Un `???` restant, ou "
                 "un argument qui n'a pas sa place sur une source locale ?"
                 f"\n{init.stderr[-1100:]}",
-            )
-            )
+            ))
+            return
     yield WORKDIR
 
 

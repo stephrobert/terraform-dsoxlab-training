@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, terraform, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, terraform, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "getting-started-install-terraform"
@@ -40,39 +40,40 @@ BLOC_VERROU = re.compile(r'provider\s+"([^"]+)"\s*\{(.*?)\n\}', re.DOTALL)
 PLATEFORMES_MINIMUM = 2
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def prepared() -> Path:
     """`terraform init`, sans `-upgrade` : le verrou doit faire autorite."""
     exiger_workdir(WORKDIR, LAB_ID)
     init = terraform("init", "-input=false", "-no-color", cwd=WORKDIR)
     if init.returncode != 0:
-        pytest.fail(
-            message(
+        return EtapeEnEchec(message(
             en="`terraform init` failed in challenge/work. Does the "
             "`terraform {}` block declare its `required_providers`?\n"
             f"{init.stderr[-1200:]}",
             fr="`terraform init` a échoué dans challenge/work. Le bloc "
             "`terraform {}` déclare-t-il bien ses `required_providers` ?\n"
             f"{init.stderr[-1200:]}",
-        )
-        )
+        ))
     return WORKDIR
 
 
 @pytest.fixture(scope="module")
 def applied(prepared: Path) -> Path:
+    if isinstance(prepared, EtapeEnEchec):
+        return prepared
     app = terraform(
         "apply", "-auto-approve", "-input=false", "-no-color", cwd=prepared
     )
     if app.returncode != 0:
-        pytest.fail(
-            message(
+        return EtapeEnEchec(message(
             en="`terraform apply` failed: the configuration does not converge.\n"
             f"{app.stderr[-1500:]}",
             fr="`terraform apply` a échoué : la configuration ne converge pas.\n"
             f"{app.stderr[-1500:]}",
-        )
-        )
+        ))
     return prepared
 
 

@@ -24,7 +24,14 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, show_json, terraform, workdir_lab
+from conftest import (
+    EtapeEnEchec,
+    exiger_workdir,
+    message,
+    show_json,
+    terraform,
+    workdir_lab,
+)
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "state-terraform-state-rm"
@@ -67,30 +74,31 @@ def _sans_le_bloc(contenu: str, nom: str) -> str:
     return contenu[:debut] + contenu[fin:]
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def applied() -> Iterator[Path]:
     exiger_workdir(WORKDIR, LAB_ID)
     init = terraform("init", "-input=false", "-no-color", cwd=WORKDIR)
     if init.returncode != 0:
-        pytest.fail(
-            message(
+        yield EtapeEnEchec(message(
             en="`terraform init` failed. A leftover `???` in the `removed` block "
             f"you uncommented?\n{init.stderr[-1200:]}",
             fr="`terraform init` a échoué. Un `???` restant dans le bloc `removed` "
             f"que vous avez décommenté ?\n{init.stderr[-1200:]}",
-        )
-        )
+        ))
+        return
     if "values" not in show_json(WORKDIR):
-        pytest.fail(
-            message(
+        yield EtapeEnEchec(message(
             en="The state is empty: the project was never applied. Run "
             "`terraform apply` in challenge/work to lay down the starting state "
             "(four managed resources), then do both removals.",
             fr="Le state est vide : le projet n'a jamais été appliqué. Lancez "
             "`terraform apply` dans challenge/work pour poser l'état de départ "
             "(quatre ressources gérées), puis faites les deux retraits.",
-        )
-        )
+        ))
+        return
     yield WORKDIR
 
 

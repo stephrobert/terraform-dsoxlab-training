@@ -26,7 +26,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, terraform, workdir_lab
+from conftest import EtapeEnEchec, exiger_workdir, message, terraform, workdir_lab
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "environments-organize-terraform-repo"
@@ -50,7 +50,7 @@ VERSIONNE = ".terraform.lock.hcl"
 def _projet(racine: Path) -> Path:
     chemin = racine / PROJET
     if not chemin.is_dir():
-        pytest.fail(message(
+        raise EtapeEnEchec(message(
             en=f"The {PROJET}/ directory is missing from challenge/work.",
             fr=f"Le répertoire {PROJET}/ est absent de challenge/work.",
         ))
@@ -60,12 +60,10 @@ def _projet(racine: Path) -> Path:
 def _plan(dossier: Path, nom: str = "analyse.tfplan") -> dict:
     plan = terraform("plan", "-input=false", "-no-color", f"-out={nom}", cwd=dossier)
     if plan.returncode != 0:
-        pytest.fail(
-            message(
+        raise EtapeEnEchec(message(
             en=f"`terraform plan` failed in {dossier.name}.\n{plan.stderr[-1100:]}",
             fr=f"`terraform plan` a échoué dans {dossier.name}.\n{plan.stderr[-1100:]}",
-        )
-        )
+        ))
     montre = terraform("show", "-json", nom, cwd=dossier)
     montre.check_returncode()
     return json.loads(montre.stdout)
@@ -94,16 +92,24 @@ def _git(*args: str, cwd: Path) -> subprocess.CompletedProcess[str]:
     )
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def racine() -> Iterator[Path]:
-    exiger_workdir(WORKDIR, LAB_ID)
-    init = terraform("init", "-input=false", "-no-color", cwd=_projet(WORKDIR))
-    if init.returncode != 0:
-        pytest.fail(message(
-            en=f"`terraform init` failed.\n{init.stderr[-1100:]}",
-            fr=f"`terraform init` a échoué.\n{init.stderr[-1100:]}",
-        ))
-    yield WORKDIR
+    try:
+        exiger_workdir(WORKDIR, LAB_ID)
+        init = terraform("init", "-input=false", "-no-color", cwd=_projet(WORKDIR))
+        if init.returncode != 0:
+            yield EtapeEnEchec(message(
+                en=f"`terraform init` failed.\n{init.stderr[-1100:]}",
+                fr=f"`terraform init` a échoué.\n{init.stderr[-1100:]}",
+            ))
+            return
+        yield WORKDIR
+    except EtapeEnEchec as echec:
+        yield echec
+        return
 
 
 @pytest.fixture(scope="module")
@@ -114,34 +120,43 @@ def decoupe(racine: Path) -> Iterator[Path]:
     `validate` et passe `fmt`. Ces trois controles n'ont de sens qu'une fois les
     fichiers du socle en place.
     """
-    projet = _projet(racine)
-    manquants = [nom for nom in SOCLE if not (projet / nom).is_file()]
-    if manquants:
-        pytest.fail(
-            message(
-            en=f"The split did not happen, {sorted(manquants)} are missing: "
-            "comparing the plan with itself would prove nothing.",
-            fr=f"Le découpage n'a pas eu lieu, {sorted(manquants)} manquent : "
-            "comparer le plan à lui-même ne prouverait rien.",
-        )
-        )
-    yield racine
+    if isinstance(racine, EtapeEnEchec):
+        yield racine
+        return
+    try:
+        projet = _projet(racine)
+        manquants = [nom for nom in SOCLE if not (projet / nom).is_file()]
+        if manquants:
+            yield EtapeEnEchec(message(
+                en=f"The split did not happen, {sorted(manquants)} are missing: "
+                "comparing the plan with itself would prove nothing.",
+                fr=f"Le découpage n'a pas eu lieu, {sorted(manquants)} manquent : "
+                "comparer le plan à lui-même ne prouverait rien.",
+            ))
+            return
+        yield racine
+    except EtapeEnEchec as echec:
+        yield echec
+        return
 
 
 @pytest.fixture(scope="module")
 def temoin(tmp_path_factory: pytest.TempPathFactory) -> Iterator[dict]:
     """Plan de la configuration monolithique d'origine, rejouee a l'identique."""
-    copie = tmp_path_factory.mktemp("monolithe") / "projet"
-    shutil.copytree(FIXTURES, copie)
-    init = terraform("init", "-input=false", "-no-color", cwd=copie)
-    if init.returncode != 0:
-        pytest.fail(
-            message(
-            en=f"`terraform init` failed on the original fixture.\n{init.stderr[-800:]}",
-            fr=f"`terraform init` a échoué sur la fixture d'origine.\n{init.stderr[-800:]}",
-        )
-        )
-    yield _empreinte(_plan(copie))
+    try:
+        copie = tmp_path_factory.mktemp("monolithe") / "projet"
+        shutil.copytree(FIXTURES, copie)
+        init = terraform("init", "-input=false", "-no-color", cwd=copie)
+        if init.returncode != 0:
+            yield EtapeEnEchec(message(
+                en=f"`terraform init` failed on the original fixture.\n{init.stderr[-800:]}",
+                fr=f"`terraform init` a échoué sur la fixture d'origine.\n{init.stderr[-800:]}",
+            ))
+            return
+        yield _empreinte(_plan(copie))
+    except EtapeEnEchec as echec:
+        yield echec
+        return
 
 
 # --------------------------------------------------------------------------
@@ -269,16 +284,18 @@ def depot(racine: Path, tmp_path_factory: pytest.TempPathFactory) -> Iterator[Pa
     verdict que git appliquerait vraiment, motifs de negation compris. Le depot
     est cree dans une copie, le workdir n'est pas touche.
     """
+    if isinstance(racine, EtapeEnEchec):
+        yield racine
+        return
     gitignore = racine / ".gitignore"
     if not gitignore.is_file():
-        pytest.fail(
-            message(
+        yield EtapeEnEchec(message(
             en="No `.gitignore` at the root of `challenge/work`: the repository "
             "would commit the state, the working directory and the saved plans.",
             fr="Aucun `.gitignore` à la racine de `challenge/work` : le dépôt "
             "committerait l'état, le répertoire de travail et les plans enregistrés.",
-        )
-        )
+        ))
+        return
     copie = tmp_path_factory.mktemp("depot") / "travail"
     shutil.copytree(racine, copie, ignore=shutil.ignore_patterns(".git"))
     _git("init", "-q", "-b", "main", cwd=copie).check_returncode()

@@ -38,6 +38,7 @@ from pathlib import Path
 import pytest
 
 from conftest import (
+    EtapeEnEchec,
     exiger_workdir,
     message,
     output_json,
@@ -133,25 +134,28 @@ def _declare(cwd: Path, nom: str) -> object:
 # Fixtures : le test conduit lui meme l'experience
 # --------------------------------------------------------------------------
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def applied() -> Iterator[Path]:
     exiger_workdir(WORKDIR, LAB_ID)
     init = terraform("init", "-input=false", "-no-color", cwd=WORKDIR)
     if init.returncode != 0:
-        pytest.fail(
-            message(
+        yield EtapeEnEchec(message(
             en="`terraform init` failed. A leftover `???` in the backend block?"
             f"\n{init.stderr[-1200:]}",
             fr="`terraform init` a échoué. Un `???` restant dans le bloc backend ?"
             f"\n{init.stderr[-1200:]}",
-        )
-        )
+        ))
+        return
     app = terraform("apply", "-auto-approve", "-input=false", "-no-color", cwd=WORKDIR)
     if app.returncode != 0:
-        pytest.fail(message(
+        yield EtapeEnEchec(message(
             en=f"`terraform apply` failed.\n{app.stderr[-1500:]}",
             fr=f"`terraform apply` a échoué.\n{app.stderr[-1500:]}",
         ))
+        return
     yield WORKDIR
     terraform("destroy", "-auto-approve", "-input=false", "-no-color", cwd=WORKDIR)
 
@@ -164,22 +168,22 @@ def mesures(applied: Path) -> dict:
     condition d'un releve honnete (sur un state inexistant, `state list` sort en
     erreur pour une raison qui n'a rien a voir avec le verrou).
     """
+    if isinstance(applied, EtapeEnEchec):
+        return applied
     cwd = applied
     debut = time.monotonic()
     proc = _apply_arriere_plan(cwd, "-replace=terraform_data.lent")
     verrou = _attendre_verrou(cwd)
     if verrou is None:
         proc.kill()
-        pytest.fail(
-            message(
+        return EtapeEnEchec(message(
             en="No lock file appeared: the apply finishes too fast "
             "for a lock to be observable. The provisioner's command must "
             f"hold the apply for at least {DUREE_MINIMALE:.0f} seconds.",
             fr="Aucun fichier de verrou n'est apparu : l'apply se termine trop vite "
             "pour qu'un verrou soit observable. La commande du provisioner doit "
             f"tenir l'apply au moins {DUREE_MINIMALE:.0f} secondes.",
-        )
-        )
+        ))
 
     chemin_relatif = verrou.relative_to(cwd).as_posix()
     contenu = json.loads(verrou.read_text(encoding="utf-8"))
@@ -201,19 +205,17 @@ def mesures(applied: Path) -> dict:
 
     if not verrou.exists():
         proc.wait(timeout=DUREE_MAXIMALE)
-        pytest.fail(
-            message(
+        return EtapeEnEchec(message(
             en="The lock was released before the measurements ended: the apply is too "
             f"short. It must hold for at least {DUREE_MINIMALE:.0f} seconds.",
             fr="Le verrou s'est libéré avant la fin des mesures : l'apply est trop "
             f"court. Il doit tenir au moins {DUREE_MINIMALE:.0f} secondes.",
-        )
-        )
+        ))
 
     proc.wait(timeout=DUREE_MAXIMALE)
     duree = time.monotonic() - debut
     if proc.returncode != 0:
-        pytest.fail(message(
+        return EtapeEnEchec(message(
             en=f"The replacement apply failed (code {proc.returncode}).",
             fr=f"L'apply de remplacement a échoué (code {proc.returncode}).",
         ))
@@ -231,12 +233,14 @@ def mesures(applied: Path) -> dict:
 @pytest.fixture(scope="module")
 def residuel(mesures: dict) -> dict:
     """Fabrique un verrou residuel par `kill -9` et mesure ce qu'il bloque."""
+    if isinstance(mesures, EtapeEnEchec):
+        return mesures
     cwd = mesures["cwd"]
     proc = _apply_arriere_plan(cwd, "-replace=terraform_data.lent")
     verrou = _attendre_verrou(cwd)
     if verrou is None:
         proc.kill()
-        pytest.fail(message(
+        return EtapeEnEchec(message(
             en="No observable lock: the apply is too short.",
             fr="Aucun verrou observable : l'apply est trop court.",
         ))

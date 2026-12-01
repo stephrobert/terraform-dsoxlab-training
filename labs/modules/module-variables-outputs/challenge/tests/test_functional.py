@@ -26,7 +26,14 @@ from pathlib import Path
 
 import pytest
 
-from conftest import exiger_workdir, message, show_json, terraform, workdir_lab
+from conftest import (
+    EtapeEnEchec,
+    exiger_workdir,
+    message,
+    show_json,
+    terraform,
+    workdir_lab,
+)
 
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "modules-module-variables-outputs"
@@ -50,28 +57,29 @@ def _outputs(cwd: Path) -> dict:
     return json.loads(sortie.stdout)
 
 
+# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
+# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
+# (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def applique() -> Iterator[Path]:
     exiger_workdir(WORKDIR, LAB_ID)
     init = terraform("init", "-input=false", "-no-color", cwd=WORKDIR)
     if init.returncode != 0:
-        pytest.fail(
-            message(
+        yield EtapeEnEchec(message(
             en="`terraform init` failed. Are there leftover `???` in the files "
             f"to complete?\n{init.stderr[-1200:]}",
             fr="`terraform init` a échoué. Des `???` restent-ils dans les fichiers "
             f"à compléter ?\n{init.stderr[-1200:]}",
-        )
-        )
+        ))
+        return
     if "values" not in show_json(WORKDIR):
-        pytest.fail(
-            message(
+        yield EtapeEnEchec(message(
             en="The state is empty: the configuration was never applied. "
             "Run `terraform apply` once the interface is written.",
             fr="Le state est vide : la configuration n'a jamais été appliquée. "
             "Lancez `terraform apply` une fois l'interface écrite.",
-        )
-        )
+        ))
+        return
     yield WORKDIR
 
 
