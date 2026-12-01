@@ -190,14 +190,19 @@ class EtapeEnEchec(Exception):
 
 @pytest.hookimpl(wrapper=True)
 def pytest_pyfunc_call(pyfuncitem: pytest.Function):
-    """Transforme un `EtapeEnEchec` reçu ou levé en échec du test, message compris."""
+    """Transforme un `EtapeEnEchec` reçu ou levé en échec du test, message compris.
+
+    Pas de `pytrace=False` : pytest n'écrirait plus la ligne `E   Failed: …`,
+    et c'est elle que dsoxlab lit pour montrer le message d'un lab ordinaire
+    (mesuré sur dsoxlab 0.11.3 : sans elle, le critère s'affiche sans cause).
+    """
     for valeur in pyfuncitem.funcargs.values():
         if isinstance(valeur, EtapeEnEchec):
-            pytest.fail(str(valeur), pytrace=False)
+            pytest.fail(str(valeur))
     try:
         return (yield)
     except EtapeEnEchec as echec:
-        pytest.fail(str(echec), pytrace=False)
+        pytest.fail(str(echec))
 
 
 # ── Rejeu de la solution de référence avant les tests (mode formateur) ───────

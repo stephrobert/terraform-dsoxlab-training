@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import ast
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -233,4 +234,10 @@ def test_un_refus_de_terraform_fait_echouer_sans_bloquer(tmp_path: Path, lab: st
     assert "FAILED " in sortie, (
         f"{lab} : aucun test n'a échoué alors que terraform refuse tout : "
         f"le banc ne mesure rien.\n{sortie[-1500:]}"
+    )
+    # dsoxlab lit le message d'un lab ordinaire sur la ligne `E   Failed: …`.
+    assert re.search(r"^E\s{2,}Failed: ", sortie, re.MULTILINE), (
+        f"{lab} : le message de l'étape refusée n'apparaît pas sur une ligne "
+        "`E   Failed:`, et dsoxlab affichera le critère sans sa cause.\n"
+        f"{sortie[-1500:]}"
     )
