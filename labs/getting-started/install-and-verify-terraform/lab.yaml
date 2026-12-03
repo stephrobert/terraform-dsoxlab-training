@@ -1,0 +1,32 @@
+---
+id: getting-started-install-and-verify-terraform
+title: Install the version a project requires, and verify it
+description: |
+  Install the exact Terraform version a project sets in `.terraform-version`,
+  with the binary method: check the signature of the checksum list, check the
+  archive against it, and do not trust the unverified archive already in the
+  folder. Then make a provider cache serve the project.
+section: getting-started
+level: l1
+difficulty: beginner
+lab_type: lab
+estimated_time: 30m
+skills:
+- terraform
+- installer
+distros:
+- debian13
+doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/installer-terraform/
+certification_tags:
+- tf-associate
+runtime:
+  type: shell
+  workdir: challenge/work
+  fixtures:
+  - .terraform-version
+  - telechargements/terraform_1.16.6_linux_amd64.zip
+  - projet/main.tf
+validation:
+  functional: true
+  security: true
+  persistence_after_reboot: false

@@ -55,6 +55,7 @@ sections:
       - getting-started/terraform-overview
       - getting-started/declarative-vs-imperative
       - getting-started/terraform-vs-opentofu
+      - getting-started/install-and-verify-terraform
       - getting-started/install-terraform
       - getting-started/cli-terraform
       - getting-started/terraform-workflow
