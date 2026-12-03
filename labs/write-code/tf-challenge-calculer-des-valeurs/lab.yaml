@@ -1,0 +1,44 @@
+---
+# Challenge du module « Écrire du code : calculer » (commande TF-LABS-1 du
+# 2026-12-03, fiche 3.4). Dernière entrée du module, après les conditions.
+# Sans guidage ni indice. Chaque test rejoue le plan avec des jeux de données
+# que l'énoncé ne donne pas (anti-recopie). Hors périmètre : expressions for,
+# count, for_each, blocs dynamic.
+id: tf-challenge-calculer-des-valeurs
+title: Compute a service's values from its data
+description: |
+  A colleague computed by hand the names, subnets, size and contact of a
+  service from its data file, and has to start over for each new service.
+  Compute them in Terraform instead: normalized names, three subnets cut from
+  the range, a size that depends on the environment, a fallback when the
+  contact is missing, and an extract produced by a provider-defined function.
+section: write-code
+level: l1
+difficulty: intermediate
+lab_type: challenge
+exam_passing_score: 70
+estimated_time: 35m
+skills:
+- terraform
+- expressions
+- functions
+- provider-functions
+- conditionals
+distros:
+- debian13
+# doc_url provisoire : la page du challenge s'écrit côté site après la
+# livraison du lab. À repointer sur https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/calculer-des-valeurs/#mettre-en-pratique
+doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/conditions-terraform/
+certification_tags:
+- tf-associate
+runtime:
+  type: shell
+  workdir: challenge/work
+  fixtures:
+  - service.auto.tfvars.json
+  - variables.tf
+  - outputs.tf
+validation:
+  functional: true
+  security: false
+  persistence_after_reboot: false

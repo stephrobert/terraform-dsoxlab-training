@@ -1,0 +1,45 @@
+---
+# Challenge du module « Découvrir Terraform » (commande TF-LABS-1 du
+# 2026-12-03, fiche 3.1). Dernière entrée du module, après le quiz. Sans
+# guidage ni indice : le README ne fait que présenter, l'énoncé décrit le
+# besoin, les sept tests notent l'état réel (codes de retour de Terraform,
+# plan JSON, state, lock file).
+#
+# `lab_type: challenge` : c'est ce qui autorise `exam_passing_score`, comme
+# les challenges de la formation Kubernetes.
+id: tf-challenge-premier-cycle-terraform
+title: Take over a first Terraform configuration and apply it
+description: |
+  A colleague left an unfinished local configuration in a single file: badly
+  formatted, one broken reference, one provider with neither source nor
+  version, and a team file to read without managing it. Split it into themed
+  files, make it valid, lock its providers and apply it, until a second plan
+  announces nothing.
+section: getting-started
+level: l1
+difficulty: beginner
+lab_type: challenge
+exam_passing_score: 70
+estimated_time: 30m
+skills:
+- terraform
+- workflow
+- providers
+- data-sources
+distros:
+- debian13
+# doc_url provisoire : la page du challenge s'écrit côté site après la
+# livraison du lab. À repointer sur https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/premier-cycle-terraform/#mettre-en-pratique
+doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/structure-projet-terraform/
+certification_tags:
+- tf-associate
+runtime:
+  type: shell
+  workdir: challenge/work
+  fixtures:
+  - main.tf
+  - equipe.txt
+validation:
+  functional: true
+  security: false
+  persistence_after_reboot: false

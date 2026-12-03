@@ -1,0 +1,9 @@
+---
+id: getting-started-install-and-verify-terraform
+title: Installer la version qu'impose un projet, et la vérifier
+description: |
+  Installez la version exacte de Terraform qu'un projet fixe dans
+  `.terraform-version`, par la méthode binaire : vérifiez la signature de la
+  liste des sommes, contrôlez l'archive avec elle, et ne faites pas confiance à
+  l'archive non vérifiée déjà présente. Puis faites servir un cache de
+  providers au projet.

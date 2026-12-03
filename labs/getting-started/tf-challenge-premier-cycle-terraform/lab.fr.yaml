@@ -1,0 +1,12 @@
+---
+id: tf-challenge-premier-cycle-terraform
+title: Reprendre une première configuration Terraform et l'appliquer
+description: |
+  Une collègue a laissé une configuration locale inachevée dans un seul
+  fichier : mal formatée, une référence cassée, un provider sans source ni
+  version, et un fichier d'équipe à lire sans le gérer. Découpez-la en fichiers
+  thématiques, rendez-la valide, verrouillez ses providers et appliquez-la,
+  jusqu'à ce qu'un second plan n'annonce plus rien.
+# doc_url provisoire : la page du challenge s'écrit côté site après la
+# livraison du lab. À repointer sur https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/premier-cycle-terraform/#mettre-en-pratique
+doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/structure-projet-terraform/

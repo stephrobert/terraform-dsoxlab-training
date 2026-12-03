@@ -17,6 +17,7 @@ dans `<repo>/.dsoxlab.db`.
 
 import json
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -146,6 +147,44 @@ def output_json(cwd: Path) -> dict:
     proc = terraform("output", "-json", cwd=cwd)
     proc.check_returncode()
     return json.loads(proc.stdout)
+
+
+def contrainte_admet(contrainte: str, version: str) -> bool:
+    """Une version satisfait-elle une contrainte de version Terraform ?
+
+    Opérateurs `=`, `!=`, `>`, `>=`, `<`, `<=` et `~>`, termes séparés par des
+    virgules. `~> 0.9.0` admet 0.9.x ; `~> 0.9` admet 0.x à partir de 0.9.
+
+    Pourquoi lire la contrainte dans la configuration et non dans le lock file :
+    mesuré le 2026-12-03 sur Terraform 1.17.2, `terraform init` ne réécrit PAS
+    les `constraints` du lock tant que la version verrouillée satisfait encore
+    la nouvelle contrainte. Un apprenant qui initialise, PUIS déclare ou
+    resserre une contrainte, garde l'ancienne dans le lock sans avoir rien raté.
+    """
+    def nombres(texte: str) -> tuple[int, ...]:
+        return tuple(int(p) for p in texte.strip().split("."))
+
+    v = nombres(version)
+    for terme in (t.strip() for t in contrainte.split(",") if t.strip()):
+        trouve = re.fullmatch(r"(~>|>=|<=|!=|=|>|<)?\s*([\d.]+)", terme)
+        if not trouve:
+            return False
+        op, texte = trouve.groups()
+        cible = nombres(texte)
+        complete = cible + (0,) * (3 - len(cible))
+        if op == "~>":
+            haut = list(cible[:-1]) if len(cible) > 1 else [cible[0]]
+            haut[-1] += 1
+            ok = v >= complete and v[:len(haut)] < tuple(haut)
+        else:
+            ok = {
+                None: v == complete, "=": v == complete, "!=": v != complete,
+                ">": v > complete, ">=": v >= complete,
+                "<": v < complete, "<=": v <= complete,
+            }[op]
+        if not ok:
+            return False
+    return True
 
 
 # ── Une étape refusée par Terraform est un échec, pas une erreur ─────────────

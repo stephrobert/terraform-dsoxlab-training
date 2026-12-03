@@ -1,0 +1,51 @@
+---
+# Challenge du module « Premières infras » (commande TF-LABS-1 du 2026-12-03,
+# fiche 3.3). Dernière entrée du module, après le quiz. Sans guidage ni indice.
+#
+# Une vraie VM sur le libvirt du poste (`qemu:///system`), comme les labs du
+# module. La préparation (`setup.yaml`, dsoxlab #298) tire un préfixe, puis
+# joue l'apply d'une collègue qui échoue au milieu : state partiel, volume de
+# brouillon, contrainte de provider trop large. `cleanup.yaml` retire tout ce
+# qui porte le préfixe, par libvirt. Une seule VM de 768 Mio.
+#
+# Hors périmètre : count, for_each, lifecycle, backend distant, modules.
+id: tf-challenge-reparer-et-livrer-une-premiere-infra
+title: Repair a failed apply and deliver a first infrastructure
+description: |
+  A colleague's apply failed halfway: partial state, a draft volume left
+  behind, a provider constraint that lets another series through. Finish the
+  job on the local libvirt host: an isolated network with its DHCP range, one
+  machine on it with the memory set by a values file, an Ansible inventory
+  produced by Terraform, and a playbook run on the machine.
+section: first-infra
+level: l1
+difficulty: intermediate
+lab_type: challenge
+exam_passing_score: 70
+estimated_time: 45m
+skills:
+- terraform
+- libvirt
+- workflow
+- variables
+- ansible
+distros:
+- debian13
+# doc_url provisoire : la page du challenge s'écrit côté site après la
+# livraison du lab. À repointer sur https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/reparer-et-livrer-une-premiere-infra/#mettre-en-pratique
+doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/premieres-infras/destroy-propre/
+certification_tags:
+- tf-associate
+runtime:
+  type: shell
+  workdir: challenge/work
+  fixtures:
+  - versions.tf
+  - variables.tf
+  - main.tf
+  - temoin.yml
+  - ansible.cfg
+validation:
+  functional: true
+  security: false
+  persistence_after_reboot: false
