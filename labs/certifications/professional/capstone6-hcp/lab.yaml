@@ -6,7 +6,7 @@ description: |
 section: certif-pro
 level: l4
 difficulty: advanced
-lab_type: challenge
+lab_type: capstone
 estimated_time: 45m
 skills:
 - terraform
