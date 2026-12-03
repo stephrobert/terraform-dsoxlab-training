@@ -112,10 +112,16 @@ def test_aucun_lab_n_est_declare_deux_fois() -> None:
 #: indice est le symptôme habituel d'un lab livré à moitié. La liste est donc
 #: explicite, et le test ci-dessous vérifie qu'on n'y range pas n'importe quoi.
 SANS_INDICE = {
+    "getting-started/tf-challenge-premier-cycle-terraform",
     "level-exams/modularize",
     "level-exams/operate-state",
     "level-exams/write-provision",
 }
+
+#: Les seuls types de lab qui peuvent se passer d'indices : les épreuves de
+#: niveau (`capstone`) et les challenges de module (`challenge`, sans guidage
+#: par décision D91 reprise de la formation Kubernetes, commande TF-LABS-1).
+TYPES_SANS_INDICE = {"capstone", "challenge"}
 
 #: Ce qu'un lab de CE dépôt porte forcément. Pas de `setup.yaml` ni de
 #: `cleanup.yaml` pour la plupart : les labs sont en `runtime: shell` et leur
@@ -167,7 +173,7 @@ def test_la_liste_sans_indice_ne_couvre_que_de_vraies_epreuves() -> None:
     """Une exemption sans garde-fou devient une poubelle.
 
     Trois conditions, et chacune est ce qui empêche la liste de servir à cacher
-    un lab bâclé : le lab existe, il se déclare `capstone`, et son énoncé annonce
+    un lab bâclé : le lab existe, il se déclare `capstone` ou `challenge`, et son énoncé annonce
     dans les deux langues qu'il n'offre aucun indice. La quatrième moitié du
     contrôle est symétrique : un lab qui a FINI par recevoir des indices doit
     sortir de la liste, sinon elle ne décroît jamais.
@@ -181,8 +187,8 @@ def test_la_liste_sans_indice_ne_couvre_que_de_vraies_epreuves() -> None:
         if (dossier / "challenge" / "hints.yaml").is_file():
             fautifs[rel] = "porte des indices : à retirer de SANS_INDICE"
             continue
-        if (lire_yaml(dossier / "lab.yaml") or {}).get("lab_type") != "capstone":
-            fautifs[rel] = "n'est pas une épreuve (`lab_type: capstone`)"
+        if (lire_yaml(dossier / "lab.yaml") or {}).get("lab_type") not in TYPES_SANS_INDICE:
+            fautifs[rel] = "n'est ni une épreuve ni un challenge (`lab_type: capstone` ou `challenge`)"
             continue
         annonces = {
             "challenge/README.md": "no hint",

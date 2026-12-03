@@ -60,6 +60,7 @@ sections:
       - getting-started/terraform-workflow
       - getting-started/providers-resources-data-sources
       - getting-started/terraform-project-structure
+      - getting-started/tf-challenge-premier-cycle-terraform
 
   # ─────────────────────────────────────────────────────────────────────────
   - id: first-infra
