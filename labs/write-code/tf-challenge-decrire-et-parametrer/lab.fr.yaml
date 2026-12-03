@@ -1,0 +1,11 @@
+---
+id: tf-challenge-decrire-et-parametrer
+title: Décrire et paramétrer un stand de démonstration
+description: |
+  La configuration d'un stand de démonstration répète ses valeurs partout et
+  n'a aucune variable. Pilotez-la par des variables typées et validées, avec un
+  fichier de valeurs de prod qui l'emporte sur celui de l'équipe, un nom
+  calculé une seule fois, des outputs typés dont un sensible, une archive
+  écrite par une configuration de provider aliasée, et un seul depends_on
+  utile.
+doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/decrire-et-parametrer/#mettre-en-pratique

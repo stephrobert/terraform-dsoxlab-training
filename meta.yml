@@ -104,6 +104,7 @@ sections:
       - write-code/lifecycle
       - write-code/tfvars-files
       - write-code/version-constraints
+      - write-code/tf-challenge-decrire-et-parametrer
       - write-code/style-guide
       - write-code/sensitive-data/sensitive-values
       - write-code/sensitive-data/ephemeral-values

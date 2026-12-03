@@ -1,0 +1,42 @@
+---
+# Challenge du module « Écrire du code : décrire » (commande TF-LABS-1 du
+# 2026-12-03, fiche 3.2). Dernière entrée du module, après depends_on. Sans
+# guidage ni indice. Hors périmètre : fonctions au-delà de l'interpolation,
+# count, for_each, conditions, libvirt.
+id: tf-challenge-decrire-et-parametrer
+title: Describe and parameterize a demo stand
+description: |
+  A demo stand configuration repeats its values everywhere and has no
+  variable. Make it driven by typed and validated variables, with a prod
+  values file that wins over the team one, a name computed once, typed
+  outputs including a sensitive one, an archive written through an aliased
+  provider configuration, and a single useful depends_on.
+section: write-code
+level: l1
+difficulty: intermediate
+lab_type: challenge
+exam_passing_score: 70
+estimated_time: 40m
+skills:
+- terraform
+- providers
+- variables
+- tfvars
+- outputs
+- locals
+- depends-on
+distros:
+- debian13
+doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/decrire-et-parametrer/#mettre-en-pratique
+certification_tags:
+- tf-associate
+runtime:
+  type: shell
+  workdir: challenge/work
+  fixtures:
+  - main.tf
+  - terraform.tfvars
+validation:
+  functional: true
+  security: false
+  persistence_after_reboot: false
