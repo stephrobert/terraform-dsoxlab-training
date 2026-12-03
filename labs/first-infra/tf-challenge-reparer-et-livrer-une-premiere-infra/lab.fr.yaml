@@ -1,0 +1,11 @@
+---
+id: tf-challenge-reparer-et-livrer-une-premiere-infra
+title: Réparer un apply échoué et livrer une première infra
+description: |
+  L'apply d'une collègue a échoué au milieu : state partiel, un volume de
+  brouillon resté là, une contrainte de provider qui laisse passer une autre
+  série. Terminez le travail sur l'hôte libvirt du poste : un réseau isolé avec
+  sa plage DHCP, une machine dessus avec la mémoire réglée par un fichier de
+  valeurs, un inventaire Ansible produit par Terraform, et un playbook joué sur
+  la machine.
+doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/reparer-et-livrer-une-premiere-infra/#mettre-en-pratique

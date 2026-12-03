@@ -26,6 +26,7 @@ import pytest
 
 from conftest import (
     EtapeEnEchec,
+    contrainte_admet,
     exiger_workdir,
     message,
     terraform,
@@ -153,7 +154,7 @@ def test_la_configuration_est_valide(joue: Path) -> None:
 
 
 # --------------------------------------------------------------------------
-# 3. Chaque provider a une source, une contrainte, et le lock file les retient.
+# 3. Chaque provider a une source, une contrainte, et le lock file le retient.
 # --------------------------------------------------------------------------
 def test_chaque_provider_est_declare_et_verrouille(joue: Path, plan: dict) -> None:
     config = plan.get("configuration", {}).get("provider_config", {})
@@ -182,12 +183,15 @@ def test_chaque_provider_est_declare_et_verrouille(joue: Path, plan: dict) -> No
             en=f"`.terraform.lock.hcl` does not lock `{source}`.",
             fr=f"`.terraform.lock.hcl` ne verrouille pas `{source}`.",
         )
-        retenue = re.search(r'constraints\s*=\s*"([^"]*)"', verrou.group(1))
-        assert retenue and retenue.group(1) == contrainte, message(
-            en=f"The lock file does not record the `{contrainte}` constraint of "
-            f"`{nom}`: run `terraform init` again after declaring it.",
-            fr=f"Le lock file ne retient pas la contrainte `{contrainte}` de "
-            f"`{nom}` : relancez `terraform init` après l'avoir déclarée.",
+        # La version verrouillée, pas la contrainte du lock : `init` ne réécrit
+        # pas cette dernière quand la version retenue la satisfait déjà (voir
+        # `contrainte_admet` dans conftest.py).
+        version = re.search(r'\bversion\s*=\s*"([^"]+)"', verrou.group(1))
+        assert version and contrainte_admet(contrainte, version.group(1)), message(
+            en=f"The lock file holds `{nom}` {version.group(1) if version else '?'}, "
+            f"which the `{contrainte}` constraint refuses: run `terraform init -upgrade`.",
+            fr=f"Le lock file retient `{nom}` {version.group(1) if version else '?'}, "
+            f"que la contrainte `{contrainte}` refuse : lancez `terraform init -upgrade`.",
         )
 
 

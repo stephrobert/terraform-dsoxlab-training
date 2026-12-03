@@ -17,7 +17,7 @@ déclaré nulle part.
 2. La configuration est **valide**. Corrigez la référence cassée sans
    renommer aucun objet ni changer ses arguments.
 3. **Chaque provider** utilisé déclare sa source et une contrainte de version,
-   et le lock file retient cette contrainte.
+   et le lock file verrouille une version qui la respecte.
 4. La configuration est **découpée en fichiers thématiques**, au moins trois :
    par exemple les versions, les données lues, les ressources et les sorties.
    Ce découpage ne change aucun objet : mêmes ressources, mêmes noms, mêmes

@@ -1,0 +1,130 @@
+---
+# Challenge des premières infras : prépare le terrain sur la machine de
+# l'apprenant (dsoxlab #298), joué par `dsoxlab run` sur localhost, APRÈS la
+# copie des fixtures dans le répertoire de travail.
+#
+# Ce playbook :
+#   1. tire un préfixe et un réseau, pour ne rien heurter sur l'hôte ;
+#   2. fournit l'image de base, téléchargée une fois et vérifiée ;
+#   3. donne la clé du compte `deploiement`, par laquelle le correcteur vérifie ;
+#   4. écrit les entrées de la configuration, et ce que le correcteur doit
+#      savoir dans `lab_state_dir`, hors de portée de l'apprenant ;
+#   5. joue l'apply de la collègue, qui ÉCHOUE au milieu.
+#
+# Fait mesuré le 2026-12-03 (Terraform 1.17.2, dmacvicar/libvirt 0.9.9) : le
+# domaine pointe un réseau qui n'existe pas, son démarrage échoue, et le
+# provider le retire ; le state garde le réseau, les deux volumes, le volume
+# de brouillon et le disque cloud-init. Aucun domaine orphelin.
+
+- name: Préparer le terrain du challenge des premières infras
+  hosts: localhost
+  gather_facts: false
+  vars:
+    cache: /var/tmp/dsoxlab-images
+    image_de_base: "{{ cache }}/noble-server-cloudimg-amd64.img"
+    image_url: https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img
+    image_sums: https://cloud-images.ubuntu.com/noble/current/SHA256SUMS
+
+  tasks:
+    # ── 1. Le préfixe et le réseau ───────────────────────────────────────
+    - name: Tirer le préfixe et le réseau
+      ansible.builtin.set_fact:
+        prefixe: "tfc{{ 89999 | random(start=10000) }}"
+        octet: "{{ 249 | random(start=60) }}"
+
+    # ── 2. L'image de base, téléchargée une fois et vérifiée ─────────────
+    - name: Créer le cache d'images
+      ansible.builtin.file:
+        path: "{{ cache }}"
+        state: directory
+        mode: "0775"
+
+    - name: Regarder si l'image de base est déjà là
+      ansible.builtin.stat:
+        path: "{{ image_de_base }}"
+      register: image
+
+    - name: Télécharger l'image de base, empreinte vérifiée
+      ansible.builtin.get_url:
+        url: "{{ image_url }}"
+        dest: "{{ image_de_base }}"
+        checksum: "sha256:{{ image_sums }}"
+        mode: "0644"
+      when: not image.stat.exists
+
+    # ── 3. La clé du compte deploiement ──────────────────────────────────
+    - name: Repartir d'un dossier de clé propre
+      ansible.builtin.file:
+        path: "{{ lab_workdir }}/acces"
+        state: absent
+
+    - name: Créer le dossier de la clé
+      ansible.builtin.file:
+        path: "{{ lab_workdir }}/acces"
+        state: directory
+        mode: "0700"
+
+    - name: Générer la clé
+      ansible.builtin.command: >-
+        ssh-keygen -q -t ed25519 -N '' -C "deploiement@{{ prefixe }}" -f {{ lab_workdir }}/acces/id_ed25519
+      args:
+        creates: "{{ lab_workdir }}/acces/id_ed25519"
+
+    - name: Lire la clé publique
+      ansible.builtin.slurp:
+        src: "{{ lab_workdir }}/acces/id_ed25519.pub"
+      register: cle
+
+    # ── 4. Les entrées et la mémoire du correcteur ───────────────────────
+    - name: Écrire les entrées de la configuration
+      ansible.builtin.copy:
+        dest: "{{ lab_workdir }}/entrees.auto.tfvars.json"
+        content: >-
+          {{ {'prefixe': prefixe,
+              'passerelle': '10.87.' ~ octet ~ '.1',
+              'masque': '255.255.255.0',
+              'dhcp_debut': '10.87.' ~ octet ~ '.100',
+              'dhcp_fin': '10.87.' ~ octet ~ '.150',
+              'image_de_base': image_de_base,
+              'cle_publique': cle.content | b64decode | trim} | to_nice_json }}
+        mode: "0644"
+
+    - name: Retenir le terrain pour le correcteur
+      ansible.builtin.copy:
+        dest: "{{ lab_state_dir }}/challenge.json"
+        content: >-
+          {{ {'prefixe': prefixe,
+              'dhcp_debut': '10.87.' ~ octet ~ '.100',
+              'dhcp_fin': '10.87.' ~ octet ~ '.150',
+              'memoire_mib': 768} | to_nice_json }}
+        mode: "0600"
+
+    # ── 5. L'apply de la collègue, qui échoue au milieu ──────────────────
+    - name: Initialiser la configuration de la collègue
+      ansible.builtin.command: terraform init -input=false -no-color
+      args:
+        chdir: "{{ lab_workdir }}"
+      changed_when: true
+
+    - name: Jouer son apply, qui doit échouer sur le démarrage de la VM
+      ansible.builtin.command: terraform apply -auto-approve -input=false -no-color
+      args:
+        chdir: "{{ lab_workdir }}"
+      register: apply
+      changed_when: true
+      failed_when: apply.rc == 0 or 'Network not found' not in apply.stderr
+
+    - name: Relever ce que l'apply a laissé dans le state
+      ansible.builtin.command: terraform state list
+      args:
+        chdir: "{{ lab_workdir }}"
+      register: etat
+      changed_when: false
+
+    - name: Vérifier que le state est partiel, comme prévu
+      ansible.builtin.assert:
+        that:
+          - "'libvirt_network.atelier' in etat.stdout_lines"
+          - "'libvirt_volume.brouillon' in etat.stdout_lines"
+          - "'libvirt_domain.vm' not in etat.stdout_lines"
+        fail_msg: "Le state de départ n'est pas celui attendu : {{ etat.stdout_lines }}"

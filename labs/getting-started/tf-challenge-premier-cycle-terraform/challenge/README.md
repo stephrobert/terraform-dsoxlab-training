@@ -17,7 +17,7 @@ is declared nowhere.
 2. The configuration is **valid**. Fix the broken reference without renaming
    any object or changing its arguments.
 3. **Each provider** in use declares its source and a version constraint, and
-   the lock file records that constraint.
+   the lock file locks a version that meets it.
 4. The configuration is **split into themed files**, at least three: for
    example versions, data read, resources and outputs. The split changes no
    object: same resources, same names, same arguments, same `nom_projet`

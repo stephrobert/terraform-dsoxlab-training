@@ -1,0 +1,15 @@
+---
+# Le playbook de l'atelier : il pose le fichier témoin sur chaque machine de
+# l'inventaire. Ne le modifiez pas.
+- name: Configurer la machine de l'atelier
+  hosts: atelier
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Poser le fichier témoin
+      ansible.builtin.copy:
+        dest: /etc/atelier-temoin
+        content: "configuré par Ansible sur {{ inventory_hostname }}\n"
+        owner: root
+        group: root
+        mode: "0644"

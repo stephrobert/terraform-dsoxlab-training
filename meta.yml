@@ -74,6 +74,7 @@ sections:
       - first-infra/ansible
       - first-infra/debug-apply
       - first-infra/clean-destroy
+      - first-infra/tf-challenge-reparer-et-livrer-une-premiere-infra
 
   # ─────────────────────────────────────────────────────────────────────────
   - id: write-code

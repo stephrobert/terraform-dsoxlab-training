@@ -112,6 +112,7 @@ def test_aucun_lab_n_est_declare_deux_fois() -> None:
 #: indice est le symptôme habituel d'un lab livré à moitié. La liste est donc
 #: explicite, et le test ci-dessous vérifie qu'on n'y range pas n'importe quoi.
 SANS_INDICE = {
+    "first-infra/tf-challenge-reparer-et-livrer-une-premiere-infra",
     "getting-started/tf-challenge-premier-cycle-terraform",
     "level-exams/modularize",
     "level-exams/operate-state",
