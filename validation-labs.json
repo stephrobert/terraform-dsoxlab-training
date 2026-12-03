@@ -1,7 +1,7 @@
 {
-  "genere_le": "2026-12-01 17:25:54",
-  "terraform": "Terraform v1.16.1",
-  "dsoxlab": "dsoxlab 0.11.3",
+  "genere_le": "2026-12-03 23:13:32",
+  "terraform": "Terraform v1.17.2",
+  "dsoxlab": "dsoxlab 0.11.7",
   "labs": {
     "aws-backend-s3-remote-state": {
       "id": "aws-backend-s3-remote-state",
@@ -153,7 +153,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "16/16",
-      "duree_s": 4.3,
+      "duree_s": 4.9,
       "traces": [],
       "pourquoi": ""
     },
@@ -341,6 +341,17 @@
       "score_apres": 100,
       "tests": "8/8",
       "duree_s": 9.9,
+      "traces": [],
+      "pourquoi": ""
+    },
+    "getting-started-install-and-verify-terraform": {
+      "id": "getting-started-install-and-verify-terraform",
+      "chemin": "getting-started/install-and-verify-terraform",
+      "verdict": "VALIDE",
+      "score_avant": 0,
+      "score_apres": 100,
+      "tests": "6/6",
+      "duree_s": 8.2,
       "traces": [],
       "pourquoi": ""
     },
@@ -737,6 +748,39 @@
       "score_apres": 100,
       "tests": "5/5",
       "duree_s": 6.1,
+      "traces": [],
+      "pourquoi": ""
+    },
+    "tf-challenge-calculer-des-valeurs": {
+      "id": "tf-challenge-calculer-des-valeurs",
+      "chemin": "write-code/tf-challenge-calculer-des-valeurs",
+      "verdict": "VALIDE",
+      "score_avant": 0,
+      "score_apres": 100,
+      "tests": "6/6",
+      "duree_s": 3.7,
+      "traces": [],
+      "pourquoi": ""
+    },
+    "tf-challenge-decrire-et-parametrer": {
+      "id": "tf-challenge-decrire-et-parametrer",
+      "chemin": "write-code/tf-challenge-decrire-et-parametrer",
+      "verdict": "VALIDE",
+      "score_avant": 0,
+      "score_apres": 100,
+      "tests": "7/7",
+      "duree_s": 9.5,
+      "traces": [],
+      "pourquoi": ""
+    },
+    "tf-challenge-premier-cycle-terraform": {
+      "id": "tf-challenge-premier-cycle-terraform",
+      "chemin": "getting-started/tf-challenge-premier-cycle-terraform",
+      "verdict": "VALIDE",
+      "score_avant": 0,
+      "score_apres": 100,
+      "tests": "7/7",
+      "duree_s": 6.8,
       "traces": [],
       "pourquoi": ""
     },
