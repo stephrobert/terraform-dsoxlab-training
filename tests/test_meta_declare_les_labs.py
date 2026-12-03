@@ -116,6 +116,7 @@ SANS_INDICE = {
     "level-exams/modularize",
     "level-exams/operate-state",
     "level-exams/write-provision",
+    "write-code/tf-challenge-calculer-des-valeurs",
     "write-code/tf-challenge-decrire-et-parametrer",
 }
 

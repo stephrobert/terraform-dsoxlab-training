@@ -92,6 +92,7 @@ sections:
       # une seule mention dans toute la formation. Voir audit, guide n°4.
       - write-code/provider-defined-functions
       - write-code/conditionals
+      - write-code/tf-challenge-calculer-des-valeurs
       # AJOUT (trou MAJEUR, objectif Pro 2a) : les conditions personnalisées.
       # Aucun guide du blog ne les traite, pas même conditions-terraform qui en
       # porte le titre. Voir audit-terraform.md, partie 3, guide n°1.

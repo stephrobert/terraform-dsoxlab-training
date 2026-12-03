@@ -1,0 +1,11 @@
+---
+id: tf-challenge-calculer-des-valeurs
+title: Calculer les valeurs d'un service depuis ses données
+description: |
+  Un collègue a calculé à la main les noms, les sous-réseaux, la taille et le
+  contact d'un service à partir de son fichier de données, et doit tout
+  refaire à chaque nouveau service. Calculez-les dans Terraform : noms
+  normalisés, trois sous-réseaux découpés dans la plage, une taille qui dépend
+  de l'environnement, une valeur de repli quand le contact manque, et un
+  extrait produit par une fonction de provider.
+doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/calculer-des-valeurs/#mettre-en-pratique
