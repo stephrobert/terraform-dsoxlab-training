@@ -159,11 +159,13 @@ est générée à partir des vrais `lab.yaml` : lancez
 | `getting-started-terraform-overview` | Prouver que Terraform a une mémoire | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/presentation-terraform/) |
 | `getting-started-declarative-vs-imperative` | Prouver l'idempotence là où le script impératif diverge | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/declaratif-vs-imperatif/) |
 | `getting-started-terraform-vs-opentofu` | Prouver la compatibilité Terraform / OpenTofu, et où elle s'arrête | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/terraform-vs-opentofu/) |
+| `getting-started-install-and-verify-terraform` | Installer la version qu'impose un projet, et la vérifier | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/installer-terraform/) |
 | `getting-started-install-terraform` | Contraindre la version de la CLI et verrouiller les providers | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/version-constraints-terraform/) |
 | `getting-started-cli-terraform` | Mettre d'accord fmt, validate et les outputs | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/cli-terraform/) |
 | `getting-started-terraform-workflow` | Lire un plan avant de l'appliquer | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/workflow-terraform/) |
 | `getting-started-providers-resources-data-sources` | Ce que Terraform gère, ce qu'il se contente de lire | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/providers-resources-data-sources/) |
 | `getting-started-terraform-project-structure` | Découper un monolithe sans bouger le plan | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/structure-projet-terraform/) |
+| `tf-challenge-premier-cycle-terraform` | Reprendre une première configuration Terraform et l'appliquer | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/premier-cycle-terraform/#mettre-en-pratique) |
 
 ### First infrastructures
 
@@ -176,6 +178,7 @@ est générée à partir des vrais `lab.yaml` : lancez
 | `first-infra-ansible` | Produire un inventaire Ansible depuis le state | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/premieres-infras/ansible/) |
 | `first-infra-debug-apply` | Reprendre après un apply qui a échoué, sans refaire le travail | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/premieres-infras/debug-apply/) |
 | `first-infra-clean-destroy` | Détruire proprement, et les quatre choses que cela recouvre | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/premieres-infras/destroy-propre/) |
+| `tf-challenge-reparer-et-livrer-une-premiere-infra` | Réparer un apply échoué et livrer une première infra | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/reparer-et-livrer-une-premiere-infra/#mettre-en-pratique) |
 
 ### Writing Terraform code
 
@@ -191,6 +194,7 @@ est générée à partir des vrais `lab.yaml` : lancez
 | `write-code-functions` | Composer des valeurs avec les fonctions HCL | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/fonctions-terraform/) |
 | `write-code-provider-defined-functions` | Fonctions définies par les providers | l2 | TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/provider-defined-functions/) |
 | `write-code-conditionals` | La configuration qui refuse les valeurs absurdes | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/conditions-terraform/) |
+| `tf-challenge-calculer-des-valeurs` | Calculer les valeurs d'un service depuis ses données | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/calculer-des-valeurs/#mettre-en-pratique) |
 | `write-code-validation-check-preconditions` | Conditions personnalisées : precondition, postcondition et blocs check | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/custom-conditions/) |
 | `write-code-count` | count indexé par position, et la position ment | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/count-terraform/) |
 | `write-code-for-each` | Ajouter une instance sans détruire les autres | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/for-each-terraform/) |
@@ -200,6 +204,7 @@ est générée à partir des vrais `lab.yaml` : lancez
 | `write-code-lifecycle` | Le bloc lifecycle décide de l'ordre, pas vous | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/lifecycle-terraform/) |
 | `write-code-tfvars-files` | La faute de frappe qui ne casse rien | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/fichiers-tfvars/) |
 | `write-code-version-constraints` | Contraintes de version et lock file | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/version-constraints-terraform/) |
+| `tf-challenge-decrire-et-parametrer` | Décrire et paramétrer un stand de démonstration | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/decrire-et-parametrer/#mettre-en-pratique) |
 | `write-code-style-guide` | La configuration qui marche mais qu'aucune CI n'accepte | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/style-guide-terraform/) |
 | `write-code-sensitive-data-sensitive-values` | Quand la sensibilité casse for_each | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/gestion-donnees-sensibles/sensitive-terraform/) |
 | `write-code-sensitive-data-ephemeral-values` | La valeur qui ne touche jamais le state | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/gestion-donnees-sensibles/ephemeral-values/) |
@@ -298,7 +303,7 @@ est générée à partir des vrais `lab.yaml` : lancez
 | `level-exams-operate-state` | Épreuve de niveau B : reprendre l'exploitation d'une plateforme | l3 | - | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/parcours/) |
 | `level-exams-modularize` | Épreuve de niveau C : faire d'un copier-coller un module versionné | l3 | - | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/parcours/) |
 
-_91 labs, table générée par `scripts/gen_catalog.py`._
+_96 labs, table générée par `scripts/gen_catalog.py`._
 <!-- LABS:END -->
 
 ## Contribuer et licence
