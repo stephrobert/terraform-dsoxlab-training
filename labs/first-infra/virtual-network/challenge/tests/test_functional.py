@@ -39,7 +39,7 @@ LAB_ID = "first-infra-virtual-network"
 
 URI = "qemu:///system"
 RESEAU = "libvirt_network.lab"
-RAPPORT = "null_resource.rapport"
+RAPPORT = "terraform_data.rapport"
 NOM_DU_RESEAU = "tf-lab-reseau"
 PASSERELLE = "10.77.0.1"
 FICHIER_RAPPORT = "rapport.xml"

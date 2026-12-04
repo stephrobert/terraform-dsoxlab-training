@@ -37,7 +37,7 @@ resource "libvirt_network" "lab" {
 #
 # A completer : le meta-argument qui exprime une dependance qu'aucune reference
 # ne porte.
-resource "null_resource" "rapport" {
+resource "terraform_data" "rapport" {
   ???
 
   provisioner "local-exec" {
