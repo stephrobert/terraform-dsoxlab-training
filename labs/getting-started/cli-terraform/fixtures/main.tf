@@ -17,8 +17,8 @@ resource "local_file" "rapport" {
     content = "Service ${var.nom_service} pour ${random_pet.nom.id}.\n"
 }
 
-resource "null_resource" "marqueur" {
-    triggers = {
+resource "terraform_data" "marqueur" {
+    triggers_replace = {
         nom = random_pet.nom.id
     }
 }

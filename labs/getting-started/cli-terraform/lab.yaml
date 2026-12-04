@@ -24,7 +24,7 @@ runtime:
   # un répertoire vide. Mesuré le 2026-09-18 : 2 tests sur 5
   # verts sans un seul fichier.
   fixtures:
-  - versions.tf
+  - terraform.tf
   - main.tf
 validation:
   functional: true
