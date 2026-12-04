@@ -1,5 +1,5 @@
 {
-  "genere_le": "2026-12-04 18:18:56",
+  "genere_le": "2026-12-04 18:47:38",
   "terraform": "Terraform v1.17.2",
   "dsoxlab": "dsoxlab 0.11.7",
   "labs": {
@@ -309,7 +309,8 @@
       "tests": "6/6",
       "duree_s": 7.0,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-04T18:47:38+01:00"
     },
     "first-infra-vm-libvirt": {
       "id": "first-infra-vm-libvirt",
@@ -791,9 +792,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 15.6,
+      "duree_s": 15.2,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-04T18:47:12+01:00"
     },
     "tf-challenge-livrer-un-secret-sans-trace": {
       "id": "tf-challenge-livrer-un-secret-sans-trace",
@@ -868,9 +870,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 11.2,
+      "duree_s": 8.1,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-04T18:46:16+01:00"
     },
     "write-code-data-sources": {
       "id": "write-code-data-sources",
@@ -890,9 +893,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "7/7",
-      "duree_s": 6.9,
+      "duree_s": 7.0,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-04T18:47:31+01:00"
     },
     "write-code-depends-on": {
       "id": "write-code-depends-on",
@@ -901,9 +905,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 8.3,
+      "duree_s": 8.1,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-04T18:46:57+01:00"
     },
     "write-code-dynamic-blocks": {
       "id": "write-code-dynamic-blocks",
@@ -934,9 +939,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "9/9",
-      "duree_s": 14.6,
+      "duree_s": 10.8,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-04T18:46:43+01:00"
     },
     "write-code-for-loops": {
       "id": "write-code-for-loops",
@@ -945,9 +951,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "9/9",
-      "duree_s": 5.8,
+      "duree_s": 4.6,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-04T18:47:17+01:00"
     },
     "write-code-functions": {
       "id": "write-code-functions",
@@ -978,9 +985,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "9/9",
-      "duree_s": 8.6,
+      "duree_s": 8.4,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-04T18:46:32+01:00"
     },
     "write-code-outputs": {
       "id": "write-code-outputs",
@@ -989,9 +997,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 8.5,
+      "duree_s": 6.0,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-04T18:46:23+01:00"
     },
     "write-code-provider-defined-functions": {
       "id": "write-code-provider-defined-functions",
@@ -1077,9 +1086,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 7.3,
+      "duree_s": 5.2,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-04T18:47:23+01:00"
     },
     "write-code-validation-check-preconditions": {
       "id": "write-code-validation-check-preconditions",
@@ -1110,9 +1120,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 5.2,
+      "duree_s": 5.1,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-04T18:46:48+01:00"
     }
   }
 }
