@@ -1,0 +1,71 @@
+---
+# Challenge du module « Écrire du code : répéter et contrôler » : joué par
+# `dsoxlab run` sur localhost, APRÈS la copie des fixtures dans le répertoire
+# de travail.
+#
+# Ce playbook applique la configuration de départ, écrite avec `count`, puis
+# retient dans `lab_state_dir` l'identifiant de chaque serveur ACTIF, sous le
+# nom de son rôle. Le correcteur vérifie que la migration les a gardés.
+#
+# Fait mesuré le 2026-12-04 (Terraform 1.17.2) : `count = length(keys(...))`
+# range les rôles par ordre alphabétique, donc l'index N du state est le Nième
+# nom trié du catalogue.
+
+- name: Préparer le terrain du challenge « générer depuis un catalogue »
+  hosts: localhost
+  gather_facts: false
+
+  tasks:
+    - name: Initialiser la configuration de départ
+      ansible.builtin.command: terraform init -input=false -no-color
+      args:
+        chdir: "{{ lab_workdir }}"
+      changed_when: true
+
+    - name: L'appliquer, comme l'avait fait l'équipe
+      ansible.builtin.command: terraform apply -auto-approve -input=false -no-color
+      args:
+        chdir: "{{ lab_workdir }}"
+      changed_when: true
+
+    - name: Lire le state
+      ansible.builtin.command: terraform show -json -no-color
+      args:
+        chdir: "{{ lab_workdir }}"
+      register: etat
+      changed_when: false
+
+    - name: Lire le catalogue
+      ansible.builtin.slurp:
+        src: "{{ lab_workdir }}/roles.auto.tfvars.json"
+      register: catalogue
+
+    - name: Relever les rôles et les serveurs du state
+      ansible.builtin.set_fact:
+        roles: "{{ (catalogue.content | b64decode | from_json)['roles'] }}"
+        noms: "{{ (catalogue.content | b64decode | from_json)['roles'] | list | sort }}"
+        serveurs: >-
+          {{ (etat.stdout | from_json)['values']['root_module']['resources']
+             | selectattr('address', 'match', '^random_id\.serveur\[')
+             | list }}
+
+    - name: Vérifier que le state de départ est celui attendu
+      ansible.builtin.assert:
+        that:
+          - serveurs | length == noms | length
+          - serveurs | map(attribute='index') | select('string') | list | length == 0
+        fail_msg: "Le state de départ n'est pas celui attendu : {{ serveurs | map(attribute='address') | list }}"
+
+    - name: Associer l'identifiant de chaque serveur actif au nom de son rôle
+      ansible.builtin.set_fact:
+        identifiants: "{{ identifiants | default({}) | combine({noms[item['index']]: item['values']['hex']}) }}"
+      loop: "{{ serveurs }}"
+      loop_control:
+        label: "{{ item['address'] }}"
+      when: roles[noms[item['index']]]['actif']
+
+    - name: Retenir les identifiants pour le correcteur
+      ansible.builtin.copy:
+        dest: "{{ lab_state_dir }}/challenge.json"
+        content: "{{ {'identifiants': identifiants} | to_nice_json }}"
+        mode: "0600"

@@ -105,6 +105,7 @@ sections:
       - write-code/dynamic-blocks
       - write-code/depends-on
       - write-code/lifecycle
+      - write-code/tf-challenge-generer-depuis-un-catalogue
       - write-code/tfvars-files
       - write-code/version-constraints
       - write-code/tf-challenge-decrire-et-parametrer

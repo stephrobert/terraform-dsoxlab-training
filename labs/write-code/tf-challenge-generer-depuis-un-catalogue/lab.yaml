@@ -1,0 +1,49 @@
+---
+# Challenge du module « Écrire du code : répéter et contrôler » (commande
+# TF-LABS-2 du 2026-12-03, fiche 3.5). Dernière entrée du module, après les
+# data sources. Sans guidage ni indice. La préparation applique une
+# configuration écrite avec `count` et retient l'identifiant de chaque serveur.
+# Hors périmètre : modules, bloc `removed`, `terraform state mv`.
+id: tf-challenge-generer-depuis-un-catalogue
+title: Generate server configurations from a catalogue
+description: |
+  A team generates the cloud-init user-data of its servers from a catalogue of
+  roles, with `count`. Every change to the catalogue shifts the servers and
+  changes their identity. Rework the configuration so that each server is
+  identified by its role, without recreating any, and so that the catalogue
+  drives everything: disabled roles, one part per package, validation, and a
+  shared value read from a file.
+section: write-code
+level: l1
+difficulty: intermediate
+lab_type: challenge
+exam_passing_score: 70
+estimated_time: 45m
+skills:
+- terraform
+- for-each
+- moved
+- dynamic-blocks
+- lifecycle
+- validation
+- data-sources
+distros:
+- debian13
+# doc_url provisoire : la page du challenge s'écrit côté site après la
+# livraison du lab. À repointer sur https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/generer-depuis-un-catalogue/#mettre-en-pratique
+doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/data-sources/
+certification_tags:
+- tf-associate
+runtime:
+  type: shell
+  workdir: challenge/work
+  fixtures:
+  - versions.tf
+  - variables.tf
+  - main.tf
+  - roles.auto.tfvars.json
+  - commun/fuseau.txt
+validation:
+  functional: true
+  security: false
+  persistence_after_reboot: false

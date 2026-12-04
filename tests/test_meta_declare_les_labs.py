@@ -119,6 +119,7 @@ SANS_INDICE = {
     "level-exams/write-provision",
     "write-code/tf-challenge-calculer-des-valeurs",
     "write-code/tf-challenge-decrire-et-parametrer",
+    "write-code/tf-challenge-generer-depuis-un-catalogue",
 }
 
 #: Les seuls types de lab qui peuvent se passer d'indices : les épreuves de
