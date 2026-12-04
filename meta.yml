@@ -135,6 +135,7 @@ sections:
       - state/removed-block
       - state/backup-restore-state
       - state/diagnose-state
+      - state/import-moved-drift
       - state/tf-challenge-reprendre-un-state-sans-rien-recreer
 
   # ─────────────────────────────────────────────────────────────────────────

@@ -1,0 +1,130 @@
+---
+# Lab « adopter une infrastructure et la refactorer sans la recréer » : joué par
+# `dsoxlab run` sur localhost, APRÈS le démarrage du Vault de développement
+# (`runtime.services`) et la copie des fixtures.
+#
+# Ce playbook :
+#   1. efface ce qu'une partie précédente a pu laisser dans un Vault réutilisé ;
+#   2. crée À LA MAIN, hors Terraform, le montage `paie`, son secret `config`
+#      et la politique `paie-lecture`. Le texte réel de la politique diffère de
+#      celui de la documentation (`politiques/paie-lecture.hcl`) : quelqu'un l'a
+#      corrigée dans Vault sans mettre la documentation à jour ;
+#   3. applique le seul montage `archives`, géré par Terraform à la racine, puis
+#      y écrit un rapport hors Terraform : recréer le montage l'effacerait ;
+#   4. retient pour le correcteur, dans `lab_state_dir`, l'accessor de chaque
+#      montage (Vault en tire un nouveau à chaque création), le texte réel de la
+#      politique et le contenu des deux secrets.
+
+- name: Préparer le lab « adopter une infrastructure sans la recréer »
+  hosts: localhost
+  gather_facts: false
+  vars:
+    vault: http://127.0.0.1:8200
+    entetes:
+      X-Vault-Token: root
+    politique_reelle: |
+      path "paie/data/*" {
+        capabilities = ["read", "list"]
+      }
+    donnees_paie:
+      db_hote: paie-db.interne
+      db_port: "5432"
+    donnees_rapport:
+      exercice: "2025"
+      statut: clos
+
+  tasks:
+    - name: Retirer les montages d'une partie précédente
+      ansible.builtin.uri:
+        url: "{{ vault }}/v1/sys/mounts/{{ item }}"
+        method: DELETE
+        headers: "{{ entetes }}"
+        status_code: [204]
+      loop: [paie, archives]
+
+    - name: Retirer la politique d'une partie précédente
+      ansible.builtin.uri:
+        url: "{{ vault }}/v1/sys/policies/acl/paie-lecture"
+        method: DELETE
+        headers: "{{ entetes }}"
+        status_code: [204]
+
+    # ── 2. Ce qui existe avant Terraform ───────────────────────────────────
+    - name: Créer le montage de la paie à la main
+      ansible.builtin.uri:
+        url: "{{ vault }}/v1/sys/mounts/paie"
+        method: POST
+        headers: "{{ entetes }}"
+        body_format: json
+        body:
+          type: kv
+          description: Secrets de la paie
+          options:
+            version: "2"
+        status_code: [204]
+
+    - name: Écrire le secret de connexion de la paie
+      ansible.builtin.uri:
+        url: "{{ vault }}/v1/paie/data/config"
+        method: POST
+        headers: "{{ entetes }}"
+        body_format: json
+        body:
+          data: "{{ donnees_paie }}"
+        status_code: [200]
+
+    - name: Écrire la politique telle qu'elle a été corrigée dans Vault
+      ansible.builtin.uri:
+        url: "{{ vault }}/v1/sys/policies/acl/paie-lecture"
+        method: PUT
+        headers: "{{ entetes }}"
+        body_format: json
+        body:
+          policy: "{{ politique_reelle }}"
+        status_code: [204]
+
+    # ── 3. Le montage déjà géré par Terraform ──────────────────────────────
+    - name: Initialiser la configuration de départ
+      ansible.builtin.command: terraform init -input=false -no-color
+      args:
+        chdir: "{{ lab_workdir }}"
+      changed_when: true
+
+    # Seul le montage des archives est appliqué : le contrat de la paie, lui,
+    # décrit des objets qui existent déjà et reste à adopter.
+    - name: Appliquer le montage des archives
+      ansible.builtin.command: >-
+        terraform apply -auto-approve -input=false -no-color
+        -target=vault_mount.archives
+      args:
+        chdir: "{{ lab_workdir }}"
+      changed_when: true
+
+    - name: Ranger un rapport dans les archives, hors Terraform
+      ansible.builtin.uri:
+        url: "{{ vault }}/v1/archives/data/rapport-2025"
+        method: POST
+        headers: "{{ entetes }}"
+        body_format: json
+        body:
+          data: "{{ donnees_rapport }}"
+        status_code: [200]
+
+    # ── 4. La mémoire du correcteur ────────────────────────────────────────
+    - name: Lire les montages
+      ansible.builtin.uri:
+        url: "{{ vault }}/v1/sys/mounts"
+        headers: "{{ entetes }}"
+        return_content: true
+      register: montages
+
+    - name: Retenir le terrain pour le correcteur
+      ansible.builtin.copy:
+        dest: "{{ lab_state_dir }}/lab.json"
+        content: >-
+          {{ {'accessor_paie': montages.json['paie/']['accessor'],
+              'accessor_archives': montages.json['archives/']['accessor'],
+              'politique': politique_reelle,
+              'donnees_paie': donnees_paie,
+              'donnees_rapport': donnees_rapport} | to_nice_json }}
+        mode: "0600"
