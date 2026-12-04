@@ -3,12 +3,8 @@
 # tirerait un mot de passe neuf, app.conf porterait une valeur inconnue de
 # l'appli, et le lab serait perdu sans le moindre message d'erreur.
 
-# ??? : ajoutez un bloc `import` qui RATTACHE ce mot de passe existant a
-#       random_password.db, sans le regenerer. Le bloc s'ecrit :
-#         to = random_password.db
-#         id = le contenu du fichier, via
-#              file("${path.module}/mot-de-passe-existant.txt")
-#       Il s'applique par `terraform apply`.
+# ??? : ce mot de passe existe deja. Faites en sorte que random_password.db
+#       le reprenne tel quel, au lieu d'en tirer un nouveau.
 
 resource "random_password" "db" {
   length = ??? # la longueur EXACTE du mot de passe existant (comptez-le)

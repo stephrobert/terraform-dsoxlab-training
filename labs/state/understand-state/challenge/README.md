@@ -51,16 +51,14 @@ regenerating it, then write `app.conf` with that value.
 
 A bare `terraform apply` is **forbidden**: it would draw a new password.
 
-To do in `main.tf`:
+What you must get:
 
-1. **add an `import` block**: `to = random_password.db`, `id =
-   file("${path.module}/mot-de-passe-existant.txt")`;
-2. fill the **`length`** of `random_password.db` (the exact length of the existing
-   password);
-3. fill the **`content`** of `local_file.configuration`, of the form
-   `"mdp=${random_password.db.result}"`.
+1. `random_password.db` holds the password from `mot-de-passe-existant.txt`,
+   attached to the state without being regenerated;
+2. a plan run right after announces no replacement of that password;
+3. `app.conf` contains the line `mdp=` followed by that password.
 
-Then apply: the `import` block attaches the existing object, with no regeneration.
+Fill the `???` in `main.tf` and add what is missing.
 
 ### 🔍 Validation
 
