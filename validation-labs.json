@@ -1,5 +1,5 @@
 {
-  "genere_le": "2026-12-04 17:29:04",
+  "genere_le": "2026-12-04 18:18:56",
   "terraform": "Terraform v1.17.2",
   "dsoxlab": "dsoxlab 0.11.7",
   "labs": {
@@ -274,7 +274,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "5/5",
-      "duree_s": 10.8,
+      "duree_s": 9.2,
       "traces": [],
       "pourquoi": ""
     },
@@ -329,7 +329,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "5/5",
-      "duree_s": 7.3,
+      "duree_s": 6.9,
       "traces": [],
       "pourquoi": ""
     },
@@ -340,7 +340,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 9.9,
+      "duree_s": 7.8,
       "traces": [],
       "pourquoi": ""
     },
@@ -373,7 +373,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "7/7",
-      "duree_s": 8.3,
+      "duree_s": 7.0,
       "traces": [],
       "pourquoi": ""
     },
@@ -384,7 +384,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 8.2,
+      "duree_s": 8.0,
       "traces": [],
       "pourquoi": ""
     },
@@ -417,7 +417,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 8.6,
+      "duree_s": 8.1,
       "traces": [],
       "pourquoi": ""
     },
@@ -780,7 +780,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "7/7",
-      "duree_s": 9.5,
+      "duree_s": 8.5,
       "traces": [],
       "pourquoi": ""
     },
@@ -901,7 +901,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 13.2,
+      "duree_s": 8.3,
       "traces": [],
       "pourquoi": ""
     },
