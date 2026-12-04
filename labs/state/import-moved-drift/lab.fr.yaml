@@ -1,0 +1,9 @@
+---
+title: Adopter une infrastructure et la refactorer sans la recréer
+description: Adopter avec des blocs import des objets Vault créés à la main,
+  compléter une configuration générée, adopter une dépendance à part, déplacer un
+  objet géré dans un module avec moved, et réconcilier une dérive en alignant le
+  code sur le réel. Objectif Associate 7a, objectif Professional 3d.
+# doc_url provisoire : la page de la leçon s'écrit côté site (fiche
+# TF-STATE-IMPORT). À repointer sur sa section « Mettre en pratique ».
+doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/state/diagnostiquer-state/

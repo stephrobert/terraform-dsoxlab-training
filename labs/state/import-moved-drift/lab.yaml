@@ -1,0 +1,52 @@
+---
+id: state-import-moved-drift
+title: Adopt an infrastructure and refactor it without recreating it
+description: Adopt Vault objects created by hand with import blocks, complete a
+  generated configuration, adopt a dependency on its own, move a managed object
+  into a module with moved, and reconcile a drift by aligning the code on reality.
+  Associate objective 7a, Professional objective 3d.
+section: state
+level: l2
+difficulty: intermediate
+lab_type: lab
+estimated_time: 50m
+skills:
+- terraform
+- import
+- moved
+- drift
+- vault
+distros:
+- debian13
+# doc_url provisoire : la page de la leçon s'écrit côté site (fiche
+# TF-STATE-IMPORT). À repointer sur sa section « Mettre en pratique ».
+doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/state/diagnostiquer-state/
+certification_tags:
+- tf-associate
+- tf-professional
+runtime:
+  type: shell
+  workdir: challenge/work
+  fixtures:
+  - versions.tf
+  - providers.tf
+  - archives.tf
+  - paie.tf
+  - modules/coffre/main.tf
+  - politiques/paie-lecture.hcl
+  services:
+  - name: vault
+    image: hashicorp/vault:1.21
+    ports:
+    - "8200:8200"
+    run_args:
+    - --cap-add=IPC_LOCK
+    env:
+      VAULT_DEV_ROOT_TOKEN_ID: root
+    ready_tcp: 8200
+    ready_exec: vault status -address=http://127.0.0.1:8200
+    ready_timeout: 60
+validation:
+  functional: true
+  security: false
+  persistence_after_reboot: false
