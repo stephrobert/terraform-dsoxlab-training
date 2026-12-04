@@ -13,7 +13,7 @@ and First infrastructures modules.
 | `guard` | the critical machine refuses destruction and replacement; another machine is recreated before being destroyed |
 | `sensitive` | the application secret reaches the machine, and appears neither in the state nor in the plan |
 
-Workstation prerequisites: Terraform 1.16 and libvirt (`qemu:///system`), as
+Workstation prerequisites: Terraform 1.17 and libvirt (`qemu:///system`), as
 for the First infrastructures labs. The setup downloads the cloud image the
 first time, with its checksum verified.
 

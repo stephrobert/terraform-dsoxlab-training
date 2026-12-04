@@ -63,8 +63,14 @@ la forme de votre code :
 
 ### Comment c'est noté
 
-Le rapport donne un verdict par compétence : `workflow`, `resource`,
-`parameterize`, `expression`, `guard`, `sensitive`. Une compétence en échec
-renvoie aux leçons qui l'enseignent.
+`dsoxlab check` affiche le score, le verdict au regard du seuil de 70 %
+du barème, et le nom de chaque contrôle non satisfait. Ce nom commence
+par la compétence qu'il note : `workflow`, `resource`, `parameterize`, `expression`, `guard`, `sensitive`. Aucun message d'aide ne
+s'affiche, même avec `-v` : c'est une épreuve.
+
+Trois contrôles sont bloquants : les deux contrôles `sensitive` (le secret
+arrive dans la machine sans figurer dans le state ni dans le plan) et
+`guard_la_machine_critique_refuse_un_plan_de_destruction`. S'il en manque
+un, l'épreuve est refusée quel que soit le score.
 
 Pour faire noter : `dsoxlab check`.

@@ -55,7 +55,13 @@ Results, checked on the real state, never on the shape of your code:
 
 ### How it is graded
 
-The report gives a verdict per skill: `modularize`, `reuse`. A failed skill
-points to the lessons that teach it.
+`dsoxlab check` shows the score, the verdict against the 70 % threshold
+of the grading scale, and the name of each unmet check. That name starts
+with the skill it grades: `modularize`, `reuse`. No help message is shown,
+not even with `-v`: this is an exam.
+
+One check is blocking: `modularize_le_projet_en_service_garde_ses_machines`.
+Recreating the machines in service cannot be undone: if it fails, the exam is
+refused whatever the score.
 
 To get graded: `dsoxlab check`.

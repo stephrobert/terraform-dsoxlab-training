@@ -13,7 +13,7 @@ les modules Découvrir, Écrire du code et Premières infras.
 | `guard` | la machine critique refuse destruction et remplacement ; une autre machine est recréée avant d'être détruite |
 | `sensitive` | le secret d'application arrive dans la machine, et ne figure ni dans le state ni dans le plan |
 
-Prérequis du poste : Terraform 1.16 et libvirt (`qemu:///system`), comme pour
+Prérequis du poste : Terraform 1.17 et libvirt (`qemu:///system`), comme pour
 les labs de Premières infras. La préparation télécharge l'image cloud la
 première fois, empreinte vérifiée.
 

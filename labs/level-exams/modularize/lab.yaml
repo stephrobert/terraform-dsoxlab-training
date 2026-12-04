@@ -10,6 +10,11 @@ difficulty: advanced
 # parce qu'il reste la validation obligatoire du niveau t2.
 lab_type: challenge
 estimated_time: 2h
+# Seuil commun aux challenges et aux épreuves du catalogue : 70 % du barème.
+exam_passing_score: 70
+# Recréer les machines en service invalide l'épreuve, quel que soit le score.
+exam_blocking_checks:
+- test_modularize_le_projet_en_service_garde_ses_machines
 skills:
 - terraform
 - modularize

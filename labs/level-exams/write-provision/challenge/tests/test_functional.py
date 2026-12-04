@@ -6,8 +6,9 @@ retour, secret relu dans la machine. Le code de l'apprenant n'est jamais lu :
 le harnais lui donne d'autres catalogues et observe ce qu'il en fait.
 
 Le nom de chaque test commence par la compétence qu'il note : `workflow`,
-`resource`, `parameterize`, `expression`, `guard`, `sensitive`. Le rapport de
-`dsoxlab check` donne ainsi un verdict par compétence.
+`resource`, `parameterize`, `expression`, `guard`, `sensitive`. `dsoxlab check`
+affiche le nom de chaque contrôle non satisfait, sans message : c'est une
+épreuve (`exam_passing_score: 70`).
 
 Ce que la préparation (`setup.yaml`) a retenu pour le harnais vit dans
 `$LAB_STATE_DIR/epreuve.json`, hors du répertoire de travail : préfixe,
