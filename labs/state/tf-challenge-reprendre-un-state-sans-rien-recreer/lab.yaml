@@ -1,0 +1,49 @@
+---
+# Challenge du module « State » (commande TF-LABS-2 du 2026-12-03, fiche
+# 3.7). Dernière entrée du module, après le quiz. Sans guidage ni indice.
+# La préparation applique la version d'avant la réorganisation, joue les
+# changements faits à la main, puis installe le code réorganisé.
+# Hors périmètre : modules, workspaces, backend distant réel, chaîne
+# automatisée.
+id: tf-challenge-reprendre-un-state-sans-rien-recreer
+title: Take over a state without recreating anything
+description: |
+  The code of a platform has been reorganized, and its addresses no longer
+  match the state. A token created by hand must come under management, a
+  report must leave it without being deleted, a file corrected by hand must
+  be accepted, and the state must move to a backend set by a partial
+  configuration. Take it all over without recreating anything, after taking a
+  backup.
+section: state
+level: l2
+difficulty: intermediate
+lab_type: challenge
+exam_passing_score: 70
+estimated_time: 45m
+skills:
+- terraform
+- state
+- refactor
+- import
+- moved
+- removed
+- backends
+distros:
+- debian13
+# doc_url provisoire : la page du challenge s'écrit côté site après la
+# livraison du lab. À repointer sur https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/reprendre-un-state-sans-rien-recreer/#mettre-en-pratique
+doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/state/diagnostiquer-state/
+certification_tags:
+- tf-associate
+runtime:
+  type: shell
+  workdir: challenge/work
+  fixtures:
+  - versions.tf
+  - main.tf
+  - reorganise/main.tf
+  - reorganise/backend.tf
+validation:
+  functional: true
+  security: false
+  persistence_after_reboot: false

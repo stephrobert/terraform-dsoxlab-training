@@ -117,6 +117,7 @@ SANS_INDICE = {
     "level-exams/modularize",
     "level-exams/operate-state",
     "level-exams/write-provision",
+    "state/tf-challenge-reprendre-un-state-sans-rien-recreer",
     "write-code/sensitive-data/tf-challenge-livrer-un-secret-sans-trace",
     "write-code/tf-challenge-calculer-des-valeurs",
     "write-code/tf-challenge-decrire-et-parametrer",
