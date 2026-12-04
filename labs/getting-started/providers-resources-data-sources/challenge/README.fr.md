@@ -10,7 +10,7 @@ l'a jamais créé.
 | Fichier | État |
 | --- | --- |
 | `catalogue.txt` | fourni, **à ne pas modifier** |
-| `versions.tf` | le bloc `required_providers` est vide |
+| `terraform.tf` | le bloc `required_providers` est vide |
 | `main.tf` | quatre blocs dont la **nature** est un `???` |
 | `outputs.tf` | deux sorties à écrire |
 
@@ -18,12 +18,12 @@ l'a jamais créé.
 
 ### ✅ Objectif
 
-1. **Déclarer les trois providers** (`local`, `null`, `random`) avec une
-   contrainte de version **pessimiste**.
+1. **Déclarer les deux providers** (`local`, `random`) avec une contrainte
+   de version **pessimiste**.
 2. **Choisir la nature de chaque bloc** : celui qui lit `catalogue.txt`, et ceux
    qui créent.
 3. **Référencer plutôt que recopier** : le fichier écrit dérive de ce que le
-   catalogue contient, et le `triggers` du sceau porte **à la fois** la valeur
+   catalogue contient, et le `triggers_replace` du sceau porte **à la fois** la valeur
    tirée au sort et ce qui a été lu.
 4. **Deux sorties**, de deux natures différentes.
 

@@ -1,6 +1,6 @@
 # A COMPLETER.
 #
-# Trois providers sont utilises par ce lab : `local`, `null` et `random`.
+# Deux providers sont utilises par ce lab : `local` et `random`.
 # Declarez-les avec leur source et une contrainte de version PESSIMISTE (`~>`),
 # celle qui laisse flotter le dernier composant ecrit.
 #

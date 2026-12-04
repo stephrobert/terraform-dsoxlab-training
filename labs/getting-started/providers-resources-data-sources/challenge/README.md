@@ -10,7 +10,7 @@ created it.
 | File | State |
 | --- | --- |
 | `catalogue.txt` | supplied, **not to be modified** |
-| `versions.tf` | the `required_providers` block is empty |
+| `terraform.tf` | the `required_providers` block is empty |
 | `main.tf` | four blocks whose **kind** is a `???` |
 | `outputs.tf` | two outputs to write |
 
@@ -18,12 +18,12 @@ created it.
 
 ### ✅ Objective
 
-1. **Declare the three providers** (`local`, `null`, `random`) with a
-   **pessimistic** version constraint.
+1. **Declare the two providers** (`local`, `random`) with a **pessimistic**
+   version constraint.
 2. **Choose each block's kind**: the one reading `catalogue.txt`, and those
    creating.
 3. **Reference rather than copy**: the written file derives from the catalogue's
-   contents, and the seal's `triggers` carries **both** the drawn value and what
+   contents, and the seal's `triggers_replace` carries **both** the drawn value and what
    was read.
 4. **Two outputs**, of two different kinds.
 
