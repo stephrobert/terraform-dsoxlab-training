@@ -1,16 +1,17 @@
 # Terraform keeps a memory: the state
 
-The lesson says that Terraform compares your code with its memory, the state,
-and only changes what differs. This course makes you see it. You compare a
-script and Terraform run twice, you take the memory away to see what Terraform
-decides without it, you edit a file by hand, and you look for a sensitive value
-in the state.
+The lesson presents the three building blocks of a configuration: the
+provider, the resource Terraform creates, and the data source it only reads.
+This course makes you see what Terraform keeps of each one in its memory, the
+state. You compare a script and Terraform run twice, you take the memory away to
+see what Terraform decides without it, you edit a file by hand, you look for a
+sensitive value in the state, then you read a file without managing it.
 
 You work in a scratch directory in your home directory, with a file named
 `serveurs-tf.txt`. The challenge is about another configuration, which you will
 complete on your own at the end.
 
-Related lesson: [What is Terraform?](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/presentation-terraform/) (in French)
+Related lesson: [Providers, resources and data sources](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/providers-resources-data-sources/) (in French)
 
 ## 🔧 Before you start
 
@@ -32,7 +33,7 @@ Terraform v1.17.2
 on linux_amd64
 ```
 
-The outputs in this course were captured on 1 December 2026 with
+The outputs in this course were captured on 1 and 4 December 2026 with
 Terraform 1.17.2 and the `hashicorp/local` provider 2.9.1. With another version,
 a message may look slightly different.
 
@@ -211,15 +212,84 @@ jeton-e2d02c5d2e7969e543c19199005103b4cef156f9
 state holds secrets in clear text. One more reason to protect it, and never to
 commit it.
 
-## 🧹 Clean up
+## 📖 Exercise 5: read a file without managing it
 
-Destroy what Terraform created, then remove the scratch directory. The last
-command counts the scratch directories left:
+A data source reads an object that already exists. Terraform uses it, but does
+not create it and will not destroy it. In a second scratch directory, write a
+file by hand, then a configuration that reads it and copies its content into a
+managed file:
 
 ```bash
+mkdir -p ~/essai-lecture && cd ~/essai-lecture
+echo "Nadia, poste 4412" > astreinte.txt
+cat > main.tf <<'EOF'
+terraform {
+  required_providers {
+    local = {
+      source  = "hashicorp/local"
+      version = "~> 2.5"
+    }
+  }
+}
+
+data "local_file" "astreinte" {
+  filename = "${path.module}/astreinte.txt"
+}
+
+resource "local_file" "affiche" {
+  filename = "${path.module}/affiche.txt"
+  content  = "Ce soir, appelez : ${data.local_file.astreinte.content}"
+}
+EOF
+terraform init -input=false | grep -E "Installed|successfully"
+terraform apply -auto-approve | grep -E "Reading|Read complete|Creating|Creation|Apply complete"
+cat affiche.txt
+```
+
+```text
+- Installed hashicorp/local v2.9.1 (signed by HashiCorp)
+Terraform has been successfully initialized!
+data.local_file.astreinte: Reading...
+data.local_file.astreinte: Read complete after 0s [id=8807653e8416fda5aa10803236dcd29a98952f08]
+local_file.affiche: Creating...
+local_file.affiche: Creation complete after 0s [id=965e4b602afefdbe7a7ffec624f3f936e3e41616]
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+Ce soir, appelez : Nadia, poste 4412
+```
+
+Two blocks, but only one object created (`1 added`). For the data source,
+Terraform prints `Reading` and `Read complete`, never `Creating`. Now look at
+how the state files the two:
+
+```bash
+terraform state list
+terraform show -json | jq -r '.values.root_module.resources[] | "\(.mode)  \(.address)"'
+```
+
+```text
+data.local_file.astreinte
+local_file.affiche
+data  data.local_file.astreinte
+managed  local_file.affiche
+```
+
+The state keeps both, but not in the same role. The `mode` field separates
+them: `managed` for what Terraform created and will have to destroy, `data` for
+what it only read. The data source address also starts with `data.`.
+`astreinte.txt` does not belong to Terraform: a `destroy` would leave it in
+place.
+
+## 🧹 Clean up
+
+Destroy what Terraform created in the first directory, then remove both
+scratch directories. The second one only holds local files: removing it is
+enough. The last command counts the scratch directories left:
+
+```bash
+cd ~/essai-memoire
 terraform destroy -auto-approve | tail -1
 cd ~
-rm -rf ~/essai-memoire; ls -d ~/essai-* 2>/dev/null | wc -l
+rm -rf ~/essai-memoire ~/essai-lecture; ls -d ~/essai-* 2>/dev/null | wc -l
 ```
 
 ```text

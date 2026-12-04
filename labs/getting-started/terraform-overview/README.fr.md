@@ -1,16 +1,18 @@
 # Terraform garde une mémoire : le state
 
-La leçon dit que Terraform compare votre code à sa mémoire, le state, et ne
-change que ce qui diffère. Ce cours vous le fait constater. Vous comparez un
-script et Terraform lancés deux fois, vous retirez la mémoire pour voir ce que
-Terraform décide sans elle, vous modifiez un fichier à la main, et vous
-cherchez une valeur sensible dans le state.
+La leçon présente les trois briques d'une configuration : le provider, la
+resource que Terraform crée et la data source qu'il se contente de lire. Ce
+cours vous fait constater ce que Terraform garde de chacune dans sa mémoire, le
+state. Vous comparez un script et Terraform lancés deux fois, vous retirez la
+mémoire pour voir ce que Terraform décide sans elle, vous modifiez un fichier à
+la main, vous cherchez une valeur sensible dans le state, puis vous lisez un
+fichier sans le gérer.
 
 Vous travaillez dans un répertoire d'essai de votre dossier personnel, avec un
 fichier `serveurs-tf.txt`. Le challenge porte sur une autre configuration, que
 vous complèterez seul, à la fin.
 
-Page associée : [Qu'est-ce que Terraform ?](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/presentation-terraform/)
+Page associée : [Providers, resources et data sources](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/providers-resources-data-sources/)
 
 ## 🔧 Avant de commencer
 
@@ -32,7 +34,7 @@ Terraform v1.17.2
 on linux_amd64
 ```
 
-Les sorties de ce cours ont été relevées le 1er décembre 2026 avec
+Les sorties de ce cours ont été relevées les 1er et 4 décembre 2026 avec
 Terraform 1.17.2 et le provider `hashicorp/local` 2.9.1. Avec une autre
 version, un message peut changer légèrement de forme.
 
@@ -214,15 +216,85 @@ jeton-e2d02c5d2e7969e543c19199005103b4cef156f9
 state contient les secrets en clair. C'est une raison de plus pour le protéger,
 et pour ne jamais le committer.
 
-## 🧹 Nettoyage
+## 📖 Exercice 5 : lire un fichier sans le gérer
 
-Détruisez ce que Terraform a créé, puis supprimez le répertoire d'essai. La
-dernière commande compte les répertoires d'essai qui restent :
+Une data source lit un objet qui existe déjà. Terraform s'en sert, mais il ne
+le crée pas et ne le détruira pas. Dans un second répertoire d'essai, écrivez un
+fichier à la main, puis une configuration qui le lit et recopie son contenu
+dans un fichier géré :
 
 ```bash
+mkdir -p ~/essai-lecture && cd ~/essai-lecture
+echo "Nadia, poste 4412" > astreinte.txt
+cat > main.tf <<'EOF'
+terraform {
+  required_providers {
+    local = {
+      source  = "hashicorp/local"
+      version = "~> 2.5"
+    }
+  }
+}
+
+data "local_file" "astreinte" {
+  filename = "${path.module}/astreinte.txt"
+}
+
+resource "local_file" "affiche" {
+  filename = "${path.module}/affiche.txt"
+  content  = "Ce soir, appelez : ${data.local_file.astreinte.content}"
+}
+EOF
+terraform init -input=false | grep -E "Installed|successfully"
+terraform apply -auto-approve | grep -E "Reading|Read complete|Creating|Creation|Apply complete"
+cat affiche.txt
+```
+
+```text
+- Installed hashicorp/local v2.9.1 (signed by HashiCorp)
+Terraform has been successfully initialized!
+data.local_file.astreinte: Reading...
+data.local_file.astreinte: Read complete after 0s [id=8807653e8416fda5aa10803236dcd29a98952f08]
+local_file.affiche: Creating...
+local_file.affiche: Creation complete after 0s [id=965e4b602afefdbe7a7ffec624f3f936e3e41616]
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+Ce soir, appelez : Nadia, poste 4412
+```
+
+Deux blocs, mais un seul objet créé (`1 added`). Pour la data source,
+Terraform écrit `Reading` et `Read complete`, jamais `Creating`. Regardez
+maintenant comment le state range les deux :
+
+```bash
+terraform state list
+terraform show -json | jq -r '.values.root_module.resources[] | "\(.mode)  \(.address)"'
+```
+
+```text
+data.local_file.astreinte
+local_file.affiche
+data  data.local_file.astreinte
+managed  local_file.affiche
+```
+
+Le state garde les deux, mais pas au même titre. Le champ `mode` les sépare :
+`managed` pour ce que Terraform a créé et devra détruire, `data` pour ce qu'il
+a seulement lu. L'adresse de la data source commence d'ailleurs par `data.`.
+`astreinte.txt` n'appartient pas à Terraform : un `destroy` le laisserait en
+place.
+
+## 🧹 Nettoyage
+
+Détruisez ce que Terraform a créé dans le premier répertoire, puis supprimez les
+deux répertoires d'essai. Le second ne contient que des fichiers locaux : le
+supprimer suffit. La dernière commande compte les répertoires d'essai qui
+restent :
+
+```bash
+cd ~/essai-memoire
 terraform destroy -auto-approve | tail -1
 cd ~
-rm -rf ~/essai-memoire; ls -d ~/essai-* 2>/dev/null | wc -l
+rm -rf ~/essai-memoire ~/essai-lecture; ls -d ~/essai-* 2>/dev/null | wc -l
 ```
 
 ```text

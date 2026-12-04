@@ -1,24 +1,24 @@
-# Trois declarations, trois trous. Remplacez chaque ??? .
+# Trois déclarations, trois trous. Remplacez chaque ??? .
 #
-# Le point du lab n'est pas d'ecrire du HCL : c'est de comprendre ce que
-# Terraform garde en memoire, et ce qu'il ignore.
+# Le point du lab n'est pas d'écrire du HCL : c'est de comprendre ce que
+# Terraform garde en mémoire, et ce qu'il ignore.
 
-# Un nom genere par le provider. Deux mots separes par un tiret.
+# Un nom généré par le provider. Deux mots séparés par un tiret.
 resource "random_pet" "nom" {
   length    = ???
   separator = "-"
 }
 
-# Le rapport ecrit sur le disque. Son contenu doit etre CONSTRUIT a partir de
-# l'identifiant produit ci-dessus, jamais recopie a la main : c'est cette
-# reference qui cree la dependance entre les deux ressources.
+# Le rapport écrit sur le disque. Son contenu doit être CONSTRUIT à partir de
+# l'identifiant produit ci-dessus, jamais recopié à la main : c'est cette
+# référence qui crée la dépendance entre les deux ressources.
 resource "local_file" "rapport" {
   content  = ???
   filename = ???
 }
 
-# Une donnee seulement LUE. Elle ne cree rien, ne detruit rien, et n'a pas le
-# meme statut dans le state qu'une ressource geree.
+# Une donnée seulement LUE. Elle ne crée rien, ne détruit rien, et n'a pas le
+# même statut dans le state qu'une ressource gérée.
 data "local_file" "inventaire" {
   filename = ???
 }
