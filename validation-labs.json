@@ -1,5 +1,5 @@
 {
-  "genere_le": "2026-12-04 16:45:22",
+  "genere_le": "2026-12-04 17:29:04",
   "terraform": "Terraform v1.17.2",
   "dsoxlab": "dsoxlab 0.11.7",
   "labs": {
@@ -373,7 +373,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "7/7",
-      "duree_s": 7.3,
+      "duree_s": 8.3,
       "traces": [],
       "pourquoi": ""
     },
@@ -769,7 +769,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "6/6",
-      "duree_s": 3.7,
+      "duree_s": 3.8,
       "traces": [],
       "pourquoi": ""
     },
@@ -890,7 +890,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "7/7",
-      "duree_s": 9.0,
+      "duree_s": 6.9,
       "traces": [],
       "pourquoi": ""
     },
@@ -978,7 +978,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "9/9",
-      "duree_s": 13.6,
+      "duree_s": 8.6,
       "traces": [],
       "pourquoi": ""
     },
@@ -1110,7 +1110,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 6.4,
+      "duree_s": 5.2,
       "traces": [],
       "pourquoi": ""
     }
