@@ -8,10 +8,6 @@ terraform {
       source  = "hashicorp/local"
       version = "~> 2.5"
     }
-    null = {
-      source  = "hashicorp/null"
-      version = "~> 3.2"
-    }
   }
 }
 
@@ -48,7 +44,7 @@ resource "local_file" "archive_programme" {
   content  = local_file.programme.content
 }
 
-resource "null_resource" "controle" {
+resource "terraform_data" "controle" {
   depends_on = [local_file.programme]
 
   provisioner "local-exec" {
