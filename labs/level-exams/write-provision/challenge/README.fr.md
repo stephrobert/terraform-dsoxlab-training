@@ -70,7 +70,7 @@ s'affiche, même avec `-v` : c'est une épreuve.
 
 Trois contrôles sont bloquants : les deux contrôles `sensitive` (le secret
 arrive dans la machine sans figurer dans le state ni dans le plan) et
-`guard_la_machine_critique_refuse_un_plan_de_destruction`. S'il en manque
+`guard la machine critique refuse un plan de destruction`. S'il en manque
 un, l'épreuve est refusée quel que soit le score.
 
 Pour faire noter : `dsoxlab check`.

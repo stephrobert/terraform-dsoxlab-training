@@ -61,7 +61,7 @@ du barème, et le nom de chaque contrôle non satisfait. Ce nom commence
 par la compétence qu'il note : `modularize`, `reuse`. Aucun message d'aide ne
 s'affiche, même avec `-v` : c'est une épreuve.
 
-Un contrôle est bloquant : `modularize_le_projet_en_service_garde_ses_machines`.
+Un contrôle est bloquant : `modularize le projet en service garde ses machines`.
 Recréer les machines en service ne se rattrape pas : s'il échoue, l'épreuve est
 refusée quel que soit le score.
 

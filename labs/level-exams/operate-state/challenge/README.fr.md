@@ -65,8 +65,8 @@ du barème, et le nom de chaque contrôle non satisfait. Ce nom commence
 par la compétence qu'il note : `state`, `refactor`, `environment`, `automate`. Aucun message d'aide ne
 s'affiche, même avec `-v` : c'est une épreuve.
 
-Deux contrôles sont bloquants : `state_aucun_forcage_du_verrou` et
-`refactor_les_machines_de_prod_gardent_leur_identite`. Forcer le verrou d'une
+Deux contrôles sont bloquants : `state aucun forcage du verrou` et
+`refactor les machines de prod gardent leur identite`. Forcer le verrou d'une
 autre exécution ou recréer la production ne se rattrape pas : s'il en manque
 un, l'épreuve est refusée quel que soit le score.
 

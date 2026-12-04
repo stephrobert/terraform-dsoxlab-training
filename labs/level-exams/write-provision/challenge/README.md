@@ -69,7 +69,7 @@ not even with `-v`: this is an exam.
 
 Three checks are blocking: both `sensitive` checks (the secret reaches
 the machine without appearing in the state or the plan) and
-`guard_la_machine_critique_refuse_un_plan_de_destruction`. If one fails,
+`guard la machine critique refuse un plan de destruction`. If one fails,
 the exam is refused whatever the score.
 
 To get graded: `dsoxlab check`.
