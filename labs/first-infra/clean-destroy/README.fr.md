@@ -4,7 +4,7 @@
 mène à deux erreurs symétriques : croire qu'un garde-fou protège alors qu'il ne
 protège plus, et supprimer un fichier qu'il fallait garder.
 
-Le lab se joue **hors ligne**, sur les providers `random`, `local` et `null` :
+Le lab se joue **hors ligne**, sur les providers `random` et `local` :
 tout est déterministe et rejouable.
 
 ## Les quatre gestes

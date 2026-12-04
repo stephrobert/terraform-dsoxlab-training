@@ -22,8 +22,8 @@ resource "local_file" "inventaire" {
   }
 }
 
-resource "null_resource" "empreinte" {
-  triggers = {
+resource "terraform_data" "empreinte" {
+  triggers_replace = {
     inventaire = local_file.inventaire.filename
   }
 }
