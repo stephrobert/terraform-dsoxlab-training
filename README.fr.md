@@ -202,6 +202,7 @@ est générée à partir des vrais `lab.yaml` : lancez
 | `write-code-dynamic-blocks` | Générer des blocs, et savoir ne pas le faire | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/blocs-dynamiques/) |
 | `write-code-depends-on` | depends_on ne se pose que là où une référence ne peut aller | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/depends-on/) |
 | `write-code-lifecycle` | Le bloc lifecycle décide de l'ordre, pas vous | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/lifecycle-terraform/) |
+| `tf-challenge-generer-depuis-un-catalogue` | Générer les configurations des serveurs depuis un catalogue | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/data-sources/) |
 | `write-code-tfvars-files` | La faute de frappe qui ne casse rien | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/fichiers-tfvars/) |
 | `write-code-version-constraints` | Contraintes de version et lock file | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/version-constraints-terraform/) |
 | `tf-challenge-decrire-et-parametrer` | Décrire et paramétrer un stand de démonstration | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/version-constraints-terraform/) |
@@ -210,6 +211,7 @@ est générée à partir des vrais `lab.yaml` : lancez
 | `write-code-sensitive-data-ephemeral-values` | La valeur qui ne touche jamais le state | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/gestion-donnees-sensibles/ephemeral-values/) |
 | `write-code-sensitive-data-write-only-arguments` | Arguments write-only : un secret qui n'atterrit jamais dans le state | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell + floci | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/gestion-donnees-sensibles/write-only-arguments/) |
 | `write-code-sensitive-data-vault-secrets` | Lire des secrets depuis Vault | l2 | TF-PROFESSIONAL | shell + vault | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/gestion-donnees-sensibles/vault-secrets/) |
+| `tf-challenge-livrer-un-secret-sans-trace` | Livrer un secret sans laisser de trace | l1 | TF-ASSOCIATE | shell + vault | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/gestion-donnees-sensibles/vault-secrets/) |
 
 ### Terraform State
 
@@ -225,6 +227,7 @@ est générée à partir des vrais `lab.yaml` : lancez
 | `state-removed-block` | Le bloc removed : léguer une infrastructure sans la détruire | l2 | TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/state/bloc-removed/) |
 | `state-backup-restore-state` | Restaurer un state amputé : choisir la bonne sauvegarde, prouver que rien n'a été recréé | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/state/sauvegarder-restaurer-state/) |
 | `state-diagnose-state` | Diagnostiquer une dérive et adopter une orpheline, sans perdre sa valeur | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/state/diagnostiquer-state/) |
+| `tf-challenge-reprendre-un-state-sans-rien-recreer` | Reprendre un state sans rien recréer | l2 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/state/diagnostiquer-state/) |
 
 ### Terraform Modules
 
@@ -250,6 +253,7 @@ est générée à partir des vrais `lab.yaml` : lancez
 | `environments-workspace` | Un seul répertoire, trois états qui ne se voient pas | l3 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/environnements/workspace/) |
 | `environments-when-to-use-workspaces` | Workspaces ou configurations separees, et ce que coute la decoupe | l3 | TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/environnements/quand-utiliser-workspaces/) |
 | `environments-monorepo-vs-repo-per-stack` | Decouper un monorepo en deux stacks qui se parlent | l3 | TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/environnements/monorepo-vs-repo-par-stack/) |
+| `tf-challenge-separer-dev-et-prod` | Séparer dev et prod | l2 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/environnements/monorepo-vs-repo-par-stack/) |
 | `environments-terraform-in-automation` | Exécuter Terraform en automation (CI/CD) | l3 | TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/environnements/terraform-en-automation/) |
 
 ### Terraform on AWS (via Floci)
@@ -301,9 +305,9 @@ est générée à partir des vrais `lab.yaml` : lancez
 |---|---|---|---|---|---|
 | `level-exams-write-provision` | Épreuve de niveau A : écrire et provisionner un environnement de démonstration | l2 | - | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/parcours/) |
 | `level-exams-operate-state` | Épreuve de niveau B : reprendre l'exploitation d'une plateforme | l3 | - | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/parcours/) |
-| `level-exams-modularize` | Épreuve de niveau C : faire d'un copier-coller un module versionné | l3 | - | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/parcours/) |
+| `level-exams-modularize` | Épreuve de niveau C : faire d'un copier-coller un module versionné | l3 | - | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/modules/anti-patterns-modules/) |
 
-_96 labs, table générée par `scripts/gen_catalog.py`._
+_100 labs, table générée par `scripts/gen_catalog.py`._
 <!-- LABS:END -->
 
 ## Contribuer et licence
