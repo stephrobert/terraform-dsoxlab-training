@@ -12,7 +12,7 @@ montage `labo`, un secret `smtp`, une politique `labo-lecture` et un montage
 `annuaire`. Le challenge porte sur d'autres objets, ceux d'une équipe paie et
 d'archives comptables, que vous traiterez seul, à la fin.
 
-Page associée : [diagnostiquer et adopter avec le state](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/state/diagnostiquer-state/)
+Page associée : [Adopter une infrastructure et la refactorer sans la recréer](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/state/importer-et-refactorer-sans-recreer/)
 
 ## 🔧 Avant de commencer
 

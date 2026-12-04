@@ -92,6 +92,7 @@ def _sections() -> list[tuple[str, str, list[dict]]]:
                 continue
 
             lab["_titre_fr"] = lab.get("title", "")
+            lab["_doc_url_fr"] = lab.get("doc_url", "")
             contrat_fr = dossier / "lab.fr.yaml"
             if contrat_fr.exists():
                 try:
@@ -100,6 +101,7 @@ def _sections() -> list[tuple[str, str, list[dict]]]:
                     print(f"  {rel}/{erreur}", file=sys.stderr)
                     fr = {}
                 lab["_titre_fr"] = fr.get("title", lab.get("title", ""))
+                lab["_doc_url_fr"] = fr.get("doc_url", lab.get("doc_url", ""))
             labs.append(lab)
 
         if labs:
@@ -115,8 +117,9 @@ def _certif(lab: dict) -> str:
     return " · ".join(str(t).upper() for t in tags)
 
 
-def _guide(lab: dict) -> str:
-    url = lab.get("doc_url", "")
+def _guide(lab: dict, lang: str) -> str:
+    # lab.yaml porte l'URL anglaise, lab.fr.yaml la française (dsoxlab 0.9.3).
+    url = lab.get("_doc_url_fr", "") if lang == "fr" else lab.get("doc_url", "")
     return f"[guide]({url})" if url else VIDE
 
 
@@ -144,7 +147,7 @@ def _table(lang: str) -> str:
                     niveau=lab.get("level", VIDE),
                     certif=_certif(lab),
                     rt=_runtime_label(lab, lang),
-                    guide=_guide(lab),
+                    guide=_guide(lab, lang),
                 )
             )
         lignes.append("")

@@ -12,7 +12,7 @@ You work in a scratch directory in your home folder, on a `labo` mount, a
 covers other objects, those of a payroll team and of accounting archives, which
 you will handle alone, at the end.
 
-Related page: [diagnose and adopt with the state](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/state/diagnostiquer-state/)
+Related page: [Adopt an infrastructure and refactor it without recreating it](https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/state/importer-et-refactorer-sans-recreer/)
 
 ## 🔧 Before you start
 
