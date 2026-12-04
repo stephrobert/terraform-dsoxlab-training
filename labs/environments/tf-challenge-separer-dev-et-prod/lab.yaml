@@ -1,0 +1,46 @@
+---
+# Challenge du module « Environnements » (commande TF-LABS-2 du 2026-12-03,
+# fiche 3.8). Placé avant « Exécuter Terraform en automation ». Sans guidage
+# ni indice. La préparation fait du répertoire un dépôt git, applique la
+# plateforme et `app` dans trois workspaces (dev, prod, recette).
+# Hors périmètre : codes de sortie et plan sauvegardé, Terragrunt, HCP
+# Terraform.
+id: tf-challenge-separer-dev-et-prod
+title: Separate dev and prod
+description: |
+  One configuration serves dev and prod through workspaces, an abandoned
+  workspace lingers, the platform stack keeps an administration password in
+  its state, and the `.gitignore` ignores the lock file. Split dev and prod
+  into two root configurations on the shared module, each with its own state
+  and values, read the platform through its state, and clean up the rest.
+section: environments
+level: l2
+difficulty: intermediate
+lab_type: challenge
+exam_passing_score: 70
+estimated_time: 45m
+skills:
+- terraform
+- environments
+- workspaces
+- backends
+- remote-state
+distros:
+- debian13
+# doc_url provisoire : la page du challenge s'écrit côté site après la
+# livraison du lab. À repointer sur https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/separer-dev-et-prod/#mettre-en-pratique
+doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/environnements/monorepo-vs-repo-par-stack/
+certification_tags:
+- tf-associate
+runtime:
+  type: shell
+  workdir: challenge/work
+  fixtures:
+  - .gitignore
+  - plateforme/main.tf
+  - app/main.tf
+  - modules/service/main.tf
+validation:
+  functional: true
+  security: false
+  persistence_after_reboot: false
