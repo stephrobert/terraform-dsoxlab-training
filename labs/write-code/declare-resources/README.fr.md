@@ -31,7 +31,8 @@ jq --version
 jq-1.7
 ```
 
-Les sorties ont été relevées le 1er décembre 2026 avec Terraform 1.17.2, le
+Les sorties ont été relevées le 1er décembre 2026 (le 4 décembre pour
+l'exercice 4) avec Terraform 1.17.2, le
 provider `hashicorp/local` 2.9.1 et jq 1.7.
 
 ## 🏷️ Exercice 1 : renommer une ressource la recrée
@@ -231,6 +232,81 @@ ressource `tainted` est toujours détruite et recréée, provisioner compris. C'
 une des raisons pour lesquelles la documentation réserve les provisioners aux
 cas qu'aucune ressource ne couvre. Votre identifiant sera différent.
 
+## 🔄 Exercice 4 : créer le remplaçant avant de détruire l'ancien
+
+Quand une ressource doit être remplacée, Terraform détruit d'abord l'ancienne,
+puis crée la nouvelle. Entre les deux, l'objet n'existe plus. Le bloc
+`lifecycle` règle le comportement d'une ressource, et `create_before_destroy`
+inverse cet ordre. Écrivez deux ressources remplacées par le même changement,
+une seule avec la règle :
+
+```bash
+mkdir -p ~/essai-ordre && cd ~/essai-ordre
+cat > main.tf <<'EOF'
+variable "edition" {
+  type    = number
+  default = 1
+}
+
+resource "terraform_data" "affiche" {
+  triggers_replace = var.edition
+}
+
+resource "terraform_data" "badge" {
+  triggers_replace = var.edition
+
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+EOF
+terraform init -input=false | grep successfully
+terraform apply -auto-approve | tail -1
+```
+
+```text
+Terraform has been successfully initialized!
+Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
+```
+
+Passez à l'édition 2, enregistrez le plan et lisez les actions de chaque
+ressource dans son JSON :
+
+```bash
+terraform plan -var edition=2 -out=ordre.tfplan | grep -E "^  # |^Plan:"
+terraform show -json ordre.tfplan | jq -c '.resource_changes[] | {adresse: .address, actions: .change.actions}'
+```
+
+```text
+  # terraform_data.affiche must be replaced
+  # terraform_data.badge must be replaced
+Plan: 2 to add, 0 to change, 2 to destroy.
+{"adresse":"terraform_data.affiche","actions":["delete","create"]}
+{"adresse":"terraform_data.badge","actions":["create","delete"]}
+```
+
+Le texte annonce deux remplacements identiques. Le JSON donne l'ordre :
+`["delete","create"]` pour l'affiche, `["create","delete"]` pour le badge.
+Appliquez et regardez les opérations :
+
+```bash
+terraform apply ordre.tfplan | grep -E "Creating|Destroying|Apply complete"
+```
+
+```text
+terraform_data.affiche: Destroying... [id=35d305e8-abe1-45f6-5d83-c9831b25e8ce]
+terraform_data.badge: Creating...
+terraform_data.badge (deposed object fac53322): Destroying... [id=87b86fe3-86dd-161b-3e8a-09921d6e4d69]
+terraform_data.affiche: Creating...
+Apply complete! Resources: 2 added, 0 changed, 2 destroyed.
+```
+
+Les deux ressources avancent en parallèle, donc les lignes se mélangent.
+Suivez-les une par une. L'affiche est détruite, puis recréée. Le nouveau badge
+est créé d'abord, et l'ancien, marqué `deposed` (écarté), n'est détruit
+qu'ensuite. Sur un vrai service, c'est ce qui évite une coupure. Vos
+identifiants seront différents.
+
 ## 🧹 Nettoyage
 
 Tout ce que ces exercices ont créé se trouve dans les deux répertoires d'essai :
@@ -239,7 +315,7 @@ commande compte les répertoires d'essai qui restent :
 
 ```bash
 cd ~
-rm -rf ~/essai-ressources ~/essai-provisioner; ls -d ~/essai-* 2>/dev/null | wc -l
+rm -rf ~/essai-ressources ~/essai-provisioner ~/essai-ordre; ls -d ~/essai-* 2>/dev/null | wc -l
 ```
 
 ```text

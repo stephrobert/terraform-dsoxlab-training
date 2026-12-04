@@ -4,11 +4,11 @@
 
 **Exam objective: 3a (version constraints, dependency lock file).**
 
-A version constraint reads fast and is understood poorly: `~>` bounds a series, `=` pins a single version, and the `terraform` block accepts no variable. The learner must set the right constraints and prove it via the actual selection and the lock file, without reopening a `.tf`.
+A version constraint reads fast and is understood poorly, and the `terraform` block accepts no variable. The learner must set the right constraints and prove it via the actual selection and the lock file, without reopening a `.tf`.
 
 ## Target capability
 
-Constrain the Terraform version with a literal, pin a provider to an exact version, bound another with the pessimistic operator, and know that the lock file freezes providers with `h1:` hashes and is committed. Know how to read the selection with `terraform version -json`.
+Constrain the Terraform version with a literal, pin a provider to an exact version, limit another to a series, and know that the lock file freezes providers with `h1:` hashes and is committed. Know how to read the selection with `terraform version -json`.
 
 ## Where the learner starts
 
@@ -20,8 +20,8 @@ The directory has `versions.tf` (holed) and `main.tf` (provided, two trivial res
 terraform {
   required_version = ???        # a LITERAL: the terraform block accepts no variable
   required_providers {
-    local  = { source = "hashicorp/local", version = ??? }    # PIN 2.5.1
-    random = { source = "hashicorp/random", version = ??? }   # PESSIMISTIC: 3.x, not 4.0
+    local  = { source = "hashicorp/local", version = ??? }    # 2.5.1, and no other
+    random = { source = "hashicorp/random", version = ??? }   # the 3 series from 3.6, never 4.0
   }
 }
 ```
@@ -30,9 +30,9 @@ terraform {
 
 ## The state to reach
 
-1. `required_version` is a **literal** satisfied by Terraform 1.15 (for example `>= 1.15.0`). A variable would raise `Variables not allowed`.
-2. The `local` provider is **pinned exactly** to `2.5.1`: `terraform version -json` shows it resolved to that version.
-3. The `random` provider is bounded **pessimistically** (`~> 3.6`): it resolves in the `3.x` series, never `4.0`.
+1. `required_version` is a **literal** that Terraform 1.15 and any newer version accept. A variable would raise `Variables not allowed`.
+2. The `local` provider accepts only `2.5.1`: `terraform version -json` shows it resolved to that version.
+3. The `random` provider accepts the 3 series from `3.6`: it resolves in the `3.x` series, never to `4.0`.
 4. The lock file `.terraform.lock.hcl` is generated, with `h1:` hashes for both providers and local's `2.5.1`.
 5. The project converges: `apply` succeeds and a second plan proposes nothing.
 
@@ -59,19 +59,18 @@ as-is.
 
 Complete the three constraints in `versions.tf`:
 
-1. **`required_version`**: a **literal** constraining Terraform to at least
-   `1.15.0` (for example `>= 1.15.0`). The `terraform` block accepts **no**
-   variable (`Variables not allowed`).
-2. **`local`**: **pin exactly** version `2.5.1` (operator `=`).
-3. **`random`**: bound it **pessimistically** to allow the whole compatible
-   `3.x` series (from `3.6`) but **never** `4.0` (`~> 3.6`).
+1. **`required_version`**: Terraform `1.15.0` or any newer version. The
+   `terraform` block accepts **no** variable (`Variables not allowed`).
+2. **`local`**: version `2.5.1`, and no other, not even a patch release.
+3. **`random`**: any version of the 3 series from `3.6`, patch releases
+   included, but **never** a 4.
 
 After `apply`, a second `terraform plan` must propose nothing.
 
 ### 🧭 What the lab makes you observe
 
-- **The exact pin `=`** resolves `local` to exactly `2.5.1`.
-- **The pessimistic `~>`** keeps `random` in the `3.x` series.
+- **An exact constraint** resolves `local` to exactly `2.5.1`.
+- **A series constraint** keeps `random` in the `3.x` series.
 - **The lock file** records `h1:` hashes and is committed.
 
 ### 🔍 Validation
@@ -81,5 +80,5 @@ dsoxlab check write-code-version-constraints
 ```
 
 Four tests reading `terraform version -json`, the lock file and return codes: the
-exact pin of `local`, the pessimistic of `random`, the lock's `h1:` hashes, and
+exact version of `local`, the series of `random`, the lock's `h1:` hashes, and
 idempotence. None reads your `.tf`.

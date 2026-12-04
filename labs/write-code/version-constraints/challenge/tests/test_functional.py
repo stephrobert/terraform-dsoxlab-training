@@ -7,8 +7,8 @@ On lit `terraform version -json` (versions retenues), le fichier de lock genere
 Faits verifies sur Terraform v1.15.4 :
 - un `required_version` litteral satisfait par 1.15.4 laisse `init` reussir ; une
   variable dans le bloc `terraform` leve « Variables not allowed » ;
-- un pin exact `= 2.5.1` resout le provider local a EXACTEMENT 2.5.1 ;
-- `~> 3.6` resout random dans [3.6, 4.0) ;
+- une contrainte exacte resout le provider local a EXACTEMENT 2.5.1 ;
+- une contrainte de serie resout random dans [3.6, 4.0) ;
 - le lock file enregistre des empreintes `h1:` par provider.
 """
 
@@ -55,10 +55,10 @@ def _selections(cwd: Path) -> dict:
 def test_local_epingle_exactement(initialise: Path) -> None:
     v = _selections(initialise).get("registry.terraform.io/hashicorp/local")
     assert v == "2.5.1", message(
-        en=f"local resolved to {v!r}, exactly 2.5.1 expected. Use the equality "
-        "operator: version = \"= 2.5.1\".",
-        fr=f"local résolu en {v!r}, attendu exactement 2.5.1. Utilisez l'opérateur "
-        "d'égalité : version = \"= 2.5.1\".",
+        en=f"local resolved to {v!r}, exactly 2.5.1 expected. The constraint must "
+        "accept that version and no other.",
+        fr=f"local résolu en {v!r}, attendu exactement 2.5.1. La contrainte doit "
+        "accepter cette version et aucune autre.",
     )
 
 
@@ -69,15 +69,15 @@ def test_local_epingle_exactement(initialise: Path) -> None:
 def test_random_pessimiste_dans_la_plage(initialise: Path) -> None:
     v = _selections(initialise).get("registry.terraform.io/hashicorp/random", "")
     assert re.match(r"^3\.", v), message(
-        en=f"random resolved to {v!r}, the 3.x series was expected. Use ~> 3.6 to "
-        "allow 3.x without ever reaching 4.0.",
-        fr=f"random résolu en {v!r}, attendu la série 3.x. Utilisez ~> 3.6 pour "
-        "autoriser 3.x sans jamais atteindre 4.0.",
+        en=f"random resolved to {v!r}, the 3.x series was expected. The constraint "
+        "must allow the 3 series and never reach 4.0.",
+        fr=f"random résolu en {v!r}, attendu la série 3.x. La contrainte doit "
+        "autoriser la série 3 sans jamais atteindre 4.0.",
     )
     major, minor = (int(x) for x in v.split(".")[:2])
     assert (major, minor) >= (3, 6), message(
-        en=f"random = {v}, >= 3.6 expected (constraint ~> 3.6).",
-        fr=f"random = {v}, attendu >= 3.6 (contrainte ~> 3.6).",
+        en=f"random = {v}, 3.6 or later expected in the 3 series.",
+        fr=f"random = {v}, attendu 3.6 ou plus dans la série 3.",
     )
 
 
