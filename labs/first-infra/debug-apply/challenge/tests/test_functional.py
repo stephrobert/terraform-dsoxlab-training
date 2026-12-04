@@ -38,7 +38,7 @@ LAB_ID = "first-infra-debug-apply"
 
 IDENTIFIANT = "random_pet.identifiant"
 INVENTAIRE = "local_file.inventaire"
-RAPPORT = "null_resource.rapport"
+RAPPORT = "terraform_data.rapport"
 
 # Les deux ressources que le premier apply cree AVANT d'echouer. Ce sont elles
 # qui doivent survivre a la reparation.
@@ -140,7 +140,7 @@ def repare() -> Iterator[None]:
 def test_la_ressource_fautive_existe_toujours(repare: None) -> None:
     """Faire disparaitre une ressource n'est pas la reparer.
 
-    Supprimer `null_resource.rapport`, ou la commenter, fait disparaitre
+    Supprimer `terraform_data.rapport`, ou la commenter, fait disparaitre
     l'echec ET le besoin. Le rapport devait etre produit : c'est la raison
     d'etre de cette ressource, pas un caprice.
     """
@@ -222,7 +222,7 @@ def test_les_ressources_deja_creees_n_ont_pas_ete_recreees(
 def test_le_rapport_existe_reellement_sur_le_disque(repare: None) -> None:
     """L'effet reel, et non la seule presence dans le state.
 
-    Une `null_resource` peut figurer au state alors que son provisioner n'a
+    Une `terraform_data` peut figurer au state alors que son provisioner n'a
     rien produit : le state enregistre ce que Terraform a decide, pas ce qui
     s'est passe sur le disque.
     """
