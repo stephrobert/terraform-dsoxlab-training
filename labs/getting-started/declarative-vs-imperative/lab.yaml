@@ -25,7 +25,7 @@ runtime:
   # Sans cette liste, AUCUNE fixture n'est posée : `dsoxlab run` laisse le
   # workdir vide, l'apprenant démarre devant rien, et rien ne le signale.
   fixtures:
-  - versions.tf
+  - terraform.tf
   - main.tf
   - outputs.tf
   - imperatif.sh

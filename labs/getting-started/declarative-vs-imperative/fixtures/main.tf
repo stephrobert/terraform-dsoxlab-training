@@ -25,6 +25,6 @@ resource "local_file" "rapport" {
 
 # Une ressource dont le declencheur depend de l'identifiant : elle ne sera
 # remplacee que si l'identifiant change.
-resource "null_resource" "empreinte" {
-  triggers = ???
+resource "terraform_data" "empreinte" {
+  triggers_replace = ???
 }

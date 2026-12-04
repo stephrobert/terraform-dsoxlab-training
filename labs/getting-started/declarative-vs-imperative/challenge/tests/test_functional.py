@@ -37,13 +37,12 @@ LAB_ID = "getting-started-declarative-vs-imperative"
 
 PROVIDERS_ATTENDUS = {
     "registry.terraform.io/hashicorp/local",
-    "registry.terraform.io/hashicorp/null",
     "registry.terraform.io/hashicorp/random",
 }
 GEREES_ATTENDUES = {
     "random_string.identifiant",
     "local_file.rapport",
-    "null_resource.empreinte",
+    "terraform_data.empreinte",
 }
 
 
@@ -127,21 +126,28 @@ def test_le_state_porte_les_trois_ressources_attendues(applied: Path) -> None:
     )
 
     empreinte = next(
-        r for r in ressources(applied) if r["address"] == "null_resource.empreinte"
+        r for r in ressources(applied) if r["address"] == "terraform_data.empreinte"
     )
     identifiant = next(
         r["values"]["result"]
         for r in ressources(applied)
         if r["address"] == "random_string.identifiant"
     )
-    assert identifiant in (empreinte["values"].get("triggers") or {}).values(), message(
-        en="The trigger of `null_resource.empreinte` does not depend on "
-        f"the identifier.\nIt is {empreinte['values'].get('triggers')!r}.\n\n"
+    declencheur = empreinte["values"].get("triggers_replace")
+    if isinstance(declencheur, dict):
+        valeurs = list(declencheur.values())
+    elif isinstance(declencheur, list):
+        valeurs = declencheur
+    else:
+        valeurs = [declencheur]
+    assert identifiant in valeurs, message(
+        en="The trigger of `terraform_data.empreinte` does not depend on "
+        f"the identifier.\nIt is {declencheur!r}.\n\n"
         "Without that dependency, nothing ties the resource to what it is "
         "supposed to track: it would be neither replaced when it should, nor spared "
         "when it should not.",
-        fr="Le déclencheur de `null_resource.empreinte` ne dépend pas de "
-        f"l'identifiant.\nIl vaut {empreinte['values'].get('triggers')!r}.\n\n"
+        fr="Le déclencheur de `terraform_data.empreinte` ne dépend pas de "
+        f"l'identifiant.\nIl vaut {declencheur!r}.\n\n"
         "Sans cette dépendance, rien ne relie la ressource à ce qu'elle est "
         "censée suivre : elle ne serait ni remplacée quand il faut, ni épargnée "
         "quand il ne faut pas.",
