@@ -6,8 +6,9 @@ retour du script `chaine.sh`. Rien n'est lu dans la forme du code, sinon deux
 raccourcis interdits (`-lock=false`, `force-unlock`) cherchés dans le script.
 
 Le nom de chaque test commence par la compétence qu'il note : `state`,
-`refactor`, `environment`, `automate`. Le rapport de `dsoxlab check` donne
-ainsi un verdict par compétence.
+`refactor`, `environment`, `automate`. `dsoxlab check`
+affiche le nom de chaque contrôle non satisfait, sans message : c'est une
+épreuve (`exam_passing_score: 70`).
 
 Ce que la préparation (`setup.yaml`) a retenu pour le harnais vit dans
 `$LAB_STATE_DIR/epreuve.json`, hors du répertoire de travail : préfixe tiré,

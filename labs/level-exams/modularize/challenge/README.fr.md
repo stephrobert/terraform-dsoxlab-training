@@ -56,7 +56,13 @@ Des résultats, vérifiés sur l'état réel, jamais sur la forme de votre code 
 
 ### Comment c'est noté
 
-Le rapport donne un verdict par compétence : `modularize`, `reuse`. Une
-compétence en échec renvoie aux leçons qui l'enseignent.
+`dsoxlab check` affiche le score, le verdict au regard du seuil de 70 %
+du barème, et le nom de chaque contrôle non satisfait. Ce nom commence
+par la compétence qu'il note : `modularize`, `reuse`. Aucun message d'aide ne
+s'affiche, même avec `-v` : c'est une épreuve.
+
+Un contrôle est bloquant : `modularize_le_projet_en_service_garde_ses_machines`.
+Recréer les machines en service ne se rattrape pas : s'il échoue, l'épreuve est
+refusée quel que soit le score.
 
 Pour faire noter : `dsoxlab check`.

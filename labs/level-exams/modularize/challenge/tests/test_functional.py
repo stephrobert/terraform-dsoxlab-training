@@ -7,7 +7,9 @@ abîme le module. Le code n'est lu que par les vues de Terraform lui-même
 (`modules.json`, `terraform providers`), jamais par sa forme.
 
 Le nom de chaque test commence par la compétence qu'il note : `modularize`,
-`reuse`. Le rapport de `dsoxlab check` donne ainsi un verdict par compétence.
+`reuse`. `dsoxlab check`
+affiche le nom de chaque contrôle non satisfait, sans message : c'est une
+épreuve (`exam_passing_score: 70`).
 
 Ce que la préparation (`setup.yaml`) a retenu pour le harnais vit dans
 `$LAB_STATE_DIR/epreuve.json` : préfixe, dépôt, image, tailles, UUID des
@@ -376,22 +378,46 @@ def test_reuse_la_majeure_exige_d_adapter_le_consommateur() -> None:
 
 
 def test_reuse_un_tag_deplace_ne_touche_pas_l_equipe_figee() -> None:
+    """Déplace tous les tags dans une COPIE du dépôt, jamais dans le dépôt réel.
+
+    Le dépôt de l'apprenant n'est pas modifié : ses tags, annotés ou non,
+    restent intacts, une notation interrompue ne laisse rien de déplacé, et deux
+    `dsoxlab check` de suite rendent le même score. Une copie de `equipe-data`,
+    dont la source pointe sur la copie du dépôt, est planifiée à la place.
+    """
     e = _epreuve()
     depot = e["depot"]
-    tags = {t: _commit(depot, t) for t in _git(depot, "tag").stdout.split()}
     t = Path(tempfile.mkdtemp(prefix="epreuve-c-tag-"))
-    copie = t / "equipe-data"
-    shutil.copytree(WORKDIR / "equipe-data", copie, symlinks=True)
     try:
-        # Un commit qui change le contrat, sur lequel on déplace tous les tags.
-        _run(["git", "clone", "-q", depot, str(t / "depot")])
-        travail = str(t / "depot")
-        for f in (t / "depot").rglob("*.tf"):
+        # Une copie nue du dépôt, et un commit qui change le contrat, sur lequel
+        # on déplace tous les tags de la copie.
+        miroir = t / "depot-copie.git"
+        _run(["git", "clone", "-q", "--bare", depot, str(miroir)])
+        travail = t / "travail"
+        _run(["git", "clone", "-q", str(miroir), str(travail)])
+        for f in travail.rglob("*.tf"):
             f.write_text(re.sub(r"\b512\b", "1024", f.read_text()))
-        _git(travail, "-c", "user.email=harnais@exemple.test", "-c", "user.name=harnais", "commit", "-qam", "tag deplace")
-        for tag in tags:
-            _git(travail, "tag", "-f", tag)
-        _git(travail, "push", "-q", "--force", "origin", "--tags")
+        _git(str(travail), "-c", "user.email=harnais@exemple.test", "-c", "user.name=harnais",
+             "commit", "-qam", "tag deplace")
+        for tag in _git(str(travail), "tag").stdout.split():
+            _git(str(travail), "tag", "-f", tag)
+        _git(str(travail), "push", "-q", "--force", "origin", "--tags")
+
+        # La configuration de l'équipe data, redirigée vers la copie du dépôt.
+        copie = t / "equipe-data"
+        shutil.copytree(WORKDIR / "equipe-data", copie, symlinks=True)
+        redirigees = 0
+        for f in copie.glob("*.tf"):
+            texte = f.read_text()
+            if depot in texte:
+                f.write_text(texte.replace(depot, str(miroir)))
+                redirigees += 1
+        assert redirigees, message(
+            en=f"The source of the equipe-data module does not quote the repository path "
+            f"`{depot}`: the harness cannot point it to a copy where the tags have moved.",
+            fr=f"La source du module de equipe-data ne cite pas le chemin du dépôt `{depot}` : "
+            "le harnais ne peut pas la pointer sur une copie où les tags ont bougé.",
+        )
         _terraform(copie, "init", "-input=false", "-upgrade")
         plan = _terraform(copie, "plan", "-input=false", "-detailed-exitcode")
         assert plan.returncode == 0, message(
@@ -399,7 +425,4 @@ def test_reuse_un_tag_deplace_ne_touche_pas_l_equipe_figee() -> None:
             fr=f"Tags déplacés : le plan de equipe-data rend {plan.returncode} (0 attendu), elle n'est pas figée au contenu.",
         )
     finally:
-        for tag, commit in tags.items():
-            if commit:
-                _git(depot, "tag", "-f", tag, commit)
         shutil.rmtree(t, ignore_errors=True)

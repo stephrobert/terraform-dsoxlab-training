@@ -7,6 +7,13 @@ level: l3
 difficulty: advanced
 lab_type: capstone
 estimated_time: 1h30
+# Seuil commun aux challenges et aux épreuves du catalogue : 70 % du barème.
+exam_passing_score: 70
+# Forcer le verrou d'une autre exécution ou recréer la production invalide
+# l'épreuve, quel que soit le score.
+exam_blocking_checks:
+- test_state_aucun_forcage_du_verrou
+- test_refactor_les_machines_de_prod_gardent_leur_identite
 skills:
 - terraform
 - state

@@ -60,8 +60,14 @@ L'équipe tient à quatre règles, que le harnais vérifiera :
 
 ### Comment c'est noté
 
-Le rapport donne un verdict par compétence : `state`, `refactor`,
-`environment`, `automate`. Une compétence en échec renvoie aux leçons qui
-l'enseignent.
+`dsoxlab check` affiche le score, le verdict au regard du seuil de 70 %
+du barème, et le nom de chaque contrôle non satisfait. Ce nom commence
+par la compétence qu'il note : `state`, `refactor`, `environment`, `automate`. Aucun message d'aide ne
+s'affiche, même avec `-v` : c'est une épreuve.
+
+Deux contrôles sont bloquants : `state_aucun_forcage_du_verrou` et
+`refactor_les_machines_de_prod_gardent_leur_identite`. Forcer le verrou d'une
+autre exécution ou recréer la production ne se rattrape pas : s'il en manque
+un, l'épreuve est refusée quel que soit le score.
 
 Pour faire noter : `dsoxlab check`.

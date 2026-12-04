@@ -62,8 +62,14 @@ the shape of your code:
 
 ### How it is graded
 
-The report gives a verdict per skill: `workflow`, `resource`, `parameterize`,
-`expression`, `guard`, `sensitive`. A failed skill points to the lessons that
-teach it.
+`dsoxlab check` shows the score, the verdict against the 70 % threshold
+of the grading scale, and the name of each unmet check. That name starts
+with the skill it grades: `workflow`, `resource`, `parameterize`, `expression`, `guard`, `sensitive`. No help message is shown,
+not even with `-v`: this is an exam.
+
+Three checks are blocking: both `sensitive` checks (the secret reaches
+the machine without appearing in the state or the plan) and
+`guard_la_machine_critique_refuse_un_plan_de_destruction`. If one fails,
+the exam is refused whatever the score.
 
 To get graded: `dsoxlab check`.

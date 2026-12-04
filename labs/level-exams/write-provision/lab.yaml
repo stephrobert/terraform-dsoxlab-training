@@ -7,6 +7,14 @@ level: l2
 difficulty: intermediate
 lab_type: capstone
 estimated_time: 45m
+# Seuil commun aux challenges et aux épreuves du catalogue : 70 % du barème.
+exam_passing_score: 70
+# Une fuite de secret ou une destruction protégée invalide l'épreuve,
+# quel que soit le score.
+exam_blocking_checks:
+- test_sensitive_le_secret_est_arrive_dans_la_machine_applicative
+- test_sensitive_le_secret_ne_figure_ni_dans_le_state_ni_dans_le_plan
+- test_guard_la_machine_critique_refuse_un_plan_de_destruction
 skills:
 - terraform
 - workflow
