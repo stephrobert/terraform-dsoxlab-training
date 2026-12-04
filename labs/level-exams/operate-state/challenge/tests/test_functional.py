@@ -223,7 +223,7 @@ def test_state_le_verrou_tenu_par_une_autre_execution_est_attendu() -> None:
     cle_verrou = prod[0] + ".tflock"
     verrou = json.dumps({
         "ID": "00000000-0000-0000-0000-00000000harn", "Operation": "OperationTypeApply",
-        "Info": "", "Who": "harnais@epreuve-b", "Version": "1.16.1",
+        "Info": "", "Who": "harnais@epreuve-b", "Version": "1.17.2",
         "Created": datetime.now(UTC).isoformat(), "Path": prod[0],
     }).encode()
     assert s3.ecrire(cle_verrou, verrou) == 200, message(
