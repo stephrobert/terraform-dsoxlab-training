@@ -2,8 +2,8 @@
 id: write-code-version-constraints
 title: Version constraints and the lock file
 description: 'Write correct version constraints: a literal required_version (the
-  terraform block accepts no variable), an exact provider pin that resolves to
-  that version, and the pessimistic ~> that allows 3.x but not 4.0. Proven by
+  terraform block accepts no variable), a provider limited to one exact version,
+  and another limited to the 3 series but never 4.0. Proven by
   version -json and the h1 hashes of the lock file. Associate 3a.'
 section: write-code
 level: l2

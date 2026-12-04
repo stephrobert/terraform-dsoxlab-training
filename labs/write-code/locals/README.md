@@ -23,7 +23,8 @@ dsoxlab run write-code-locals
 ```
 
 You are now in `challenge/work`, the challenge directory. Leave it alone during
-the course. The outputs were captured on 1 December 2026 with Terraform 1.17.2.
+the course. The outputs were captured on 1 December 2026 (4 December for exercise 4)
+with Terraform 1.17.2.
 
 ## 🧪 Exercise 1: test a local in the console
 
@@ -184,6 +185,94 @@ Success! The configuration is valid.
 `site` is 10 characters long, which is not more than 10: the suffix is
 `court`.
 
+## 🔢 Exercise 4: generate a numbered list
+
+A local can build a whole list from a number. In a new directory, declare a
+number of rows and a local that labels each locker:
+
+```bash
+mkdir -p ~/essai-casiers && cd ~/essai-casiers
+cat > main.tf <<'EOF'
+variable "rangees" {
+  type    = number
+  default = 3
+}
+
+locals {
+  etiquettes = [for i in range(1, var.rangees + 1) : format("casier-%03d", i)]
+}
+EOF
+terraform init -input=false | grep successfully
+```
+
+```text
+Terraform has been successfully initialized!
+```
+
+First look at both building blocks on their own. `range(1, 4)` gives the
+numbers from 1 to 3: the end bound is excluded, hence the `+ 1`. In `format`,
+`%03d` writes a number on at least three digits, padded with zeros:
+
+```bash
+echo 'range(1, 4)' | terraform console
+echo 'format("%03d", 7)' | terraform console
+echo 'format("%03d", 1234)' | terraform console
+```
+
+```text
+tolist([
+  1,
+  2,
+  3,
+])
+"007"
+"1234"
+```
+
+Three digits is a minimum, not a maximum: 1234 keeps its four digits. The
+`[for i in ... : ...]` expression applies `format` to each number and returns a
+list:
+
+```bash
+echo 'local.etiquettes' | terraform console
+```
+
+```text
+[
+  "casier-001",
+  "casier-002",
+  "casier-003",
+]
+```
+
+Change the number of rows: the list follows, without touching the code.
+
+```bash
+echo 'length(local.etiquettes)' | terraform console -var 'rangees=12'
+echo 'local.etiquettes[11]' | terraform console -var 'rangees=12'
+```
+
+```text
+12
+"casier-012"
+```
+
+With braces, the same expression returns a map instead of a list. After the
+colon, what comes before `=>` gives the key, and what follows it gives the
+value:
+
+```bash
+echo '{ for e in local.etiquettes : e => upper(e) }' | terraform console
+```
+
+```text
+{
+  "casier-001" = "CASIER-001"
+  "casier-002" = "CASIER-002"
+  "casier-003" = "CASIER-003"
+}
+```
+
 ## 🧹 Clean up
 
 Everything these exercises created lives in the scratch directory. Remove it.
@@ -191,7 +280,7 @@ The last command counts the scratch directories left:
 
 ```bash
 cd ~
-rm -rf ~/essai-locals; ls -d ~/essai-* 2>/dev/null | wc -l
+rm -rf ~/essai-locals ~/essai-casiers; ls -d ~/essai-* 2>/dev/null | wc -l
 ```
 
 ```text

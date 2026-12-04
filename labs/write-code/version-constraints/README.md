@@ -22,7 +22,8 @@ dsoxlab run write-code-version-constraints
 ```
 
 You are now in `challenge/work`, the challenge directory. Leave it alone during
-the course. The outputs were captured on 1 December 2026 with Terraform 1.17.2.
+the course. The outputs were captured on 1 December 2026 (4 December for exercise 4)
+with Terraform 1.17.2.
 Exercise 2 downloads the `hashicorp/null` provider from the public registry:
 you need Internet access.
 
@@ -184,6 +185,71 @@ published on the registry for this version, all platforms included. The `h1:`
 checksum covers the content of the package once unpacked. Run this command
 before committing the lock file of a team that works on several systems.
 
+## 📐 Exercise 4: an exact version, then a floor with no ceiling
+
+In a new directory, ask for one precise version of the `null` provider, and a
+floor for Terraform:
+
+```bash
+mkdir -p ~/essai-plancher && cd ~/essai-plancher
+cat > versions.tf <<'EOF'
+terraform {
+  required_version = ">= 1.15.0"
+
+  required_providers {
+    null = {
+      source  = "hashicorp/null"
+      version = "= 3.1.1"
+    }
+  }
+}
+EOF
+terraform init -input=false | grep -E "Installing|successfully"
+terraform version -json | jq -r '.provider_selections'
+```
+
+```text
+- Installing hashicorp/null v3.1.1...
+Terraform has been successfully initialized!
+{
+  "registry.terraform.io/hashicorp/null": "3.1.1"
+}
+```
+
+`= 3.1.1` accepts that version only. `>= 1.15.0` accepts Terraform 1.17.2, and
+any future version. Now replace the equality with a floor, then run `init`
+again:
+
+```bash
+sed -i 's/version = "= 3.1.1"/version = ">= 3.1.0"/' versions.tf
+terraform init -input=false | grep -E "Installing|Using|successfully"
+```
+
+```text
+- Using previously-installed hashicorp/null v3.1.1
+Terraform has been successfully initialized!
+```
+
+Nothing moves: 3.1.1 meets the floor, and the lock file keeps it. Ask for the
+newest version the constraint allows:
+
+```bash
+terraform init -upgrade -input=false | grep -E "Installing|successfully"
+grep -E "version|constraints" .terraform.lock.hcl
+```
+
+```text
+- Installing hashicorp/null v3.3.2...
+Terraform has been successfully initialized!
+  version     = "3.3.2"
+  constraints = ">= 3.1.0"
+```
+
+A floor alone has no ceiling. The day a 4.0 comes out, with breaking changes,
+the next `init -upgrade` takes it. That is fine for `required_version`, which
+protects against a version that is too old. For a provider, you also bound the
+top of the series.
+
 ## 🧹 Clean up
 
 Everything these exercises created lives in the scratch directory. Remove it.
@@ -191,7 +257,7 @@ The last command counts the scratch directories left:
 
 ```bash
 cd ~
-rm -rf ~/essai-versions; ls -d ~/essai-* 2>/dev/null | wc -l
+rm -rf ~/essai-versions ~/essai-plancher; ls -d ~/essai-* 2>/dev/null | wc -l
 ```
 
 ```text

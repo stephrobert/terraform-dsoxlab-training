@@ -24,7 +24,7 @@ dsoxlab run write-code-locals
 
 Vous êtes maintenant dans `challenge/work`, le répertoire du challenge. N'y
 touchez pas pendant le cours. Les sorties ont été relevées le 1er décembre 2026
-avec Terraform 1.17.2.
+(le 4 décembre pour l'exercice 4) avec Terraform 1.17.2.
 
 ## 🧪 Exercice 1 : tester un local dans la console
 
@@ -187,6 +187,95 @@ Success! The configuration is valid.
 `site` fait 10 caractères, ce qui n'est pas plus que 10 : le suffixe vaut
 `court`.
 
+## 🔢 Exercice 4 : générer une liste numérotée
+
+Un local peut construire une liste entière à partir d'un nombre. Dans un
+nouveau répertoire, déclarez un nombre de rangées et un local qui étiquette
+chaque casier :
+
+```bash
+mkdir -p ~/essai-casiers && cd ~/essai-casiers
+cat > main.tf <<'EOF'
+variable "rangees" {
+  type    = number
+  default = 3
+}
+
+locals {
+  etiquettes = [for i in range(1, var.rangees + 1) : format("casier-%03d", i)]
+}
+EOF
+terraform init -input=false | grep successfully
+```
+
+```text
+Terraform has been successfully initialized!
+```
+
+Regardez d'abord les deux briques séparément. `range(1, 4)` donne les nombres
+de 1 à 3 : la borne de fin est exclue, d'où le `+ 1`. Dans `format`, `%03d`
+écrit un nombre sur au moins trois chiffres, complété par des zéros :
+
+```bash
+echo 'range(1, 4)' | terraform console
+echo 'format("%03d", 7)' | terraform console
+echo 'format("%03d", 1234)' | terraform console
+```
+
+```text
+tolist([
+  1,
+  2,
+  3,
+])
+"007"
+"1234"
+```
+
+Trois chiffres est un minimum, pas un maximum : 1234 garde ses quatre
+chiffres. L'expression `[for i in ... : ...]` applique `format` à chaque
+nombre et rend une liste :
+
+```bash
+echo 'local.etiquettes' | terraform console
+```
+
+```text
+[
+  "casier-001",
+  "casier-002",
+  "casier-003",
+]
+```
+
+Changez le nombre de rangées : la liste suit, sans toucher au code.
+
+```bash
+echo 'length(local.etiquettes)' | terraform console -var 'rangees=12'
+echo 'local.etiquettes[11]' | terraform console -var 'rangees=12'
+```
+
+```text
+12
+"casier-012"
+```
+
+Avec des accolades, la même expression rend une map au lieu d'une liste.
+Après les deux points, ce qui précède `=>` donne la clé, et ce qui le suit la
+valeur :
+
+```bash
+echo '{ for e in local.etiquettes : e => upper(e) }' | terraform console
+```
+
+```text
+{
+  "casier-001" = "CASIER-001"
+  "casier-002" = "CASIER-002"
+  "casier-003" = "CASIER-003"
+}
+```
+
 ## 🧹 Nettoyage
 
 Tout ce que ces exercices ont créé se trouve dans le répertoire d'essai.
@@ -195,7 +284,7 @@ restent :
 
 ```bash
 cd ~
-rm -rf ~/essai-locals; ls -d ~/essai-* 2>/dev/null | wc -l
+rm -rf ~/essai-locals ~/essai-casiers; ls -d ~/essai-* 2>/dev/null | wc -l
 ```
 
 ```text
