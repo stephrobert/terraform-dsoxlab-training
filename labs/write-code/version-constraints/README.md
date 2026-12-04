@@ -22,8 +22,8 @@ dsoxlab run write-code-version-constraints
 ```
 
 You are now in `challenge/work`, the challenge directory. Leave it alone during
-the course. The outputs were captured on 1 December 2026 (4 December for exercise 4)
-with Terraform 1.17.2.
+the course. The outputs were captured on 4 December 2026 with Terraform
+1.17.2.
 Exercise 2 downloads the `hashicorp/null` provider from the public registry:
 you need Internet access.
 
@@ -43,18 +43,18 @@ Terraform v1.17.2
 Write a constraint that only accepts the 1.14 series:
 
 ```bash
-cat > versions.tf <<'EOF'
+cat > terraform.tf <<'EOF'
 terraform {
   required_version = "~> 1.14.0"
 }
 EOF
-terraform init -input=false 2>&1 | sed -n "/^Error/,\$p"
+terraform init -input=false -no-color 2>&1 | sed -n "/^Error/,\$p"
 ```
 
 ```text
 Error: Unsupported Terraform Core version
 
-  on versions.tf line 2, in terraform:
+  on terraform.tf line 2, in terraform:
    2:   required_version = "~> 1.14.0"
 
 This configuration does not support Terraform version 1.17.2. To proceed,
@@ -68,7 +68,7 @@ number may go up. Terraform refuses to work before downloading anything, and
 the message quotes your version. Remove the last number:
 
 ```bash
-sed -i "s/~> 1.14.0/~> 1.14/" versions.tf; terraform init -input=false | grep successfully
+sed -i "s/~> 1.14.0/~> 1.14/" terraform.tf; terraform init -input=false | grep successfully
 ```
 
 ```text
@@ -83,7 +83,7 @@ constraint, and every later 1.x version goes through.
 Add the `null` provider with a loose constraint:
 
 ```bash
-cat > versions.tf <<'EOF'
+cat > terraform.tf <<'EOF'
 terraform {
   required_version = "~> 1.14"
 
@@ -113,7 +113,7 @@ it, even if a 3.4 comes out in the meantime. Now tighten the constraint to the
 3.1 series:
 
 ```bash
-sed -i "s/version = \"~> 3.1\"/version = \"~> 3.1.0\"/" versions.tf; terraform init -input=false 2>&1 | sed -n "/^Error/,\$p"
+sed -i "s/version = \"~> 3.1\"/version = \"~> 3.1.0\"/" terraform.tf; terraform init -input=false -no-color 2>&1 | sed -n "/^Error/,\$p"
 ```
 
 ```text
@@ -192,7 +192,7 @@ floor for Terraform:
 
 ```bash
 mkdir -p ~/essai-plancher && cd ~/essai-plancher
-cat > versions.tf <<'EOF'
+cat > terraform.tf <<'EOF'
 terraform {
   required_version = ">= 1.15.0"
 
@@ -221,7 +221,7 @@ any future version. Now replace the equality with a floor, then run `init`
 again:
 
 ```bash
-sed -i 's/version = "= 3.1.1"/version = ">= 3.1.0"/' versions.tf
+sed -i 's/version = "= 3.1.1"/version = ">= 3.1.0"/' terraform.tf
 terraform init -input=false | grep -E "Installing|Using|successfully"
 ```
 

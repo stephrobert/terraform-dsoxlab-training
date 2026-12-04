@@ -5,7 +5,7 @@
 ### Point de départ
 
 `challenge/work` orchestre une petite livraison : un manifeste JSON, un service
-qui prépare un répertoire, une copie, une lecture. `versions.tf` et
+qui prépare un répertoire, une copie, une lecture. `terraform.tf` et
 `variables.tf` sont **complets, à ne pas modifier**. Le reste mélange
 volontairement les deux erreurs opposées : un `depends_on` **de trop**, et une
 dépendance **cachée** qui manque.

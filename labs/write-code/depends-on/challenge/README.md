@@ -5,7 +5,7 @@
 ### Starting point
 
 `challenge/work` orchestrates a small delivery: a JSON manifest, a service
-preparing a directory, a copy, a read. `versions.tf` and `variables.tf` are
+preparing a directory, a copy, a read. `terraform.tf` and `variables.tf` are
 **complete, not to be modified**. The rest deliberately mixes the two opposite
 mistakes: a `depends_on` **too many**, and a **hidden** dependency that is
 missing.
