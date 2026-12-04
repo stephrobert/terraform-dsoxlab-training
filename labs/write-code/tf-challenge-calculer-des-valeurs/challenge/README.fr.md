@@ -30,8 +30,9 @@ partir de `var.service`, pour n'importe quel service.
 4. **`contact`** : le contact du service, ou `equipe-plateforme` quand le
    fichier de données n'en donne pas.
 5. **`extrait`** : un nouvel output, le texte au format `.tfvars` qui porte
-   `service` (le nom normalisé) et `environnement`. Ce texte est produit par
-   une **fonction définie par un provider**, pas écrit à la main.
+   `service` (le nom normalisé) et `environnement`, les `=` alignés. Ce
+   texte est calculé, pas écrit à la main. Piste : une fonction définie par
+   un provider le produit directement.
 6. Aucune valeur du portail clients n'est écrite dans les `.tf`. Ne modifiez
    pas `service.auto.tfvars.json`.
 

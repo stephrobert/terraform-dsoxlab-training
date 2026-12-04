@@ -2,7 +2,7 @@
 
 Challenge du module « Écrire du code : calculer ». Six contrôles, un par état :
 noms normalisés, sous-réseaux, taille selon l'environnement, valeur de repli,
-résultat d'une fonction de provider, aucune valeur écrite en dur.
+extrait au format .tfvars, aucune valeur écrite en dur.
 
 Anti-recopie : chaque contrôle compare les outputs APPLIQUÉS (jeu de données
 fourni) et ceux d'un PLAN rejoué avec des jeux de données que l'énoncé ne donne
@@ -10,8 +10,9 @@ pas, passés par `-var-file`. Des valeurs calculées à la main pour le jeu four
 échouent donc partout. Les valeurs attendues sont recalculées ici, en Python,
 à partir de chaque jeu de données.
 
-Le code n'est lu que pour deux faits : un appel `provider::`, et l'absence des
-valeurs du jeu fourni écrites en dur.
+Le code n'est lu que pour un fait : l'absence des valeurs du jeu fourni
+écrites en dur. La façon de produire l'extrait est libre (D-TF-22) : une
+fonction de provider est une piste, pas une exigence.
 
 Au départ, rien n'est initialisé : les six contrôles échouent. La fixture
 appliquée telle quelle (valeurs calculées à la main) échoue aussi aux six.
@@ -159,15 +160,10 @@ def test_le_contact_a_une_valeur_de_repli(joue: Path, appliques: dict) -> None:
 
 
 # --------------------------------------------------------------------------
-# 5. L'extrait est le résultat d'une fonction de provider.
+# 5. L'extrait au format .tfvars suit le service. Le nom du test est gardé
+#    tel quel ; la fonction de provider n'est plus exigée (D-TF-22).
 # --------------------------------------------------------------------------
 def test_l_extrait_vient_d_une_fonction_de_provider(joue: Path, appliques: dict) -> None:
-    code = "\n".join(p.read_text(encoding="utf-8") for p in sorted(joue.glob("*.tf")))
-    assert "provider::" in code, message(
-        en="No provider-defined function is called (`provider::<name>::<function>`).",
-        fr="Aucune fonction définie par un provider n'est appelée "
-        "(`provider::<nom>::<fonction>`).",
-    )
     controler("extrait", joue, appliques, ("prod-sans-contact",))
 
 

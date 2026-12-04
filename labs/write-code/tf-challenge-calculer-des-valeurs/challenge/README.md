@@ -27,8 +27,9 @@ The outputs keep their names and their shape. Their values are computed from
 4. **`contact`**: the contact of the service, or `equipe-plateforme` when the
    data file gives none.
 5. **`extrait`**: a new output, the `.tfvars` formatted text holding `service`
-   (the normalized name) and `environnement`. That text is produced by a
-   **provider-defined function**, not written by hand.
+   (the normalized name) and `environnement`, with the `=` signs aligned.
+   That text is computed, not written by hand. Hint: a provider-defined
+   function produces it directly.
 6. No value of the customer portal is written in the `.tf` files. Do not
    modify `service.auto.tfvars.json`.
 
