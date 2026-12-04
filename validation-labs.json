@@ -1,5 +1,5 @@
 {
-  "genere_le": "2026-12-04 05:01:05",
+  "genere_le": "2026-12-04 05:40:49",
   "terraform": "Terraform v1.17.2",
   "dsoxlab": "dsoxlab 0.11.7",
   "labs": {
@@ -671,6 +671,17 @@
       "score_apres": 100,
       "tests": "6/6",
       "duree_s": 5.8,
+      "traces": [],
+      "pourquoi": ""
+    },
+    "state-import-moved-drift": {
+      "id": "state-import-moved-drift",
+      "chemin": "state/import-moved-drift",
+      "verdict": "VALIDE",
+      "score_avant": 0,
+      "score_apres": 100,
+      "tests": "6/6",
+      "duree_s": 15.0,
       "traces": [],
       "pourquoi": ""
     },
