@@ -115,6 +115,7 @@ sections:
       - write-code/sensitive-data/write-only-arguments
       # AJOUT (gap Pro obj 2f) : lecture de secrets depuis Vault, absent du blog.
       - write-code/sensitive-data/vault-secrets
+      - write-code/sensitive-data/tf-challenge-livrer-un-secret-sans-trace
 
   # ─────────────────────────────────────────────────────────────────────────
   - id: state

@@ -1,0 +1,59 @@
+---
+# Challenge du module « Écrire du code : protéger et soigner le code »
+# (commande TF-LABS-2 du 2026-12-03, fiche 3.6). Placé avant le style guide.
+# Sans guidage ni indice. La préparation range le jeton actuel du partenaire
+# dans Vault, laisse l'ancien en clair dans un `.tfvars`, et applique une
+# configuration qui persiste tout dans le state.
+# Hors périmètre : style guide, .gitignore, chiffrement du state OpenTofu,
+# administration de Vault.
+id: tf-challenge-livrer-un-secret-sans-trace
+title: Deliver a secret without leaving a trace
+description: |
+  A billing application reads its database password and its payment API
+  token from Vault. The configuration that writes them keeps both in the
+  state, and the token in clear text in a `.tfvars` file, which is outdated.
+  Rework it so that no secret reaches the state, the saved plan or the files,
+  then rotate the password without recreating the secret.
+section: write-code
+level: l1
+difficulty: intermediate
+lab_type: challenge
+exam_passing_score: 70
+estimated_time: 40m
+skills:
+- terraform
+- sensitive
+- ephemeral
+- write-only-arguments
+- vault
+distros:
+- debian13
+# doc_url provisoire : la page du challenge s'écrit côté site après la
+# livraison du lab. À repointer sur https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/livrer-un-secret-sans-trace/#mettre-en-pratique
+doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/gestion-donnees-sensibles/vault-secrets/
+certification_tags:
+- tf-associate
+runtime:
+  type: shell
+  workdir: challenge/work
+  fixtures:
+  - versions.tf
+  - providers.tf
+  - variables.tf
+  - main.tf
+  services:
+  - name: vault
+    image: hashicorp/vault:1.21
+    ports:
+    - "8200:8200"
+    run_args:
+    - --cap-add=IPC_LOCK
+    env:
+      VAULT_DEV_ROOT_TOKEN_ID: root
+    ready_tcp: 8200
+    ready_exec: vault status -address=http://127.0.0.1:8200
+    ready_timeout: 60
+validation:
+  functional: true
+  security: true
+  persistence_after_reboot: false

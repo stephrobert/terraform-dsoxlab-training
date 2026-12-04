@@ -1,0 +1,12 @@
+---
+id: tf-challenge-livrer-un-secret-sans-trace
+title: Livrer un secret sans laisser de trace
+description: |
+  Une application de facturation lit dans Vault le mot de passe de sa base et
+  son jeton d'API de paiement. La configuration qui les écrit garde les deux
+  dans le state, et le jeton en clair dans un `.tfvars`, qui est périmé.
+  Reprenez-la pour qu'aucun secret n'atteigne le state, le plan sauvegardé ni
+  les fichiers, puis faites tourner le mot de passe sans recréer le secret.
+# doc_url provisoire : la page du challenge s'écrit côté site après la
+# livraison du lab. À repointer sur https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/livrer-un-secret-sans-trace/#mettre-en-pratique
+doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/gestion-donnees-sensibles/vault-secrets/

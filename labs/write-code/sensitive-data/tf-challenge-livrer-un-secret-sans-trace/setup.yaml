@@ -1,0 +1,80 @@
+---
+# Challenge du module « Écrire du code : protéger » : joué par `dsoxlab run`
+# sur localhost, APRÈS le démarrage du Vault de développement
+# (`runtime.services`) et la copie des fixtures.
+#
+# Ce playbook :
+#   1. tire deux jetons : celui que le partenaire vient de remettre (rangé dans
+#      Vault) et l'ancien, périmé (laissé en clair dans un `.tfvars`) ;
+#   2. range le jeton actuel dans Vault, à l'emplacement du partenaire ;
+#   3. applique la configuration de départ, qui persiste tout dans le state ;
+#   4. retient pour le correcteur, dans `lab_state_dir`, la date de création
+#      et la version du secret de l'application, et l'ancien jeton.
+
+- name: Préparer le terrain du challenge « livrer un secret sans trace »
+  hosts: localhost
+  gather_facts: false
+  vars:
+    vault: http://127.0.0.1:8200
+    entetes:
+      X-Vault-Token: root
+
+  tasks:
+    - name: Tirer les deux jetons
+      ansible.builtin.set_fact:
+        jeton_actuel: "pay_{{ lookup('ansible.builtin.password', '/dev/null', chars=['ascii_lowercase', 'digits'], length=32) }}"
+        jeton_perime: "pay_{{ lookup('ansible.builtin.password', '/dev/null', chars=['ascii_lowercase', 'digits'], length=32) }}"
+
+    # Un Vault réutilisé peut porter le secret d'une partie précédente.
+    - name: Effacer le secret de l'application d'une partie précédente
+      ansible.builtin.uri:
+        url: "{{ vault }}/v1/secret/metadata/facturation/config"
+        method: DELETE
+        headers: "{{ entetes }}"
+        status_code: [204, 404]
+
+    - name: Ranger le jeton actuel à l'emplacement du partenaire
+      ansible.builtin.uri:
+        url: "{{ vault }}/v1/secret/data/partenaires/facturation"
+        method: POST
+        headers: "{{ entetes }}"
+        body_format: json
+        body:
+          data:
+            jeton: "{{ jeton_actuel }}"
+        status_code: [200, 204]
+
+    - name: Laisser l'ancien jeton en clair, comme l'avait fait l'équipe
+      ansible.builtin.copy:
+        dest: "{{ lab_workdir }}/jeton.auto.tfvars"
+        content: |
+          jeton_api = "{{ jeton_perime }}"
+        mode: "0644"
+
+    - name: Initialiser la configuration de départ
+      ansible.builtin.command: terraform init -input=false -no-color
+      args:
+        chdir: "{{ lab_workdir }}"
+      changed_when: true
+
+    - name: L'appliquer
+      ansible.builtin.command: terraform apply -auto-approve -input=false -no-color
+      args:
+        chdir: "{{ lab_workdir }}"
+      changed_when: true
+
+    - name: Lire les métadonnées du secret de l'application
+      ansible.builtin.uri:
+        url: "{{ vault }}/v1/secret/metadata/facturation/config"
+        headers: "{{ entetes }}"
+        return_content: true
+      register: metadonnees
+
+    - name: Retenir le terrain pour le correcteur
+      ansible.builtin.copy:
+        dest: "{{ lab_state_dir }}/challenge.json"
+        content: >-
+          {{ {'cree_le': metadonnees.json['data']['created_time'],
+              'version': metadonnees.json['data']['current_version'],
+              'jeton_perime': jeton_perime} | to_nice_json }}
+        mode: "0600"
