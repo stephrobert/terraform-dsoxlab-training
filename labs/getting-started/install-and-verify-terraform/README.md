@@ -1,14 +1,13 @@
-# Install Terraform and verify what you install
+# Install Terraform and know what you run
 
-The lesson shows several ways to install Terraform, and the binary method with
-its verification. This course makes you practise them: one version per folder
-with mise, an archive checked by its signature and then by its checksum, a
-modified archive that the check refuses, and a provider cache you watch at
-work.
+The lesson shows how to install Terraform and verify the official archive.
+This course covers what comes next: knowing which binary really answers to the
+name `terraform`, spotting a valid signature made by the wrong key, knowing
+which version file mise reads, and silencing the online check of
+`terraform version` in a script.
 
-You work in test directories of your home folder, with Terraform 1.16.7 and
-1.17.2. The challenge asks for another version, in another folder, which you
-will install on your own at the end.
+You work in test directories of your home folder. The challenge asks for
+something else, in another folder, which you will do on your own at the end.
 
 Related page (in French): [Installer Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/installer-terraform/)
 
@@ -23,9 +22,9 @@ dsoxlab run getting-started-install-and-verify-terraform
 You are now in `challenge/work`, the challenge directory. Leave it alone during
 the course.
 
-You need `curl`, `unzip`, `gpg` and `sha256sum`, and mise installed and
-activated in your shell, as method 1 of the lesson explains. Check your
-Terraform version:
+You need `gpg` and `jq`, and mise installed, activated in your shell and set to
+Terraform 1.17.2, as method 1 of the lesson explains. Check your Terraform
+version:
 
 ```bash
 terraform version | head -2
@@ -36,190 +35,209 @@ Terraform v1.17.2
 on linux_amd64
 ```
 
-The `head -2` cuts the message announcing a newer version: it depends on the
-day you run the command. The outputs of this course were captured on
-3 December 2026 with Terraform 1.17.2, mise 2026.11.14 and the
-`hashicorp/random` provider 3.9.1.
+The `head -2` cuts the message announcing a newer version: that message is the
+topic of exercise 4. The outputs of this course were captured on
+4 December 2026 with Terraform 1.17.2 and mise 2026.11.14. In the paths shown,
+`<you>` stands for your user name.
 
-## 📌 Exercise 1: one Terraform version for a single folder
+## 🔎 Exercise 1: which binary answers to the name `terraform`?
 
-mise can enforce a Terraform version in one folder, without touching the one
-used by the rest of the machine. Create a test folder and ask for 1.16.7 there:
+The shell runs the first `terraform` file it finds while walking through the
+`PATH` directories, in order. Put a fake `terraform` in a test directory, and
+place that directory at the front of the `PATH`:
 
 ```bash
-mkdir -p ~/essai-mise && cd ~/essai-mise
-mise use --quiet terraform@1.16.7
-cat mise.toml
+mkdir -p ~/essai-chemin/bin && cd ~/essai-chemin
+cat > bin/terraform <<'EOF'
+#!/bin/sh
+echo "Terraform v1.17.2"
+echo "on linux_amd64"
+EOF
+chmod +x bin/terraform
+export PATH=~/essai-chemin/bin:$PATH
+terraform version
 ```
 
 ```text
-[tools]
-terraform = "1.16.7"
-```
-
-`--quiet` removes the progress bar; an error would still show. mise installed
-the version and wrote it to `mise.toml`. Now compare the version inside the folder
-and outside:
-
-```bash
-terraform version | head -2
-cd ~
-terraform version | head -2
-```
-
-```text
-Terraform v1.16.7
-on linux_amd64
 Terraform v1.17.2
 on linux_amd64
 ```
 
-The same `terraform` command answers 1.16.7 in `~/essai-mise` and 1.17.2 in
-your home folder. This is what lets two projects live on different versions.
-Your own version may be other than 1.17.2.
-
-## 🔐 Exercise 2: verify an archive before installing it
-
-Download 1.17.2 with the binary method, along with the checksum list, its
-signature and HashiCorp's key:
+The answer is exactly the real binary's. `terraform version` tells you what the
+program prints, not what it is. Ask the shell for every file with that name, in
+the order it tries them:
 
 ```bash
-mkdir -p ~/essai-binaire && cd ~/essai-binaire
-VERSION="1.17.2"
-BASE="https://releases.hashicorp.com/terraform/${VERSION}"
-curl -fsSLO "${BASE}/terraform_${VERSION}_linux_amd64.zip"
-curl -fsSLO "${BASE}/terraform_${VERSION}_SHA256SUMS"
-curl -fsSLO "${BASE}/terraform_${VERSION}_SHA256SUMS.sig"
-curl -fsSL https://www.hashicorp.com/.well-known/pgp-key.txt -o hashicorp.asc
+type -a terraform
+```
+
+```text
+terraform is /home/<you>/essai-chemin/bin/terraform
+terraform is /home/<you>/.local/share/mise/installs/terraform/1.17.2/terraform
+```
+
+The first one in the list wins: the fake one. Compare the size of both files,
+in bytes:
+
+```bash
+ls -lL $(type -ap terraform) | awk '{print $5, $9}'
+```
+
+```text
+129310882 /home/<you>/.local/share/mise/installs/terraform/1.17.2/terraform
+57 /home/<you>/essai-chemin/bin/terraform
+```
+
+`type -ap` prints only the paths, and `-L` follows a symbolic link, if any, to
+the real file. The real Terraform weighs about 129 MB, the fake one 57 bytes.
+Remove the fake one, then check that the real one is back. `hash -r` empties
+the table where bash remembers the path of commands it already ran:
+
+```bash
+rm bin/terraform
+hash -r
+type -a terraform
+```
+
+```text
+terraform is /home/<you>/.local/share/mise/installs/terraform/1.17.2/terraform
+```
+
+When an unexpected version answers, `type -a` is the first command to run: it
+shows which file runs, and the ones it hides.
+
+## 🪪 Exercise 2: a valid signature, made by the wrong key
+
+`gpg --verify` checks that a file was signed by a key in your keyring. It does
+not know who created that key. Play the forger: create a key in HashiCorp's
+name in a separate keyring, and sign a made-up checksum list:
+
+```bash
+mkdir -p ~/essai-cle && cd ~/essai-cle
+export GNUPGHOME=~/essai-cle/faussaire; mkdir -m 700 "$GNUPGHOME"
+gpg --batch --passphrase '' --quick-gen-key \
+  "HashiCorp Security (hashicorp.com/security) <security@hashicorp.com>" rsa3072 sign 1d 2>/dev/null
+echo "6f0e1d2c3b4a  terraform_1.17.2_linux_amd64.zip" > SHA256SUMS
+gpg --batch --detach-sign SHA256SUMS
+gpg --armor --export security@hashicorp.com > cle-recue.asc
 ls
 ```
 
 ```text
-hashicorp.asc
-terraform_1.17.2_linux_amd64.zip
-terraform_1.17.2_SHA256SUMS
-terraform_1.17.2_SHA256SUMS.sig
+cle-recue.asc
+faussaire
+SHA256SUMS
+SHA256SUMS.sig
 ```
 
-The lesson imports the key into your personal gpg keyring. Here you create a
-separate keyring, in the test folder: your keyring stays untouched, and the
-final cleanup removes everything. The `GNUPGHOME` variable tells gpg which
-keyring to use. First display the key fingerprint:
+The `GNUPGHOME` variable tells gpg which keyring to use. Now switch to the
+victim's side, with an empty keyring. The victim imports the key they were
+given, then checks the signature:
 
 ```bash
-mkdir -m 700 gnupg
-export GNUPGHOME=~/essai-binaire/gnupg
-gpg --show-keys --with-fingerprint hashicorp.asc
+export GNUPGHOME=~/essai-cle/victime; mkdir -m 700 "$GNUPGHOME"
+gpg --import cle-recue.asc
+gpg --verify SHA256SUMS.sig SHA256SUMS
 ```
 
 ```text
-gpg: keybox '/home/<you>/essai-binaire/gnupg/pubring.kbx' created
-pub   rsa4096 2021-04-19 [SC] [expires: 2030-03-01]
-      C874 011F 0AB4 0511 0D02  1055 3436 5D94 72D7 468F
-uid                      HashiCorp Security (hashicorp.com/security) <security@hashicorp.com>
-sub   rsa4096 2021-04-19 [E] [expires: 2030-03-01]
-sub   rsa4096 2021-04-19 [S] [expired: 2022-04-20]
-sub   rsa4096 2021-04-21 [S] [expires: 2030-03-01]
-```
-
-The first line shows the path of your home folder. The fingerprint
-`C874 011F … 72D7 468F` must match the one HashiCorp publishes on its
-[security page](https://www.hashicorp.com/security). If it differs, stop
-there. Import the key, then verify the signature of the checksum list:
-
-```bash
-gpg --import hashicorp.asc
-gpg --verify "terraform_${VERSION}_SHA256SUMS.sig" "terraform_${VERSION}_SHA256SUMS"
-```
-
-```text
-gpg: /home/<you>/essai-binaire/gnupg/trustdb.gpg: trustdb created
-gpg: key 34365D9472D7468F: public key "HashiCorp Security (hashicorp.com/security) <security@hashicorp.com>" imported
+gpg: keybox '/home/<you>/essai-cle/victime/pubring.kbx' created
+gpg: /home/<you>/essai-cle/victime/trustdb.gpg: trustdb created
+gpg: key CD72589FB829EC18: public key "HashiCorp Security (hashicorp.com/security) <security@hashicorp.com>" imported
 gpg: Total number processed: 1
 gpg:               imported: 1
-gpg: Signature made mer. 11 nov. 2026 12:06:16 CET
-gpg:                using RSA key 374EC75B485913604A831CC7C820C6D5CD27AB87
+gpg: Signature made Fri Dec  4 15:57:16 2026 CET
+gpg:                using RSA key 024FCCB3695C16414F9C39DECD72589FB829EC18
 gpg: Good signature from "HashiCorp Security (hashicorp.com/security) <security@hashicorp.com>" [unknown]
 gpg: WARNING: This key is not certified with a trusted signature!
 gpg:          There is no indication that the signature belongs to the owner.
-Primary key fingerprint: C874 011F 0AB4 0511 0D02  1055 3436 5D94 72D7 468F
-     Subkey fingerprint: 374E C75B 4859 1360 4A83  1CC7 C820 C6D5 CD27 AB87
+Primary key fingerprint: 024F CCB3 695C 1641 4F9C  39DE CD72 589F B829 EC18
 ```
 
-The line to read is `Good signature`. The `WARNING` after it is normal: you
-have not signed the key yourself. The date is shown in your system language.
-The checksum list does come from HashiCorp. What remains is to check the
-archive against that list:
+`Good signature`, HashiCorp's name, and the same `WARNING` as with the real
+key: nothing in these lines tells the fraud apart. Only the last line does.
+The fingerprint `024F CCB3 … B829 EC18` is not the one HashiCorp publishes on
+its [security page](https://www.hashicorp.com/security), which ends with
+`72D7 468F`. Your own key has yet another fingerprint: it is drawn at random
+each time a key is created.
+
+A name and an address can be copied. A fingerprint cannot be forged: compare it
+with the official source before you trust a key.
+
+## 🗂️ Exercise 3: which version file does mise read?
+
+Two files are commonly used to pin a project's Terraform version: `mise.toml`,
+written by mise, and `.terraform-version`, the tfenv format. Create a directory
+holding only the second one, and ask mise which version it picks:
 
 ```bash
-sha256sum -c --ignore-missing "terraform_${VERSION}_SHA256SUMS"
-echo "code retour : $?"
+mkdir -p ~/essai-version && cd ~/essai-version
+echo "1.16.7" > .terraform-version
+mise current terraform
+mise exec -- terraform version | head -1
 ```
 
 ```text
-terraform_1.17.2_linux_amd64.zip: OK
-code retour : 0
+1.17.2
+Terraform v1.17.2
 ```
 
-`--ignore-missing` skips the lines for other platforms, whose archives you did
-not download. `OK` and exit code 0: the archive is the one HashiCorp
-published.
-
-## 🧨 Exercise 3: a modified archive, and a rebuilt list
-
-The lesson says a modified file gives `FAILED`. Trigger it on a copy, in a
-`suspect` subfolder. `printf 'x' >>` adds a single byte at the end of the
-archive:
+mise 2026.11 ignores `.terraform-version`: it keeps your global version. A
+project that pins its version only in this file therefore runs with whatever
+each machine has. Reading these legacy files is enabled tool by tool. For this
+terminal only, a variable is enough:
 
 ```bash
-mkdir suspect
-cp "terraform_${VERSION}_linux_amd64.zip" "terraform_${VERSION}_SHA256SUMS.sig" suspect/
-cd suspect
-printf 'x' >> "terraform_${VERSION}_linux_amd64.zip"
-cp ../"terraform_${VERSION}_SHA256SUMS" .
-sha256sum -c --ignore-missing "terraform_${VERSION}_SHA256SUMS"
-echo "code retour : $?"
+MISE_IDIOMATIC_VERSION_FILE_ENABLE_TOOLS=terraform mise current terraform
+MISE_IDIOMATIC_VERSION_FILE_ENABLE_TOOLS=terraform mise ls terraform | grep 1.16.7
 ```
 
 ```text
-terraform_1.17.2_linux_amd64.zip: FAILED
-sha256sum: WARNING: 1 computed checksum did NOT match
-sha256sum: terraform_1.17.2_SHA256SUMS: no file was verified
-code retour : 1
+1.16.7
+terraform  1.16.7 (missing)  ~/essai-version/.terraform-version  1.16.7
 ```
 
-One byte is enough: the checksum no longer matches, and the exit code is 1.
-Someone who modifies the archive can also rebuild the checksum list. Simulate
-it, then run both checks again:
+mise now reads the file, and reports that 1.16.7 is not installed (`missing`).
+Add a `mise.toml` to the same directory, then ask again:
 
 ```bash
-sha256sum "terraform_${VERSION}_linux_amd64.zip" > "terraform_${VERSION}_SHA256SUMS"
-sha256sum -c --ignore-missing "terraform_${VERSION}_SHA256SUMS"
-gpg --verify "terraform_${VERSION}_SHA256SUMS.sig" "terraform_${VERSION}_SHA256SUMS"
-echo "code retour : $?"
+printf '[tools]\nterraform = "1.17.2"\n' > mise.toml
+mise trust --quiet .
+MISE_IDIOMATIC_VERSION_FILE_ENABLE_TOOLS=terraform mise current terraform
 ```
 
 ```text
-terraform_1.17.2_linux_amd64.zip: OK
-gpg: Signature made mer. 11 nov. 2026 12:06:16 CET
-gpg:                using RSA key 374EC75B485913604A831CC7C820C6D5CD27AB87
-gpg: BAD signature from "HashiCorp Security (hashicorp.com/security) <security@hashicorp.com>" [unknown]
-code retour : 1
+1.17.2
 ```
 
-`sha256sum` answers `OK`, since the list was rebuilt for the modified archive.
-Only the signature catches the fraud: `BAD signature`. This is why you check
-the signature first and the checksum second. A checksum alone proves a file is
-not damaged, not that it comes from HashiCorp.
+When both files exist, `mise.toml` wins. `mise trust` approves that file, which
+you just wrote. For a project, keep a single version file, and check with
+`mise current` that it is the one that counts.
 
-Go back to the sound archive, which passed both checks, and install its binary
-in a `bin` folder of the test folder. You do not need `sudo` for a folder you
-own:
+## 🤫 Exercise 4: the online check of `terraform version`
+
+On every `terraform version`, Terraform asks a HashiCorp service whether a
+newer version exists. Run the command without `head`:
 
 ```bash
-cd ~/essai-binaire
-unzip -q "terraform_${VERSION}_linux_amd64.zip" terraform -d bin
-bin/terraform version | head -2
+cd ~
+terraform version
+```
+
+```text
+Terraform v1.17.2
+on linux_amd64
+
+Your version of Terraform is out of date! The latest version
+is 1.17.3. You can update by downloading from https://developer.hashicorp.com/terraform/install
+```
+
+On a server without outbound access, or in a CI that compares outputs, this
+network call and this message get in the way. The `CHECKPOINT_DISABLE` variable
+removes them:
+
+```bash
+CHECKPOINT_DISABLE=1 terraform version
 ```
 
 ```text
@@ -227,127 +245,40 @@ Terraform v1.17.2
 on linux_amd64
 ```
 
-The name `terraform` after the archive tells `unzip` to extract that file
-alone, without `LICENSE.txt`. The binary keeps its execute permission.
-
-## 🗄️ Exercise 4: a provider cache that serves
-
-Without a cache, each `terraform init` downloads the providers into the
-project's `.terraform/`. Create a cache and a small project that uses the
-`random` provider:
+The message is gone. The JSON output, meant for scripts, shows the same
+difference in the `terraform_outdated` field:
 
 ```bash
-mkdir -p ~/essai-cache/cache ~/essai-cache/meteo && cd ~/essai-cache/meteo
-cat > main.tf <<'EOF'
-terraform {
-  required_providers {
-    random = {
-      source  = "hashicorp/random"
-      version = "3.9.1"
-    }
-  }
-}
-
-resource "random_integer" "temperature" {
-  min = -5
-  max = 30
-}
-EOF
-```
-
-The lesson sets the cache in `~/.terraformrc`. Here you use the
-`TF_PLUGIN_CACHE_DIR` variable, which only applies to this terminal and leaves
-nothing behind. Run a first `init`, then look at the cache:
-
-```bash
-export TF_PLUGIN_CACHE_DIR=~/essai-cache/cache
-terraform init | grep '^- '
-cd ~/essai-cache && find cache -type f
+terraform version -json | jq .terraform_outdated
+CHECKPOINT_DISABLE=1 terraform version -json | jq .terraform_outdated
 ```
 
 ```text
-- Finding hashicorp/random versions matching "3.9.1"...
-- Installing hashicorp/random v3.9.1...
-- Installed hashicorp/random v3.9.1 (signed by HashiCorp)
-cache/registry.terraform.io/hashicorp/random/3.9.1/linux_amd64/LICENSE.txt
-cache/registry.terraform.io/hashicorp/random/3.9.1/linux_amd64/terraform-provider-random_v3.9.1_x5
+true
+false
 ```
 
-The first `init` downloaded the provider and stored it in the cache. Delete
-`.terraform/` and run `init` again. The `stat -c '%F'` command shows the type
-of the file `init` put in the project:
-
-```bash
-cd ~/essai-cache/meteo
-rm -r .terraform
-terraform init | grep '^- '
-stat -c '%F' .terraform/providers/registry.terraform.io/hashicorp/random/3.9.1/linux_amd64
-```
-
-```text
-- Reusing version 3.9.1 of hashicorp/random from the dependency lock file
-- Using hashicorp/random v3.9.1 from the shared cache directory
-symbolic link
-```
-
-`from the shared cache directory`: nothing was downloaded. In the project, the
-provider is only a link to the cache. Remove the variable and do the same
-again, to see the difference:
-
-```bash
-unset TF_PLUGIN_CACHE_DIR
-rm -r .terraform
-terraform init | grep '^- '
-stat -c '%F' .terraform/providers/registry.terraform.io/hashicorp/random/3.9.1/linux_amd64
-```
-
-```text
-- Reusing version 3.9.1 of hashicorp/random from the dependency lock file
-- Installing hashicorp/random v3.9.1...
-- Installed hashicorp/random v3.9.1 (signed by HashiCorp)
-directory
-```
-
-Without a cache, `init` downloads again, and the provider is a real copy in
-the project. The link to the cache is the proof that the cache served.
-
-## 🗑️ Exercise 5: uninstall the test version
-
-Remove the 1.16.7 that mise installed in exercise 1:
-
-```bash
-cd ~/essai-mise
-mise uninstall --quiet terraform@1.16.7
-mise ls terraform
-```
-
-```text
-terraform  1.16.7 (missing)  ~/essai-mise/mise.toml  1.16.7
-```
-
-The version has left the disk, but `mise.toml` still asks for it: mise marks
-it `(missing)`. Remove the line from the file, or the file itself, so the
-folder asks for nothing. If mise has installed other Terraform versions on
-your machine, `mise ls` shows them too.
+Careful: with the check turned off, `false` means "not checked", not "up to
+date". A script that watches for updates must leave the check on.
 
 ## 🧹 Cleanup
 
-Delete the test directories, and with them the gpg keyring and the cache. The
-last command counts the test directories left:
+Delete the test directories, and with them both gpg keyrings. The last command
+counts the test directories left:
 
 ```bash
 cd ~
 unset GNUPGHOME
-rm -rf ~/essai-mise ~/essai-binaire ~/essai-cache; ls -d ~/essai-* 2>/dev/null | wc -l
+rm -rf ~/essai-chemin ~/essai-cle ~/essai-version; ls -d ~/essai-* 2>/dev/null | wc -l
 ```
 
 ```text
 0
 ```
 
-Then leave the lab session and reset the lab. `dsoxlab reset` copies the
-challenge's starting files back into `challenge/work`. It asks you to confirm:
-answer `y`.
+Then leave the lab session, which also restores your original `PATH`, and
+reset the lab. `dsoxlab reset` copies the challenge's starting files back into
+`challenge/work`. It asks you to confirm: answer `y`.
 
 ```bash
 exit
@@ -368,9 +299,8 @@ untouched.
 ## 🎯 The challenge
 
 Your turn, on your own this time: install the Terraform version a project
-requires, with the binary method and both of its checks, while an unverified
-archive is already waiting in the folder. Then make a provider cache serve
-that project.
+requires, with the binary method and its checks, while an unverified archive is
+already waiting in the folder. Then make a provider cache serve that project.
 
 ```bash
 dsoxlab run getting-started-install-and-verify-terraform
