@@ -1,5 +1,5 @@
 {
-  "genere_le": "2026-12-03 23:13:32",
+  "genere_le": "2026-12-04 04:28:39",
   "terraform": "Terraform v1.17.2",
   "dsoxlab": "dsoxlab 0.11.7",
   "labs": {
@@ -773,6 +773,28 @@
       "traces": [],
       "pourquoi": ""
     },
+    "tf-challenge-generer-depuis-un-catalogue": {
+      "id": "tf-challenge-generer-depuis-un-catalogue",
+      "chemin": "write-code/tf-challenge-generer-depuis-un-catalogue",
+      "verdict": "VALIDE",
+      "score_avant": 0,
+      "score_apres": 100,
+      "tests": "8/8",
+      "duree_s": 15.6,
+      "traces": [],
+      "pourquoi": ""
+    },
+    "tf-challenge-livrer-un-secret-sans-trace": {
+      "id": "tf-challenge-livrer-un-secret-sans-trace",
+      "chemin": "write-code/sensitive-data/tf-challenge-livrer-un-secret-sans-trace",
+      "verdict": "VALIDE",
+      "score_avant": 0,
+      "score_apres": 100,
+      "tests": "5/5",
+      "duree_s": 15.1,
+      "traces": [],
+      "pourquoi": ""
+    },
     "tf-challenge-premier-cycle-terraform": {
       "id": "tf-challenge-premier-cycle-terraform",
       "chemin": "getting-started/tf-challenge-premier-cycle-terraform",
@@ -781,6 +803,39 @@
       "score_apres": 100,
       "tests": "7/7",
       "duree_s": 6.8,
+      "traces": [],
+      "pourquoi": ""
+    },
+    "tf-challenge-reparer-et-livrer-une-premiere-infra": {
+      "id": "tf-challenge-reparer-et-livrer-une-premiere-infra",
+      "chemin": "first-infra/tf-challenge-reparer-et-livrer-une-premiere-infra",
+      "verdict": "VALIDE",
+      "score_avant": 0,
+      "score_apres": 100,
+      "tests": "6/6",
+      "duree_s": 54.5,
+      "traces": [],
+      "pourquoi": ""
+    },
+    "tf-challenge-reprendre-un-state-sans-rien-recreer": {
+      "id": "tf-challenge-reprendre-un-state-sans-rien-recreer",
+      "chemin": "state/tf-challenge-reprendre-un-state-sans-rien-recreer",
+      "verdict": "VALIDE",
+      "score_avant": 0,
+      "score_apres": 100,
+      "tests": "7/7",
+      "duree_s": 10.7,
+      "traces": [],
+      "pourquoi": ""
+    },
+    "tf-challenge-separer-dev-et-prod": {
+      "id": "tf-challenge-separer-dev-et-prod",
+      "chemin": "environments/tf-challenge-separer-dev-et-prod",
+      "verdict": "VALIDE",
+      "score_avant": 0,
+      "score_apres": 100,
+      "tests": "7/7",
+      "duree_s": 16.5,
       "traces": [],
       "pourquoi": ""
     },
