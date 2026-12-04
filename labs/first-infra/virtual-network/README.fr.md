@@ -28,7 +28,7 @@ output "passerelle" {
 **variable**, pas un attribut :
 
 ```hcl
-resource "null_resource" "rapport" {
+resource "terraform_data" "rapport" {
   provisioner "local-exec" {
     command = "virsh net-dumpxml ${var.nom_du_reseau} > rapport.xml"
   }
