@@ -156,7 +156,7 @@ est générée à partir des vrais `lab.yaml` : lancez
 
 | Lab (id) | Titre | Niveau | Certif | Runtime | Guide compagnon |
 |---|---|---|---|---|---|
-| `getting-started-terraform-overview` | Prouver que Terraform a une mémoire | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/presentation-terraform/) |
+| `getting-started-terraform-overview` | Prouver que Terraform a une mémoire | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/providers-resources-data-sources/) |
 | `getting-started-declarative-vs-imperative` | Prouver l'idempotence là où le script impératif diverge | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/declaratif-vs-imperatif/) |
 | `getting-started-terraform-vs-opentofu` | Prouver la compatibilité Terraform / OpenTofu, et où elle s'arrête | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/terraform-vs-opentofu/) |
 | `getting-started-install-and-verify-terraform` | Installer la version qu'impose un projet, et la vérifier | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/installer-terraform/) |
