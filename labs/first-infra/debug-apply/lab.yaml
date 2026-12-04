@@ -22,7 +22,7 @@ runtime:
   type: shell
   workdir: challenge/work
   fixtures:
-  - terraform.tf
+  - versions.tf
   - main.tf
   - terraform.tfstate
 validation:
