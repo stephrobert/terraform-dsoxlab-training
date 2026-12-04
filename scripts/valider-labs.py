@@ -60,6 +60,7 @@ import subprocess
 import sys
 import time
 from dataclasses import asdict, dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -86,6 +87,10 @@ class Verdict:
     duree_s: float = 0.0
     traces: list[str] = field(default_factory=list)
     pourquoi: str = ""
+    # Quand le lab a été rejoué, en ISO 8601 avec fuseau. Sans lui, un rejeu
+    # qui redonne la même entrée (même durée) ne change rien au fichier, et le
+    # dernier commit de l'entrée reste celui d'un verdict plus ancien.
+    horodatage: str = ""
 
 
 def _dsoxlab(*args: str, timeout: int = 900) -> subprocess.CompletedProcess[str]:
@@ -299,6 +304,7 @@ def valider(identifiant: str, lab: Path) -> Verdict:
     finally:
         _dsoxlab("clean", identifiant, timeout=300)
         v.duree_s = round(time.monotonic() - debut, 1)
+        v.horodatage = datetime.now().astimezone().isoformat(timespec="seconds")
 
         # Les traces : ce que le lab a laissé derrière lui.
         #
