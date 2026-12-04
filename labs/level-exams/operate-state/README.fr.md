@@ -11,7 +11,7 @@ les modules State, Environnements et Automatiser.
 | `environment` | `dev` et `prod` ont des states distincts ; un changement sur dev laisse prod intacte |
 | `automate` | `chaine.sh` rend 0, 2 ou 1, ne pose jamais de question, applique le plan relu |
 
-Prérequis du poste : Terraform 1.16, libvirt (`qemu:///system`) et Incus, comme
+Prérequis du poste : Terraform 1.17, libvirt (`qemu:///system`) et Incus, comme
 pour les labs de Premières infras. La préparation télécharge l'image cloud et le
 stockage S3 la première fois, empreintes vérifiées.
 

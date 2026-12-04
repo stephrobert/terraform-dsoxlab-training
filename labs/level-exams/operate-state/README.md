@@ -11,7 +11,7 @@ Automate modules.
 | `environment` | `dev` and `prod` have distinct states; a change on dev leaves prod untouched |
 | `automate` | `chaine.sh` returns 0, 2 or 1, never prompts, applies the reviewed plan |
 
-Workstation prerequisites: Terraform 1.16, libvirt (`qemu:///system`) and Incus,
+Workstation prerequisites: Terraform 1.17, libvirt (`qemu:///system`) and Incus,
 as for the First infrastructures labs. The preparation downloads the cloud image
 and the S3 store the first time, with verified checksums.
 
