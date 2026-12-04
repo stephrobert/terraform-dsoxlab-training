@@ -26,11 +26,11 @@
   length = 2
 }
 
-# A COMPLETER : ce bloc depend des deux precedents, par ses `triggers`. Ils
+# A COMPLETER : ce bloc depend des deux precedents, par ses `triggers_replace`. Ils
 # doivent porter A LA FOIS la valeur tiree au sort et ce que le catalogue
 # contient.
-??? "null_resource" "sceau" {
-  triggers = {
+??? "terraform_data" "sceau" {
+  triggers_replace = {
     empreinte = ???
     catalogue = ???
   }

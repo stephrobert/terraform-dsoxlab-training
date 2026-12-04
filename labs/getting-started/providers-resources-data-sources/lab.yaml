@@ -23,7 +23,7 @@ runtime:
   type: shell
   workdir: challenge/work
   fixtures:
-  - versions.tf
+  - terraform.tf
   - main.tf
   - outputs.tf
   - catalogue.txt

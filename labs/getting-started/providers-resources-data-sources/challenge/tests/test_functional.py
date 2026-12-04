@@ -38,10 +38,9 @@ LAB_ID = "getting-started-providers-resources-data-sources"
 CATALOGUE = "catalogue.txt"
 ADRESSE_DATA = "data.local_file.catalogue"
 
-GEREES_ATTENDUES = {"local_file.resume", "null_resource.sceau", "random_pet.empreinte"}
+GEREES_ATTENDUES = {"local_file.resume", "terraform_data.sceau", "random_pet.empreinte"}
 PROVIDERS_ATTENDUS = {
     "registry.terraform.io/hashicorp/local",
-    "registry.terraform.io/hashicorp/null",
     "registry.terraform.io/hashicorp/random",
 }
 
@@ -100,7 +99,7 @@ def _par_mode(etat: dict) -> dict[str, set[str]]:
 # --------------------------------------------------------------------------
 # 1. Les providers sont contraints, et installes.
 # --------------------------------------------------------------------------
-def test_les_trois_providers_sont_contraints_et_installes(joue: Path) -> None:
+def test_les_deux_providers_sont_contraints_et_installes(joue: Path) -> None:
     """`version -json` dit ce qui est REELLEMENT en place, pas ce qui est ecrit."""
     proc = _tf("version", "-json")
     proc.check_returncode()
@@ -170,31 +169,31 @@ def test_les_trois_objets_geres_sont_presents(etat: dict) -> None:
 # 3. La dependance vient de la REFERENCE, et la valeur irrigue vraiment.
 # --------------------------------------------------------------------------
 def test_ce_qui_est_ecrit_derive_de_ce_qui_est_lu(joue: Path, etat: dict) -> None:
-    """Le `triggers` du sceau doit porter le contenu REEL du catalogue.
+    """Le `triggers_replace` du sceau doit porter le contenu REEL du catalogue.
 
     Une valeur recopiee a la main passerait ce test aujourd'hui et tomberait sur
     le suivant, qui change le fichier.
     """
     racine = etat["values"]["root_module"]["resources"]
-    sceau = next((r for r in racine if r["address"] == "null_resource.sceau"), None)
+    sceau = next((r for r in racine if r["address"] == "terraform_data.sceau"), None)
     assert sceau is not None, message(
-        en="`null_resource.sceau` is absent from the state.",
-        fr="`null_resource.sceau` est absent du state.",
+        en="`terraform_data.sceau` is absent from the state.",
+        fr="`terraform_data.sceau` est absent du state.",
     )
 
-    declencheurs = sceau["values"].get("triggers") or {}
+    declencheurs = sceau["values"].get("triggers_replace") or {}
     assert len(declencheurs) >= 2, message(
-        en=f"`triggers` carries {len(declencheurs)} entry(ies), two expected: the "
+        en=f"`triggers_replace` carries {len(declencheurs)} entry(ies), two expected: the "
         "value drawn at random AND what the catalogue contains.",
-        fr=f"`triggers` porte {len(declencheurs)} entrée(s), deux attendues : la "
+        fr=f"`triggers_replace` porte {len(declencheurs)} entrée(s), deux attendues : la "
         "valeur tirée au sort ET ce que le catalogue contient.",
     )
 
     contenu = (joue / CATALOGUE).read_text(encoding="utf-8")
     assert contenu in declencheurs.values(), message(
-        en="No `triggers` carries the catalogue's content.\n\nIt must come from "
+        en="No `triggers_replace` entry carries the catalogue's content.\n\nIt must come from "
         "the data source, by reference: that is what creates the dependency.",
-        fr="Aucun `triggers` ne porte le contenu du catalogue.\n\nIl doit venir de "
+        fr="Aucune entrée de `triggers_replace` ne porte le contenu du catalogue.\n\nIl doit venir de "
         "la data source, par référence : c'est elle qui crée la dépendance.",
     )
 
@@ -202,10 +201,10 @@ def test_ce_qui_est_ecrit_derive_de_ce_qui_est_lu(joue: Path, etat: dict) -> Non
         (r["values"]["id"] for r in racine if r["address"] == "random_pet.empreinte"), None
     )
     assert empreinte in declencheurs.values(), message(
-        en="No `triggers` carries the `random_pet`'s identifier.\n\nThat "
+        en="No `triggers_replace` entry carries the `random_pet`'s identifier.\n\nThat "
         "value is only known after creation: referencing it is the only "
         "way to obtain it.",
-        fr="Aucun `triggers` ne porte l'identifiant du `random_pet`.\n\nCette "
+        fr="Aucune entrée de `triggers_replace` ne porte l'identifiant du `random_pet`.\n\nCette "
         "valeur n'est connue qu'après création : la référencer est la seule "
         "façon de l'obtenir.",
     )
