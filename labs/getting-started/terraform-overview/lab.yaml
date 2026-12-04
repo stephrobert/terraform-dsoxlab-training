@@ -18,7 +18,7 @@ skills:
 - presentation
 distros:
 - debian13
-doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/presentation-terraform/
+doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/providers-resources-data-sources/
 certification_tags:
 - tf-associate
 runtime:
@@ -28,7 +28,7 @@ runtime:
   # workdir vide, l'apprenant démarre devant rien, et rien ne le signale.
   # Mesuré deux fois sur ce catalogue, dont une APRÈS l'avoir documenté.
   fixtures:
-  - versions.tf
+  - terraform.tf
   - main.tf
   - outputs.tf
   - inventaire.txt

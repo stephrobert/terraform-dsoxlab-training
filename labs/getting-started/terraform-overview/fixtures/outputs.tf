@@ -1,7 +1,7 @@
-# Trois sorties, toutes trouees.
+# Trois sorties, toutes trouées.
 #
-# La troisieme est particuliere : elle doit etre declaree sensible. Observez
-# ensuite ou la valeur est masquee, et ou elle ne l'est pas.
+# La troisième est particulière : elle doit être déclarée sensible. Observez
+# ensuite où la valeur est masquée, et où elle ne l'est pas.
 
 output "nom_animal" {
   value = ???
