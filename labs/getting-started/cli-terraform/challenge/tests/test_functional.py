@@ -34,7 +34,7 @@ LAB_ID = "getting-started-cli-terraform"
 ADRESSES_ATTENDUES = {
     "random_pet.nom",
     "local_file.rapport",
-    "null_resource.marqueur",
+    "terraform_data.marqueur",
 }
 OUTPUTS_ATTENDUS = {"nom_animal", "chemin_rapport", "nom_majuscule"}
 
