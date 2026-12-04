@@ -60,7 +60,7 @@ of the grading scale, and the name of each unmet check. That name starts
 with the skill it grades: `modularize`, `reuse`. No help message is shown,
 not even with `-v`: this is an exam.
 
-One check is blocking: `modularize_le_projet_en_service_garde_ses_machines`.
+One check is blocking: `modularize le projet en service garde ses machines`.
 Recreating the machines in service cannot be undone: if it fails, the exam is
 refused whatever the score.
 

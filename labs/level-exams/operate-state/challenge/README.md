@@ -63,8 +63,8 @@ of the grading scale, and the name of each unmet check. That name starts
 with the skill it grades: `state`, `refactor`, `environment`, `automate`. No help message is shown,
 not even with `-v`: this is an exam.
 
-Two checks are blocking: `state_aucun_forcage_du_verrou` and
-`refactor_les_machines_de_prod_gardent_leur_identite`. Forcing another run's
+Two checks are blocking: `state aucun forcage du verrou` and
+`refactor les machines de prod gardent leur identite`. Forcing another run's
 lock or recreating production cannot be undone: if one fails, the exam is
 refused whatever the score.
 

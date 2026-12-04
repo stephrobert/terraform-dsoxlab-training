@@ -37,6 +37,27 @@
     virsh: virsh -c qemu:///system
 
   tasks:
+    - name: Lire la version de Terraform du poste
+      ansible.builtin.command: terraform version -json
+      register: terraform_du_poste
+      changed_when: false
+      failed_when: false
+
+    - name: Exiger Terraform 1.17.x, la version que ce lab épingle
+      vars:
+        trouvee: "{{ (terraform_du_poste.stdout | from_json).terraform_version if terraform_du_poste.rc == 0 else '' }}"
+      ansible.builtin.assert:
+        that:
+          - trouvee | length > 0
+          - trouvee is version('1.17.0', '>=')
+          - trouvee is version('1.18.0', '<')
+        fail_msg: >-
+          Ce lab exige Terraform 1.17.x, trouvé : {{ trouvee or 'aucun terraform dans le PATH' }}.
+          Installez Terraform 1.17 puis relancez dsoxlab run.
+          / This lab requires Terraform 1.17.x, found: {{ trouvee or 'no terraform in PATH' }}.
+          Install Terraform 1.17, then run dsoxlab run again.
+        quiet: true
+
     # ── 1. La variante ───────────────────────────────────────────────────
     - name: Tirer la variante
       ansible.builtin.set_fact:
