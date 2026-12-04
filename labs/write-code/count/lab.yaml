@@ -26,7 +26,7 @@ runtime:
   type: shell
   workdir: challenge/work
   fixtures:
-  - versions.tf
+  - terraform.tf
   - variables.tf
   - main.tf
   - workers.tf

@@ -173,7 +173,7 @@ def test_migration_moved_non_destructive(applied: Path) -> None:
     tmp = Path(tempfile.mkdtemp(prefix="moved-"))
     try:
         (tmp / "out").mkdir(exist_ok=True)
-        for nom in ("versions.tf", "variables.tf", "workers.tf", "rapport.tf"):
+        for nom in ("terraform.tf", "variables.tf", "workers.tf", "rapport.tf"):
             shutil.copy2(WORKDIR / nom, tmp / nom)
         shutil.copy2(REFERENCE / "main.tf", tmp / "main.tf")
         if (WORKDIR / ".terraform").is_dir():
