@@ -16,7 +16,7 @@ offending resource **is not absent** from state. It is there, marked `tainted`:
 $ terraform show -json | jq '.values.root_module.resources[] | {address, tainted}'
 {"address": "random_pet.identifiant", "tainted": null}
 {"address": "local_file.inventaire",  "tainted": null}
-{"address": "null_resource.rapport",  "tainted": true}
+{"address": "terraform_data.rapport", "tainted": true}
 ```
 
 `tainted` means: "this object was created, something failed afterwards, I do not
@@ -81,7 +81,7 @@ dsoxlab check first-infra-debug-apply
 dsoxlab hint first-infra-debug-apply
 ```
 
-The lab runs **offline**, on the `random`, `local` and `null` providers: the
+The lab runs **offline**, on the `random` and `local` providers: the
 failure is deterministic and reproduces identically on any machine. The partial
 state is **supplied**: you arrive as one arrives on an incident, facing a state
 you did not produce.

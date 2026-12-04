@@ -18,7 +18,7 @@ ressource fautive **n'est pas absente** du state. Elle y figure, marquée
 $ terraform show -json | jq '.values.root_module.resources[] | {address, tainted}'
 {"address": "random_pet.identifiant", "tainted": null}
 {"address": "local_file.inventaire",  "tainted": null}
-{"address": "null_resource.rapport",  "tainted": true}
+{"address": "terraform_data.rapport", "tainted": true}
 ```
 
 `tainted` veut dire : « cet objet a été créé, quelque chose a échoué ensuite, je
@@ -85,7 +85,7 @@ dsoxlab check first-infra-debug-apply
 dsoxlab hint first-infra-debug-apply
 ```
 
-Le lab se joue **hors ligne**, sur les providers `random`, `local` et `null` :
+Le lab se joue **hors ligne**, sur les providers `random` et `local` :
 l'échec est déterministe et se reproduit à l'identique sur n'importe quel poste.
 Le state partiel est **fourni** : vous arrivez comme on arrive sur un incident,
 devant un état que vous n'avez pas produit.

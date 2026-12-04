@@ -31,8 +31,8 @@ resource "local_file" "inventaire" {
 # Corrigez la cause dans la configuration. Ne supprimez pas la ressource, ne la
 # commentez pas : la faire disparaitre n'est pas la reparer, et le lab le
 # verifie.
-resource "null_resource" "rapport" {
-  triggers = {
+resource "terraform_data" "rapport" {
+  triggers_replace = {
     identifiant = random_pet.identifiant.id
     inventaire  = local_file.inventaire.filename
   }
