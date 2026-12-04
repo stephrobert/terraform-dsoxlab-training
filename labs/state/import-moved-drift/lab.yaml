@@ -18,9 +18,7 @@ skills:
 - vault
 distros:
 - debian13
-# doc_url provisoire : la page de la leçon s'écrit côté site (fiche
-# TF-STATE-IMPORT). À repointer sur sa section « Mettre en pratique ».
-doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/state/diagnostiquer-state/
+doc_url: https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/state/importer-et-refactorer-sans-recreer/
 certification_tags:
 - tf-associate
 - tf-professional
