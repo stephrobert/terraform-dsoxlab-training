@@ -4,7 +4,7 @@
 symmetric mistakes: believing a guard rail protects when it no longer does, and
 deleting a file you needed to keep.
 
-The lab runs **offline**, on the `random`, `local` and `null` providers:
+The lab runs **offline**, on the `random` and `local` providers:
 everything is deterministic and replayable.
 
 ## The four gestures

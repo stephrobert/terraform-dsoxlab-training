@@ -45,7 +45,7 @@ PLAN_DESTROY = f"{ARTEFACTS}/plan-destroy.json"
 
 SUFFIXE = "random_pet.suffixe"
 INVENTAIRE = "local_file.inventaire"
-EMPREINTE = "null_resource.empreinte"
+EMPREINTE = "terraform_data.empreinte"
 TEMOIN = "random_pet.temoin"
 TOUTES = {SUFFIXE, INVENTAIRE, EMPREINTE, TEMOIN}
 
