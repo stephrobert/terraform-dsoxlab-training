@@ -7,7 +7,7 @@ description: |
   refaire à chaque nouveau service. Calculez-les dans Terraform : noms
   normalisés, trois sous-réseaux découpés dans la plage, une taille qui dépend
   de l'environnement, une valeur de repli quand le contact manque, et un
-  extrait produit par une fonction de provider.
+  extrait au format `.tfvars`.
 # doc_url provisoire : la page du challenge s'écrit côté site après la
 # livraison du lab. À repointer sur https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/calculer-des-valeurs/#mettre-en-pratique
 doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/conditions-terraform/

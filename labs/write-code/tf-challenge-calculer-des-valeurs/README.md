@@ -1,8 +1,8 @@
 # Compute a service's values from its data
 
 Challenge of the **Writing code: compute** module. It combines the gestures of
-the module: expressions, built-in functions, a provider-defined function and
-conditions. The grader replays your configuration with other services than
+the module: expressions, built-in functions and conditions. A
+provider-defined function can help, without being required. The grader replays your configuration with other services than
 the one of the brief. Six checks, pass mark 70, no hint.
 
 | | |
