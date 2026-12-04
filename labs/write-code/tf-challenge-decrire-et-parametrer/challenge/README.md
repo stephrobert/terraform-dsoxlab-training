@@ -26,8 +26,8 @@ show takes place in Lyon, and that is the one to deploy.
 4. The configuration is **applied with the prod values**.
 5. The programme archive goes through the `local` provider configuration
    aliased `archives`. The other two files stay on the default configuration.
-6. The folder requires **Terraform 1.15 or newer**, and the `null` provider is
-   pinned to **exactly** version **3.3.2**.
+6. The folder requires **Terraform 1.15 or newer**, and the `random` provider is
+   pinned to **exactly** version **3.9.1**.
 7. Two outputs: **`jeton`**, the token value, which must never be printed in
    clear by a `plan` or an `apply`; **`stand`**, an object holding `prefixe`
    (the stand name) and `ecrans` (the number of screens).

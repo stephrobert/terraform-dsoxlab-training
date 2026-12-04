@@ -27,8 +27,8 @@ salon a lieu à Lyon, et c'est lui qu'il faut déployer.
 5. L'archive du programme passe par la configuration du provider `local`
    d'alias `archives`. Les deux autres fichiers restent sur la configuration
    par défaut.
-6. Le dossier exige **Terraform 1.15 ou plus récent**, et le provider `null`
-   est épinglé **exactement** sur la version **3.3.2**.
+6. Le dossier exige **Terraform 1.15 ou plus récent**, et le provider `random`
+   est épinglé **exactement** sur la version **3.9.1**.
 7. Deux outputs : **`jeton`**, la valeur du jeton, qui ne doit jamais
    s'afficher en clair dans un `plan` ou un `apply` ; **`stand`**, un objet qui
    porte `prefixe` (le nom du stand) et `ecrans` (le nombre d'écrans).

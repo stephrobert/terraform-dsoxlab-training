@@ -35,10 +35,10 @@ TFVARS_EQUIPE = "terraform.tfvars"
 CONTENU_TFVARS_EQUIPE = 'evenement = "stand-nantes"\nannee     = 2027\nnb_ecrans = 3\n'
 PREFIXE_PROD = "stand-lyon-2027"
 ECRANS_PROD = 5
-VERSION_NULL = "3.3.2"
+VERSION_RANDOM = "3.9.1"
 ARCHIVE = "local_file.archive_programme"
 FICHIERS = ("local_file.affiche", "local_file.programme", ARCHIVE)
-DEPENDANCE_UTILE = {"null_resource.controle": ["local_file.programme"]}
+DEPENDANCE_UTILE = {"terraform_data.controle": ["local_file.programme"]}
 NOMS_EN_DUR = ("stand-nantes", "stand-lyon")
 
 
@@ -123,7 +123,7 @@ def test_l_archive_passe_par_la_configuration_aliasee(plan: dict) -> None:
 
 
 # --------------------------------------------------------------------------
-# 2. La version de Terraform est exigée, celle de null est exacte et verrouillée.
+# 2. La version de Terraform est exigée, celle de random est exacte et verrouillée.
 # --------------------------------------------------------------------------
 def test_les_versions_exigees_sont_posees_et_verrouillees(joue: Path, plan: dict) -> None:
     code = "\n".join(p.read_text(encoding="utf-8") for p in sorted(joue.glob("*.tf")))
@@ -134,21 +134,21 @@ def test_les_versions_exigees_sont_posees_et_verrouillees(joue: Path, plan: dict
         "de jouer cette configuration.",
     )
     contrainte = plan.get("configuration", {}).get("provider_config", {}).get(
-        "null", {}).get("version_constraint", "")
-    assert contrainte.replace("=", "").strip() == VERSION_NULL, message(
-        en=f"The `null` provider accepts `{contrainte or 'any version'}`: it must "
-        f"be pinned to exactly {VERSION_NULL}.",
-        fr=f"Le provider `null` accepte `{contrainte or 'toute version'}` : il doit "
-        f"être épinglé exactement sur {VERSION_NULL}.",
+        "random", {}).get("version_constraint", "")
+    assert contrainte.replace("=", "").strip() == VERSION_RANDOM, message(
+        en=f"The `random` provider accepts `{contrainte or 'any version'}`: it must "
+        f"be pinned to exactly {VERSION_RANDOM}.",
+        fr=f"Le provider `random` accepte `{contrainte or 'toute version'}` : il doit "
+        f"être épinglé exactement sur {VERSION_RANDOM}.",
     )
     lock = joue / ".terraform.lock.hcl"
     texte = lock.read_text(encoding="utf-8") if lock.is_file() else ""
-    bloc = re.search(r'provider "registry\.terraform\.io/hashicorp/null" \{(.*?)\n\}', texte, re.S)
+    bloc = re.search(r'provider "registry\.terraform\.io/hashicorp/random" \{(.*?)\n\}', texte, re.S)
     version = re.search(r'\bversion\s*=\s*"([^"]+)"', bloc.group(1)) if bloc else None
-    assert version and version.group(1) == VERSION_NULL, message(
-        en=f"The lock file does not hold `null` {VERSION_NULL}: run `terraform "
+    assert version and version.group(1) == VERSION_RANDOM, message(
+        en=f"The lock file does not hold `random` {VERSION_RANDOM}: run `terraform "
         "init -upgrade` after changing the constraint.",
-        fr=f"Le lock file ne retient pas `null` {VERSION_NULL} : lancez `terraform "
+        fr=f"Le lock file ne retient pas `random` {VERSION_RANDOM} : lancez `terraform "
         "init -upgrade` après avoir changé la contrainte.",
     )
 
