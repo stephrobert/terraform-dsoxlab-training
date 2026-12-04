@@ -1,15 +1,15 @@
-# Lire un plan avant de l'appliquer
+# Ce que fait le cycle Terraform quand tout ne se passe pas bien
 
-La leçon déroule le cycle `init`, `plan`, `apply`, `destroy`, et conseille
-d'enregistrer le plan sans montrer comment le lire. Ce cours vous fait lire les
-actions d'un plan dans son JSON, inverser l'ordre d'un remplacement avec
-`create_before_destroy`, et constater une modification faite hors de Terraform
-sans la corriger, avec `-refresh-only`.
+La leçon déroule le cycle `init`, `plan`, `apply`, `destroy` dans le cas où
+tout marche. Ce cours regarde trois situations qu'elle ne montre pas : un
+`apply` qui échoue à mi-chemin, un `apply` lancé sans personne pour répondre
+`yes`, et un objet supprimé hors de Terraform, que l'on veut seulement
+enregistrer, avec `-refresh-only`.
 
 Vous travaillez dans un répertoire d'essai de votre dossier personnel, avec des
-ressources `terraform_data` et un `local_file`, pilotés par une variable
-`palier`. Le challenge porte sur une autre configuration et une autre
-variable, que vous traiterez seul, à la fin.
+ressources `terraform_data` et des fichiers `local_file`. Le challenge porte
+sur une autre configuration et une autre question, que vous traiterez seul, à
+la fin.
 
 Page associée : [Le workflow Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/workflow-terraform/)
 
@@ -22,156 +22,21 @@ dsoxlab run getting-started-terraform-workflow
 ```
 
 Vous êtes maintenant dans `challenge/work`, le répertoire du challenge. N'y
-touchez pas pendant le cours. Ce cours utilise `jq` pour lire du JSON :
+touchez pas pendant le cours.
 
-```bash
-jq --version
-```
+Les sorties ont été relevées le 4 décembre 2026 avec Terraform 1.17.2 et le
+provider `hashicorp/local` 2.9.1. Les identifiants affichés changent à chaque
+création : les vôtres seront différents.
 
-```text
-jq-1.7
-```
+## 💥 Exercice 1 : un apply qui échoue à mi-chemin
 
-Les sorties ont été relevées le 1er décembre 2026 avec Terraform 1.17.2, le
-provider `hashicorp/local` 2.9.1 et jq 1.7.
-
-## 🔬 Exercice 1 : lire les actions d'un plan dans son JSON
-
-Écrivez une variable `palier` et deux ressources qui en dépendent. La première
-la reçoit dans `input`, la seconde dans `triggers_replace` :
+Écrivez trois ressources. La troisième doit écrire un fichier dans un dossier
+`archives`. Créez ensuite, à la place de ce dossier, un simple fichier qui
+porte le même nom :
 
 ```bash
 mkdir -p ~/essai-workflow && cd ~/essai-workflow
 cat > main.tf <<'EOF'
-variable "palier" {
-  type    = string
-  default = "bronze"
-}
-
-resource "terraform_data" "tarif" {
-  input = var.palier
-}
-
-resource "terraform_data" "carte" {
-  triggers_replace = var.palier
-}
-EOF
-terraform init -input=false | grep successfully
-terraform apply -var palier=argent -auto-approve | tail -1
-```
-
-```text
-Terraform has been successfully initialized!
-Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
-```
-
-Préparez le passage au palier `or`, et enregistrez le plan :
-
-```bash
-terraform plan -var palier=or -out=essai.tfplan | grep -E "^  # |^Plan:"
-```
-
-```text
-  # terraform_data.carte must be replaced
-  # terraform_data.tarif will be updated in-place
-Plan: 1 to add, 1 to change, 1 to destroy.
-```
-
-Ce texte est fait pour un humain. Un script, lui, lit le plan converti en JSON
-par `terraform show -json`. Chaque ressource touchée y figure dans
-`resource_changes`, avec la liste de ses actions :
-
-```bash
-terraform show -json essai.tfplan > essai.json
-jq -c '.resource_changes[] | {adresse: .address, actions: .change.actions}' essai.json
-```
-
-```text
-{"adresse":"terraform_data.carte","actions":["delete","create"]}
-{"adresse":"terraform_data.tarif","actions":["update"]}
-```
-
-`["update"]` est une modification en place. `["delete", "create"]` est un
-remplacement : deux actions pour une seule ressource. C'est ce champ qu'un
-outil de revue ou une CI interroge pour décider si un plan détruit quelque
-chose. Appliquez le plan enregistré :
-
-```bash
-terraform apply essai.tfplan | tail -1
-```
-
-```text
-Apply complete! Resources: 1 added, 1 changed, 1 destroyed.
-```
-
-## 🔄 Exercice 2 : créer le remplaçant avant de détruire l'ancien
-
-Par défaut, Terraform détruit d'abord, puis crée. Pendant ce temps, l'objet
-n'existe plus. `create_before_destroy` inverse l'ordre. Ajoutez une ressource
-`badge` qui le demande, et revenez au palier `argent` pour la créer :
-
-```bash
-cat >> main.tf <<'EOF'
-
-resource "terraform_data" "badge" {
-  triggers_replace = var.palier
-
-  lifecycle {
-    create_before_destroy = true
-  }
-}
-EOF
-terraform apply -var palier=argent -auto-approve | tail -1
-```
-
-```text
-Apply complete! Resources: 2 added, 1 changed, 1 destroyed.
-```
-
-Le badge est créé, et les deux autres ressources reviennent au palier
-`argent`. Préparez maintenant le passage à `or` :
-
-```bash
-terraform plan -var palier=or -out=essai.tfplan | grep -E "^  # |^Plan:"
-terraform show -json essai.tfplan | jq -c '.resource_changes[] | {adresse: .address, actions: .change.actions}'
-```
-
-```text
-  # terraform_data.badge must be replaced
-  # terraform_data.carte must be replaced
-  # terraform_data.tarif will be updated in-place
-Plan: 2 to add, 1 to change, 2 to destroy.
-{"adresse":"terraform_data.badge","actions":["create","delete"]}
-{"adresse":"terraform_data.carte","actions":["delete","create"]}
-{"adresse":"terraform_data.tarif","actions":["update"]}
-```
-
-Le texte annonce deux remplacements identiques. Le JSON les distingue :
-`["create","delete"]` pour le badge, `["delete","create"]` pour la carte.
-Appliquez, et regardez l'ordre des opérations :
-
-```bash
-terraform apply essai.tfplan | grep -E "Creating|Destroying|Apply complete"
-```
-
-```text
-terraform_data.carte: Destroying... [id=8251d43f-658a-6526-11b1-d434b261e23f]
-terraform_data.badge: Creating...
-terraform_data.carte: Creating...
-terraform_data.badge (deposed object d5680d68): Destroying... [id=7454aaef-8bf9-ab99-a18a-8c2c5be37415]
-Apply complete! Resources: 2 added, 1 changed, 2 destroyed.
-```
-
-La carte est détruite avant d'être recréée. Le nouveau badge est créé d'abord.
-L'ancien, marqué `deposed` (écarté), n'est détruit qu'à la fin. Sur un vrai
-service, c'est ce qui évite une coupure. Vos identifiants seront différents.
-
-## 🔍 Exercice 3 : constater une dérive sans la corriger
-
-Ajoutez un fichier géré par Terraform, puis supprimez-le à la main :
-
-```bash
-cat > fichier.tf <<'EOF'
 terraform {
   required_providers {
     local = {
@@ -181,20 +46,149 @@ terraform {
   }
 }
 
-resource "local_file" "note" {
-  filename = "${path.module}/note.txt"
-  content  = "palier ${var.palier}\n"
+resource "terraform_data" "ticket" {
+  input = "ouvert"
+}
+
+resource "local_file" "accueil" {
+  filename = "${path.module}/accueil.txt"
+  content  = "bienvenue\n"
+}
+
+resource "local_file" "consigne" {
+  filename = "${path.module}/archives/consigne.txt"
+  content  = "ne pas toucher\n"
 }
 EOF
+echo "pas un dossier" > archives
 terraform init -input=false | grep -E "Installed|successfully"
-terraform apply -var palier=or -auto-approve | tail -1
-rm note.txt
 ```
 
 ```text
 - Installed hashicorp/local v2.9.1 (signed by HashiCorp)
 Terraform has been successfully initialized!
+```
+
+Le plan ne voit aucun problème : il ne regarde pas le disque à l'avance.
+Appliquez, en ne gardant que les lignes utiles :
+
+```bash
+terraform apply -auto-approve 2>&1 | grep -E "complete|Error|not a directory"
+```
+
+```text
+terraform_data.ticket: Creation complete after 0s [id=ac4bb65e-951d-ab47-9c24-c5bc617a8e5e]
+local_file.accueil: Creation complete after 0s [id=7ab47ee546d06b64fe545793dab7c7bfba841d0c]
+│ Error: Create local file error
+│ +Original Error: open ./archives/consigne.txt: not a directory
+```
+
+Deux ressources sont créées, la troisième échoue. Terraform ne revient pas en
+arrière : un `apply` n'est pas tout ou rien. Le state garde ce qui a réussi :
+
+```bash
+terraform state list
+```
+
+```text
+local_file.accueil
+terraform_data.ticket
+```
+
+Corrigez la cause, puis demandez un plan :
+
+```bash
+rm archives
+terraform plan | grep -E "^  # |^Plan:"
+```
+
+```text
+  # local_file.consigne will be created
+Plan: 1 to add, 0 to change, 0 to destroy.
+```
+
+Le plan ne propose que la ressource manquante. Les deux autres sont déjà dans
+le state, Terraform ne les recrée pas. Relancez l'apply :
+
+```bash
+terraform apply -auto-approve | tail -1
+```
+
+```text
 Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+```
+
+Après un apply en échec, on ne nettoie pas à la main ce qui a été créé : on
+corrige la cause et on relance. Le state sait où reprendre.
+
+## 🤖 Exercice 2 : un apply sans personne pour répondre
+
+Sans `-auto-approve`, `terraform apply` affiche le plan puis attend que
+quelqu'un tape `yes`. Dans une CI ou un script, personne ne répond. Ajoutez une
+ressource, puis lancez l'apply en lui donnant une entrée vide, comme le fait
+une CI :
+
+```bash
+cat >> main.tf <<'EOF'
+
+resource "terraform_data" "rappel" {
+  input = "lundi"
+}
+EOF
+terraform apply < /dev/null 2>&1 | grep Error
+```
+
+```text
+│ Error: error asking for approval: EOF
+```
+
+`EOF` veut dire que l'entrée s'est terminée sans réponse. Terraform s'arrête
+en erreur, avec le code de sortie 1, et ne crée rien. Essayez maintenant une
+réponse qui n'est pas `yes` :
+
+```bash
+echo non | terraform apply | tail -2
+```
+
+```text
+  Enter a value: 
+Apply cancelled.
+```
+
+Terraform l'annonce juste avant la question : `Only 'yes' will be accepted to
+approve`. Toute autre réponse annule l'apply, là aussi avec le code 1.
+Vérifiez que la ressource n'existe pas :
+
+```bash
+terraform state list
+```
+
+```text
+local_file.accueil
+local_file.consigne
+terraform_data.ticket
+```
+
+`terraform_data.rappel` n'y est pas. Envoyez enfin la bonne réponse :
+
+```bash
+echo yes | terraform apply | tail -1
+```
+
+```text
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+```
+
+Dans un script, ne comptez pas sur ce `echo yes` : il approuve un plan que
+personne n'a lu. Les deux voies propres sont `-auto-approve`, quand le plan a
+été relu ailleurs, ou un plan enregistré, que montre la leçon.
+
+## 🔍 Exercice 3 : enregistrer une suppression sans la corriger
+
+Supprimez à la main un fichier que Terraform gère :
+
+```bash
+rm accueil.txt
 ```
 
 Un `plan` normal proposerait de recréer le fichier. Parfois, vous voulez
@@ -202,11 +196,11 @@ seulement que Terraform prenne acte de la réalité, par exemple pour un objet
 supprimé volontairement. C'est le rôle de `-refresh-only` :
 
 ```bash
-terraform plan -var palier=or -refresh-only | grep -E "has been deleted|^  # |would update|refresh-only"
+terraform plan -refresh-only | grep -E "has been deleted|refresh-only"
 ```
 
 ```text
-  # local_file.note has been deleted
+  # local_file.accueil has been deleted
 This is a refresh-only plan, so Terraform will not take any actions to undo
 ```
 
@@ -214,38 +208,38 @@ Le plan constate la suppression et ne propose aucune action pour la défaire.
 Appliquez-le, puis regardez le state et un plan normal :
 
 ```bash
-terraform apply -var palier=or -refresh-only -auto-approve | tail -1
+terraform apply -refresh-only -auto-approve | tail -1
 terraform state list
-terraform plan -var palier=or | grep -E "^  # |^Plan:"
+terraform plan | grep -E "^  # |^Plan:"
 ```
 
 ```text
 Apply complete! Resources: 0 added, 0 changed, 0 destroyed.
-terraform_data.badge
-terraform_data.carte
-terraform_data.tarif
-  # local_file.note will be created
+local_file.consigne
+terraform_data.rappel
+terraform_data.ticket
+  # local_file.accueil will be created
 Plan: 1 to add, 0 to change, 0 to destroy.
 ```
 
-`local_file.note` a quitté le state : Terraform a enregistré la suppression
+`local_file.accueil` a quitté le state : Terraform a enregistré la suppression
 sans rien toucher. Mais le fichier est toujours décrit dans le code, donc le
 plan suivant propose de le créer. `-refresh-only` met le state à jour, il ne
-change pas ce que vous avez déclaré.
+change pas ce que vous avez déclaré. Pour que le fichier disparaisse pour de
+bon, il faut aussi retirer son bloc du code.
 
 ## 🧹 Nettoyage
 
-Détruisez ce que Terraform a créé, puis supprimez le répertoire d'essai. La
-dernière commande compte les répertoires d'essai qui restent :
+Toutes les ressources de l'essai sont locales : supprimer le répertoire
+supprime aussi les fichiers créés et le state. La dernière commande compte les
+répertoires d'essai qui restent :
 
 ```bash
-terraform destroy -var palier=or -auto-approve | tail -1
 cd ~
 rm -rf ~/essai-workflow; ls -d ~/essai-* 2>/dev/null | wc -l
 ```
 
 ```text
-Destroy complete! Resources: 3 destroyed.
 0
 ```
 
