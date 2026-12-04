@@ -51,16 +51,14 @@ sans le régénérer, puis écrire `app.conf` avec cette valeur.
 
 Un `terraform apply` seul est **interdit** : il tirerait un mot de passe neuf.
 
-À faire dans `main.tf` :
+Ce qu'il faut obtenir :
 
-1. **ajouter un bloc `import`** : `to = random_password.db`, `id =
-   file("${path.module}/mot-de-passe-existant.txt")` ;
-2. remplir la **`length`** de `random_password.db` (la longueur exacte du mot de
-   passe existant) ;
-3. remplir le **`content`** de `local_file.configuration`, de la forme
-   `"mdp=${random_password.db.result}"`.
+1. `random_password.db` porte le mot de passe de `mot-de-passe-existant.txt`,
+   rattaché au state sans être régénéré ;
+2. un plan lancé juste après n'annonce aucun remplacement de ce mot de passe ;
+3. `app.conf` contient la ligne `mdp=` suivie de ce mot de passe.
 
-Puis appliquez : le bloc `import` rattache l'existant, sans régénération.
+Comblez les `???` de `main.tf` et ajoutez ce qui manque.
 
 ### 🔍 Validation
 

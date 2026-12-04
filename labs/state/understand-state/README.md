@@ -1,88 +1,225 @@
-# Understand the Terraform state: what it knows, what it does not hide
+# Attach an existing object to the state without recreating it
 
-The **state** is the link between your code and the real world: it maps each
-address (`random_password.db`) to its corresponding real object. But it does
-more, and that is where the traps are. It **keeps secrets in clear text**, it
-**protects itself** against being overwritten by an older state, and it only
-detects **drift** if it **refreshed** just before. This tutorial shows these three
-facts; the challenge makes you prove them.
+The state links each address in the code, such as `random_integer.quota`, to a
+real object. When the object already exists, created by hand or inherited, a
+plain `apply` makes another one. This course makes you attach a value already
+in service with an `import` block, see what happens when the code does not
+describe the object exactly, and read the ID format each type expects.
 
-## Take over without recreating: the `import` block
+You work in a scratch directory in your home directory, with a `random_integer`
+number. The challenge is about another object, which you will attach on your
+own at the end.
 
-When an object **already exists** (created by hand, or inherited), applying it as
-is **recreates** it, which can be destructive. The **`import`** block (Terraform
-1.5+) **attaches** it to the state, without recreating it, and applies with
-`terraform apply`:
+Related lesson: [Comprendre le state](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/state/comprendre-state/) (in French)
 
-```hcl
-import {
-  to = random_password.db
-  id = "the-existing-value"
-}
-resource "random_password" "db" {
-  length = 20
-}
-```
+## 🔧 Before you start
 
-After apply, `random_password.db.result` carries the **existing** value, not a new
-one. That is the difference between taking over and breaking everything.
-
-## The secret is in clear text in the state
-
-A common belief is that `sensitive` **protects** a secret. It does not: it only
-hides the **display**. In the state, the value is **in clear text**:
-
-```bash
-terraform state pull | jq '.resources[] | select(.type=="random_password")
-  | .instances[0].attributes.result'
-```
-
-The same instance carries `result` in its **`sensitive_attributes`** array: the
-mark exists, but it hides **nothing** of the state file's content. That is why a
-state is encrypted at rest and stored in a protected backend.
-
-## Drift is only seen with a refresh
-
-Terraform does not "watch" your infrastructure. It only sees **drift** (a change
-made outside Terraform) when it **refreshes** the state by re-reading the real
-world, which a `plan` does by default:
-
-- `terraform plan` (with refresh) on an object changed outside Terraform returns
-  **`2`** (`-detailed-exitcode`): the drift is seen.
-- `terraform plan -refresh=false` returns **`0`**: without re-reading reality, the
-  state alone sees nothing.
-
-That pair of codes proves the detection comes from the **refresh**. A CI that runs
-with `-refresh=false` for speed can therefore **miss** drift.
-
-## The state protects itself: serial and lineage
-
-Two state fields guard its integrity:
-
-- **`serial`** increments on every write. `terraform state push` **refuses** a
-  state with a **lower** `serial` (`cannot import state with serial ... over newer
-  state ...`): you do not accidentally put back a stale state.
-- **`lineage`** identifies the state's lineage. Pushing a state with a
-  **different** `lineage` is also refused, but with a **distinct** message
-  (`unrelated state with lineage ...`).
-
-These guards exist to prevent a destructive overwrite. You force them with
-`-force`, at your own risk.
-
-## Your turn
-
-You know that an `import` block takes over without recreating, that the secret is
-in clear text in the state despite `sensitive`, that drift only appears with a
-refresh, and that `state push` refuses an older `serial` or a different `lineage`.
-The challenge makes you attach a password already in service, without regenerating
-it, and proves it.
+Start the lab:
 
 ```bash
 dsoxlab run state-understand-state
-dsoxlab check state-understand-state
-dsoxlab hint state-understand-state
 ```
 
-Target exam objective: **1e**, Professional level.
+You are now in `challenge/work`, the challenge directory. Leave it alone during
+the course.
 
-Reference: [Understand the state](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/state/comprendre-state/) (in French)
+The outputs were captured on 4 December 2026 with Terraform 1.17.2 and the
+`hashicorp/random` provider 3.9.1.
+
+## 🔗 Exercise 1: attach a quota already in service
+
+An application runs with a quota of `4242`, drawn long ago between 1000 and
+9999. Describe this number, then ask for a plan:
+
+```bash
+mkdir -p ~/essai-import && cd ~/essai-import
+cat > main.tf <<'EOF'
+resource "random_integer" "quota" {
+  min = 1000
+  max = 9999
+}
+EOF
+terraform init -input=false | grep -E "Installed|successfully"
+terraform plan | grep -E "^  # |^Plan:|result"
+```
+
+```text
+- Installed hashicorp/random v3.9.1 (signed by HashiCorp)
+Terraform has been successfully initialized!
+  # random_integer.quota will be created
+      + result = (known after apply)
+Plan: 1 to add, 0 to change, 0 to destroy.
+```
+
+Terraform does not know the quota in service: its state is empty. It offers to
+create one, with a value drawn at random. Do not apply. Add an `import` block
+instead, in a separate file:
+
+```bash
+cat > import.tf <<'EOF'
+import {
+  to = random_integer.quota
+  id = "4242,1000,9999"
+}
+EOF
+terraform plan | grep -E "^  # |^Plan:|result|import"
+```
+
+```text
+random_integer.quota: Preparing import... [id=4242,1000,9999]
+  # random_integer.quota will be imported
+        result = 4242
+Plan: 1 to import, 0 to add, 0 to change, 0 to destroy.
+```
+
+`to` gives the address in the code, `id` points to the existing object. The plan
+now announces an import, and `result` is already 4242. Apply, then look at what
+the state recorded:
+
+```bash
+terraform apply -auto-approve | tail -1
+terraform state show random_integer.quota
+```
+
+```text
+Apply complete! Resources: 1 imported, 0 added, 0 changed, 0 destroyed.
+# random_integer.quota:
+resource "random_integer" "quota" {
+    id     = "4242"
+    max    = 9999
+    min    = 1000
+    result = 4242
+}
+```
+
+`1 imported, 0 added`: nothing was created. The quota in service is now managed
+by Terraform, with its original value.
+
+## 📏 Exercise 2: code that does not describe the object exactly
+
+The code must describe the object as it is. Change the upper bound, as if you
+had copied it wrong, then ask for a plan:
+
+```bash
+sed -i 's/max = 9999/max = 5000/' main.tf
+terraform plan | grep -E "^  # |^Plan:|forces replacement|result"
+```
+
+```text
+  # random_integer.quota must be replaced
+      ~ max    = 9999 -> 5000 # forces replacement
+      ~ result = 4242 -> (known after apply)
+Plan: 1 to add, 0 to change, 1 to destroy.
+```
+
+The import worked, but the code does not match the attached object. For
+`random_integer`, changing a bound forces a replacement: applying this plan
+would draw a new quota, and the import would have been for nothing. Put the
+right value back:
+
+```bash
+sed -i 's/max = 5000/max = 9999/' main.tf
+terraform plan | tail -1
+```
+
+```text
+and found no differences, so no changes are needed.
+```
+
+After an import, always read the next plan. An empty plan proves that the code
+describes the object as it is.
+
+## 🧾 Exercise 3: the import block has done its job
+
+The import is recorded in the state. The block can stay in the code, or go.
+Remove it, then ask for a plan:
+
+```bash
+rm import.tf
+terraform plan | tail -1
+terraform state list
+```
+
+```text
+and found no differences, so no changes are needed.
+random_integer.quota
+```
+
+The quota stays in the state, and the plan stays empty. The `import` block
+serves once, when the object is attached. Many teams keep it in the code for
+review, then remove it once the import is applied.
+
+## 🪪 Exercise 4: each type has its own ID format
+
+For `random_integer`, the ID holds the value and both bounds. Try an import
+with the value alone, in a new directory:
+
+```bash
+mkdir -p ~/essai-import2 && cd ~/essai-import2
+cat > main.tf <<'EOF'
+resource "random_integer" "quota" {
+  min = 1000
+  max = 9999
+}
+
+import {
+  to = random_integer.quota
+  id = "4242"
+}
+EOF
+terraform init -input=false > /dev/null
+terraform plan 2>&1 | grep -v '^$' | tail -6
+```
+
+```text
+random_integer.quota: Preparing import... [id=4242]
+Planning failed. Terraform encountered an error while generating this plan.
+╷
+│ Error: Import Random Integer Error
+│ 
+│ Invalid import usage: expecting {result},{min},{max} or
+│ {result},{min},{max},{seed}
+╵
+```
+
+The provider refuses and gives the format it expects. Each resource type has
+its own: a name for one, a path or a value for another. It is written in the
+**Import** section of the resource's page, in the provider documentation. Read
+it before you write an `id`.
+
+## 🧹 Clean up
+
+All the resources of this exercise are local: deleting the directories also
+deletes their state. The last command counts the scratch directories left:
+
+```bash
+cd ~
+rm -rf ~/essai-import ~/essai-import2; ls -d ~/essai-* 2>/dev/null | wc -l
+```
+
+```text
+0
+```
+
+Then leave the lab session and reset the lab. `dsoxlab reset` copies the
+challenge starting files back into `challenge/work`. It asks you to confirm:
+answer `y`.
+
+```bash
+exit
+dsoxlab reset state-understand-state
+dsoxlab check state-understand-state
+```
+
+The expected result is 0: the challenge is waiting for you, untouched.
+
+## 🎯 The challenge
+
+Your turn, on your own this time: a password is already in service. Attach it
+to its address without regenerating it, then write the application's
+configuration with that value.
+
+```bash
+dsoxlab run state-understand-state
+dsoxlab challenge state-understand-state
+```
