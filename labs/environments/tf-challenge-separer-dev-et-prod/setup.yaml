@@ -1,0 +1,75 @@
+---
+# Challenge du module « Environnements » : joué par `dsoxlab run` sur
+# localhost, APRÈS la copie des fixtures dans le répertoire de travail.
+#
+# Ce playbook :
+#   1. fait du répertoire de travail un dépôt git, pour que `git check-ignore`
+#      réponde comme dans le dépôt d'une équipe ;
+#   2. applique la stack `plateforme`, qui publie un domaine et un mot de
+#      passe d'administration ;
+#   3. applique `app` dans trois workspaces : dev, prod et recette, ce
+#      dernier étant l'environnement abandonné ;
+#   4. retient pour le correcteur, dans `lab_state_dir`, le domaine publié et
+#      le mot de passe d'administration.
+
+- name: Préparer le terrain du challenge « séparer dev et prod »
+  hosts: localhost
+  gather_facts: false
+
+  tasks:
+    - name: Faire du répertoire de travail un dépôt git
+      ansible.builtin.command: git init -q
+      args:
+        chdir: "{{ lab_workdir }}"
+        creates: "{{ lab_workdir }}/.git"
+
+    - name: Initialiser la plateforme
+      ansible.builtin.command: terraform init -input=false -no-color
+      args:
+        chdir: "{{ lab_workdir }}/plateforme"
+      changed_when: true
+
+    - name: Appliquer la plateforme
+      ansible.builtin.command: terraform apply -auto-approve -input=false -no-color
+      args:
+        chdir: "{{ lab_workdir }}/plateforme"
+      changed_when: true
+
+    - name: Lire ce que publie la plateforme
+      ansible.builtin.command: terraform output -json -no-color
+      args:
+        chdir: "{{ lab_workdir }}/plateforme"
+      register: sorties
+      changed_when: false
+
+    - name: Initialiser app
+      ansible.builtin.command: terraform init -input=false -no-color
+      args:
+        chdir: "{{ lab_workdir }}/app"
+      changed_when: true
+
+    - name: Appliquer app dans chaque workspace
+      ansible.builtin.shell: |
+        set -e
+        terraform workspace select -or-create -no-color {{ item }}
+        terraform apply -auto-approve -input=false -no-color
+      args:
+        chdir: "{{ lab_workdir }}/app"
+        executable: /bin/bash
+      loop: [dev, prod, recette]
+      changed_when: true
+
+    - name: Revenir au workspace dev
+      ansible.builtin.command: terraform workspace select -no-color dev
+      args:
+        chdir: "{{ lab_workdir }}/app"
+      changed_when: true
+
+    - name: Retenir le terrain pour le correcteur
+      ansible.builtin.copy:
+        dest: "{{ lab_state_dir }}/challenge.json"
+        content: >-
+          {{ {'domaine': (sorties.stdout | from_json)['domaine']['value'],
+              'mot_de_passe_admin': (sorties.stdout | from_json)['mot_de_passe_admin']['value']}
+             | to_nice_json }}
+        mode: "0600"

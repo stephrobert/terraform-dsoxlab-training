@@ -5,7 +5,10 @@ description: Two teams copy-pasted the same machine configuration. Turn it into 
 section: level-exams
 level: l3
 difficulty: advanced
-lab_type: capstone
+# Challenge du module `modules` depuis la commande TF-LABS-2 (fiche 3.9,
+# décision D-TF-09) : il reçoit les trophées du module, et garde ses 120 min
+# parce qu'il reste la validation obligatoire du niveau t2.
+lab_type: challenge
 estimated_time: 2h
 skills:
 - terraform
@@ -13,7 +16,9 @@ skills:
 - reuse
 distros:
 - debian13
-doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/parcours/
+# doc_url provisoire : la page du challenge s'écrit côté site après la
+# livraison. À repointer sur https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/modulariser-et-publier-un-module/#mettre-en-pratique
+doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/modules/anti-patterns-modules/
 runtime:
   type: shell
   workdir: challenge/work

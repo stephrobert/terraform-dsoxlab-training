@@ -105,6 +105,7 @@ sections:
       - write-code/dynamic-blocks
       - write-code/depends-on
       - write-code/lifecycle
+      - write-code/tf-challenge-generer-depuis-un-catalogue
       - write-code/tfvars-files
       - write-code/version-constraints
       - write-code/tf-challenge-decrire-et-parametrer
@@ -114,6 +115,7 @@ sections:
       - write-code/sensitive-data/write-only-arguments
       # AJOUT (gap Pro obj 2f) : lecture de secrets depuis Vault, absent du blog.
       - write-code/sensitive-data/vault-secrets
+      - write-code/sensitive-data/tf-challenge-livrer-un-secret-sans-trace
 
   # ─────────────────────────────────────────────────────────────────────────
   - id: state
@@ -133,6 +135,7 @@ sections:
       - state/removed-block
       - state/backup-restore-state
       - state/diagnose-state
+      - state/tf-challenge-reprendre-un-state-sans-rien-recreer
 
   # ─────────────────────────────────────────────────────────────────────────
   - id: modules
@@ -160,6 +163,7 @@ sections:
       - environments/workspace
       - environments/when-to-use-workspaces
       - environments/monorepo-vs-repo-per-stack
+      - environments/tf-challenge-separer-dev-et-prod
       # AJOUT (gap Pro obj 3c) : exécuter le workflow Terraform en CI/CD.
       - environments/terraform-in-automation
 

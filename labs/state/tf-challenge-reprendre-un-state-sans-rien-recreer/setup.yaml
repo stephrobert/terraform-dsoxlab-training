@@ -1,0 +1,88 @@
+---
+# Challenge du module « State » : joué par `dsoxlab run` sur localhost, APRÈS
+# la copie des fixtures dans le répertoire de travail.
+#
+# Ce playbook :
+#   1. applique la version d'avant la réorganisation (`main.tf`), avec le
+#      state local par défaut ;
+#   2. joue ce que l'équipe a fait à la main depuis : un jeton créé hors de
+#      Terraform, une consigne d'astreinte corrigée sur le disque ;
+#   3. remplace le code par la version réorganisée (`reorganise/`) ;
+#   4. retient pour le correcteur, dans `lab_state_dir`, le lineage et le
+#      serial du state, les identifiants, le jeton et la correction.
+
+- name: Préparer le terrain du challenge « reprendre un state »
+  hosts: localhost
+  gather_facts: false
+
+  tasks:
+    - name: Initialiser la version d'avant la réorganisation
+      ansible.builtin.command: terraform init -input=false -no-color
+      args:
+        chdir: "{{ lab_workdir }}"
+      changed_when: true
+
+    - name: L'appliquer
+      ansible.builtin.command: terraform apply -auto-approve -input=false -no-color
+      args:
+        chdir: "{{ lab_workdir }}"
+      changed_when: true
+
+    - name: Lire le state
+      ansible.builtin.slurp:
+        src: "{{ lab_workdir }}/terraform.tfstate"
+      register: brut
+
+    - name: Relever le state et tirer ce que l'équipe a fait à la main
+      ansible.builtin.set_fact:
+        etat: "{{ brut.content | b64decode | from_json }}"
+        jeton: "{{ lookup('ansible.builtin.password', '/dev/null', chars=['ascii_letters', 'digits'], length=20) }}"
+        poste: "{{ 8999 | random(start=4200) }}"
+
+    - name: Relever les identifiants
+      ansible.builtin.set_fact:
+        nom: "{{ (etat['resources'] | selectattr('type', 'equalto', 'random_pet') | first)['instances'][0]['attributes']['id'] }}"
+        noeuds: "{{ (etat['resources'] | selectattr('type', 'equalto', 'random_id') | first)['instances'] }}"
+
+    - name: Créer le dossier du jeton
+      ansible.builtin.file:
+        path: "{{ lab_workdir }}/adoption"
+        state: directory
+        mode: "0755"
+
+    - name: Ranger le jeton créé à la main
+      ansible.builtin.copy:
+        dest: "{{ lab_workdir }}/adoption/jeton.txt"
+        content: "{{ jeton }}\n"
+        mode: "0600"
+
+    - name: Corriger la consigne d'astreinte à la main
+      ansible.builtin.copy:
+        dest: "{{ lab_workdir }}/consigne/astreinte.txt"
+        content: "Astreinte : appeler le poste {{ poste }}\n"
+        mode: "0644"
+
+    - name: Mettre en place le code réorganisé
+      ansible.builtin.copy:
+        src: "{{ lab_workdir }}/reorganise/{{ item }}"
+        dest: "{{ lab_workdir }}/{{ item }}"
+        mode: "0644"
+      loop: [main.tf, backend.tf]
+
+    - name: Retirer le dossier de la réorganisation
+      ansible.builtin.file:
+        path: "{{ lab_workdir }}/reorganise"
+        state: absent
+
+    - name: Retenir le terrain pour le correcteur
+      ansible.builtin.copy:
+        dest: "{{ lab_state_dir }}/challenge.json"
+        content: >-
+          {{ {'lineage': etat['lineage'],
+              'serial': etat['serial'],
+              'nom': nom,
+              'noeuds': {'alpha': (noeuds | selectattr('index_key', 'equalto', 0) | first)['attributes']['hex'],
+                         'beta': (noeuds | selectattr('index_key', 'equalto', 1) | first)['attributes']['hex']},
+              'jeton': jeton,
+              'consigne': 'Astreinte : appeler le poste ' ~ poste} | to_nice_json }}
+        mode: "0600"
