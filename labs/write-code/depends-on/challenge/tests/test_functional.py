@@ -148,26 +148,26 @@ def test_le_manifeste_n_a_plus_de_depends_on(config: dict) -> None:
 # --------------------------------------------------------------------------
 
 def test_la_publication_reference_le_manifeste(config: dict) -> None:
-    p = config["null_resource.publication"]
+    p = config["terraform_data.publication"]
     assert "local_file.manifeste" in ressources_referencees(p), message(
-        en="The command of `null_resource.publication` does not interpolate "
+        en="The command of `terraform_data.publication` does not interpolate "
         "`local_file.manifeste.filename`: the manifest's path is still hard-coded. "
         "Replace it with a reference.",
-        fr="La commande de `null_resource.publication` n'interpole pas "
+        fr="La commande de `terraform_data.publication` n'interpole pas "
         "`local_file.manifeste.filename` : le chemin du manifeste est encore écrit "
         "en dur. Remplacez-le par une référence.",
     )
 
 
 def test_la_publication_depend_du_socle_et_de_lui_seul(config: dict) -> None:
-    p = config["null_resource.publication"]
+    p = config["terraform_data.publication"]
     deps = set(p.get("depends_on", []))
-    assert deps == {"null_resource.socle"}, message(
-        en=f"`null_resource.publication` carries depends_on = {sorted(deps)}, exactly "
-        "null_resource.socle expected. The foundation is the only dependency "
+    assert deps == {"terraform_data.socle"}, message(
+        en=f"`terraform_data.publication` carries depends_on = {sorted(deps)}, exactly "
+        "terraform_data.socle expected. The foundation is the only dependency "
         "that no reference can express.",
-        fr=f"`null_resource.publication` porte depends_on = {sorted(deps)}, attendu "
-        "exactement null_resource.socle. Le socle est la seule dépendance "
+        fr=f"`terraform_data.publication` porte depends_on = {sorted(deps)}, attendu "
+        "exactement terraform_data.socle. Le socle est la seule dépendance "
         "qu'aucune référence ne peut exprimer.",
     )
 
@@ -178,12 +178,12 @@ def test_la_publication_depend_du_socle_et_de_lui_seul(config: dict) -> None:
 
 def test_la_data_source_depend_de_la_publication(config: dict) -> None:
     d = config["data.local_file.publie"]
-    assert "null_resource.publication" in set(d.get("depends_on", [])), message(
+    assert "terraform_data.publication" in set(d.get("depends_on", [])), message(
         en="`data.local_file.publie` does not carry `depends_on = "
-        "[null_resource.publication]`. Its path is literal: nothing else "
+        "[terraform_data.publication]`. Its path is literal: nothing else "
         "indicates that the copy must be waited for.",
         fr="`data.local_file.publie` ne porte pas `depends_on = "
-        "[null_resource.publication]`. Son chemin est littéral : rien d'autre "
+        "[terraform_data.publication]`. Son chemin est littéral : rien d'autre "
         "n'indique qu'il faut attendre la copie.",
     )
 
