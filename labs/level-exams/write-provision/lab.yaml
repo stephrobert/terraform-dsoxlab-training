@@ -25,7 +25,7 @@ skills:
 - sensitive
 distros:
 - debian13
-doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/parcours/
+doc_url: https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/exam-write-and-provision-an-environment/
 runtime:
   type: shell
   workdir: challenge/work

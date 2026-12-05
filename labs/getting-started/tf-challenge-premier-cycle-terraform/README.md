@@ -9,7 +9,7 @@ plan announces nothing. Seven checks, pass mark 70, no hint.
 |---|---|
 | Workstation | Terraform 1.17 on the PATH, access to the Terraform registry for `init` |
 | Duration | about 30 minutes |
-| Related page | [Challenge: a first Terraform cycle](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/premier-cycle-terraform/#mettre-en-pratique) (French) |
+| Related page | [Challenge: a first Terraform cycle](https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/challenges/first-terraform-cycle/#put-it-into-practice) |
 
 ```bash
 dsoxlab run    tf-challenge-premier-cycle-terraform

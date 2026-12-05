@@ -8,6 +8,4 @@ description: |
   serveur soit identifié par son rôle, sans en recréer aucun, et que le
   catalogue pilote tout : rôles désactivés, une partie par paquet, validation,
   et une valeur commune lue dans un fichier.
-# doc_url provisoire : la page du challenge s'écrit côté site après la
-# livraison du lab. À repointer sur https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/generer-depuis-un-catalogue/#mettre-en-pratique
-doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/data-sources/
+doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/generer-depuis-un-catalogue/

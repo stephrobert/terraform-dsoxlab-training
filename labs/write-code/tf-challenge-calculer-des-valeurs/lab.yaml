@@ -26,9 +26,7 @@ skills:
 - conditionals
 distros:
 - debian13
-# doc_url provisoire : la page du challenge s'écrit côté site après la
-# livraison du lab. À repointer sur https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/calculer-des-valeurs/#mettre-en-pratique
-doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/conditions-terraform/
+doc_url: https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/challenges/compute-values/
 certification_tags:
 - tf-associate
 runtime:

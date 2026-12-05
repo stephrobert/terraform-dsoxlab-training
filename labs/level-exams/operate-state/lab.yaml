@@ -22,7 +22,7 @@ skills:
 - automate
 distros:
 - debian13
-doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/parcours/
+doc_url: https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/exam-take-over-the-operation-of-a-platform/
 runtime:
   type: shell
   workdir: challenge/work
