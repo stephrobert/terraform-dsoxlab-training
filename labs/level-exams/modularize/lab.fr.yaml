@@ -1,6 +1,4 @@
 ---
 title: 'Épreuve de niveau C : faire d''un copier-coller un module versionné'
 description: Deux équipes ont copié-collé la même configuration de machine. En faire un module testé, publié dans un dépôt Git local, publier une version mineure puis majeure, et le faire consommer par les deux équipes, l'une figée au contenu, l'autre suivant les versions, sans recréer les machines déjà en service. Noté sur l'état réel.
-# doc_url provisoire : la page du challenge s'écrit côté site après la
-# livraison. À repointer sur https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/modulariser-et-publier-un-module/#mettre-en-pratique
-doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/modules/anti-patterns-modules/
+doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/modulariser-et-publier-un-module/

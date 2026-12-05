@@ -27,9 +27,7 @@ skills:
 - depends-on
 distros:
 - debian13
-# doc_url provisoire : la page du challenge s'écrit côté site après la
-# livraison du lab. À repointer sur https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/decrire-et-parametrer/#mettre-en-pratique
-doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/version-constraints-terraform/
+doc_url: https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/challenges/describe-and-parameterize/
 certification_tags:
 - tf-associate
 runtime:

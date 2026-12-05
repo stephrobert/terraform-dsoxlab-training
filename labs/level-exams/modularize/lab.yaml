@@ -21,9 +21,7 @@ skills:
 - reuse
 distros:
 - debian13
-# doc_url provisoire : la page du challenge s'écrit côté site après la
-# livraison. À repointer sur https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/modulariser-et-publier-un-module/#mettre-en-pratique
-doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/modules/anti-patterns-modules/
+doc_url: https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/challenges/modularize-and-publish-a-module/
 runtime:
   type: shell
   workdir: challenge/work

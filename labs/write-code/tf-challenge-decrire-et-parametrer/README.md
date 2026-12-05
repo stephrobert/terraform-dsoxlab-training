@@ -9,7 +9,7 @@ constraints, typed and validated variables, values files, locals, outputs and
 |---|---|
 | Workstation | Terraform 1.17 on the PATH, access to the Terraform registry for `init` |
 | Duration | about 40 minutes |
-| Related page | [Challenge: describe and parameterize](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/decrire-et-parametrer/#mettre-en-pratique) (French) |
+| Related page | [Challenge: describe and parameterize](https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/challenges/describe-and-parameterize/#put-it-into-practice) |
 
 ```bash
 dsoxlab run    tf-challenge-decrire-et-parametrer

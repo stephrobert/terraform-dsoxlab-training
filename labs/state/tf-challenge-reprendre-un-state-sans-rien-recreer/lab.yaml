@@ -30,9 +30,7 @@ skills:
 - backends
 distros:
 - debian13
-# doc_url provisoire : la page du challenge s'écrit côté site après la
-# livraison du lab. À repointer sur https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/reprendre-un-state-sans-rien-recreer/#mettre-en-pratique
-doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/state/diagnostiquer-state/
+doc_url: https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/challenges/take-over-a-state-without-recreating-anything/
 certification_tags:
 - tf-associate
 runtime:

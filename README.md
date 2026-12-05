@@ -161,7 +161,7 @@ to refresh it.
 | `getting-started-terraform-workflow` | Read a plan before applying it | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/workflow-terraform/) |
 | `getting-started-providers-resources-data-sources` | What Terraform manages, and what it merely reads | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/providers-resources-data-sources/) |
 | `getting-started-terraform-project-structure` | Split a monolith without moving the plan | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/structure-projet-terraform/) |
-| `tf-challenge-premier-cycle-terraform` | Take over a first Terraform configuration and apply it | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/structure-projet-terraform/) |
+| `tf-challenge-premier-cycle-terraform` | Take over a first Terraform configuration and apply it | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/challenges/first-terraform-cycle/) |
 
 ### First infrastructures
 
@@ -174,7 +174,7 @@ to refresh it.
 | `first-infra-ansible` | Produce an Ansible inventory from the state | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/premieres-infras/ansible/) |
 | `first-infra-debug-apply` | Resume after a failed apply, without redoing the work | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/premieres-infras/debug-apply/) |
 | `first-infra-clean-destroy` | Destroying cleanly, and the four things it covers | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/premieres-infras/destroy-propre/) |
-| `tf-challenge-reparer-et-livrer-une-premiere-infra` | Repair a failed apply and deliver a first infrastructure | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/premieres-infras/destroy-propre/) |
+| `tf-challenge-reparer-et-livrer-une-premiere-infra` | Repair a failed apply and deliver a first infrastructure | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/challenges/repair-and-deliver-a-first-infrastructure/) |
 
 ### Writing Terraform code
 
@@ -190,7 +190,7 @@ to refresh it.
 | `write-code-functions` | Compose values with HCL functions | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/fonctions-terraform/) |
 | `write-code-provider-defined-functions` | Provider-defined functions | l2 | TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/provider-defined-functions/) |
 | `write-code-conditionals` | The configuration that refuses absurd values | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/conditions-terraform/) |
-| `tf-challenge-calculer-des-valeurs` | Compute a service's values from its data | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/conditions-terraform/) |
+| `tf-challenge-calculer-des-valeurs` | Compute a service's values from its data | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/challenges/compute-values/) |
 | `write-code-validation-check-preconditions` | Custom conditions: precondition, postcondition and check blocks | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/custom-conditions/) |
 | `write-code-count` | count indexes by position, and the position lies | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/count-terraform/) |
 | `write-code-for-each` | Add an instance without destroying the others | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/for-each-terraform/) |
@@ -198,16 +198,16 @@ to refresh it.
 | `write-code-dynamic-blocks` | Generate blocks, and know when not to | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/blocs-dynamiques/) |
 | `write-code-depends-on` | depends_on belongs only where a reference cannot go | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/depends-on/) |
 | `write-code-lifecycle` | The lifecycle block decides the order, not you | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/lifecycle-terraform/) |
-| `tf-challenge-generer-depuis-un-catalogue` | Generate server configurations from a catalogue | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/data-sources/) |
+| `tf-challenge-generer-depuis-un-catalogue` | Generate server configurations from a catalogue | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/challenges/generate-from-a-catalog/) |
 | `write-code-tfvars-files` | The typo that breaks nothing | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/fichiers-tfvars/) |
 | `write-code-version-constraints` | Version constraints and the lock file | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/version-constraints-terraform/) |
-| `tf-challenge-decrire-et-parametrer` | Describe and parameterize a demo stand | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/version-constraints-terraform/) |
+| `tf-challenge-decrire-et-parametrer` | Describe and parameterize a demo stand | l1 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/challenges/describe-and-parameterize/) |
 | `write-code-style-guide` | The config that works but no CI accepts | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/style-guide-terraform/) |
 | `write-code-sensitive-data-sensitive-values` | When sensitivity breaks for_each | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/gestion-donnees-sensibles/sensitive-terraform/) |
 | `write-code-sensitive-data-ephemeral-values` | The value that never touches the state | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/gestion-donnees-sensibles/ephemeral-values/) |
 | `write-code-sensitive-data-write-only-arguments` | Write-only arguments: a secret that never lands in the state | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell + floci | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/gestion-donnees-sensibles/write-only-arguments/) |
 | `write-code-sensitive-data-vault-secrets` | Read secrets from Vault | l2 | TF-PROFESSIONAL | shell + vault | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/gestion-donnees-sensibles/vault-secrets/) |
-| `tf-challenge-livrer-un-secret-sans-trace` | Deliver a secret without leaving a trace | l1 | TF-ASSOCIATE | shell + vault | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/gestion-donnees-sensibles/vault-secrets/) |
+| `tf-challenge-livrer-un-secret-sans-trace` | Deliver a secret without leaving a trace | l1 | TF-ASSOCIATE | shell + vault | [guide](https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/challenges/deliver-a-secret-without-a-trace/) |
 
 ### Terraform State
 
@@ -224,7 +224,7 @@ to refresh it.
 | `state-backup-restore-state` | Restore an amputated state: pick the right backup, prove nothing was recreated | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/state/sauvegarder-restaurer-state/) |
 | `state-diagnose-state` | Diagnose a drift and adopt an orphan resource, without losing its value | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/state/diagnostiquer-state/) |
 | `state-import-moved-drift` | Adopt an infrastructure and refactor it without recreating it | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell + vault | [guide](https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/state/importer-et-refactorer-sans-recreer/) |
-| `tf-challenge-reprendre-un-state-sans-rien-recreer` | Take over a state without recreating anything | l2 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/state/diagnostiquer-state/) |
+| `tf-challenge-reprendre-un-state-sans-rien-recreer` | Take over a state without recreating anything | l2 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/challenges/take-over-a-state-without-recreating-anything/) |
 
 ### Terraform Modules
 
@@ -250,7 +250,7 @@ to refresh it.
 | `environments-workspace` | One directory, three states that never see each other | l3 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/environnements/workspace/) |
 | `environments-when-to-use-workspaces` | Workspaces or separate configurations, and what the split costs | l3 | TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/environnements/quand-utiliser-workspaces/) |
 | `environments-monorepo-vs-repo-per-stack` | Split a monorepo into two stacks that talk to each other | l3 | TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/environnements/monorepo-vs-repo-par-stack/) |
-| `tf-challenge-separer-dev-et-prod` | Separate dev and prod | l2 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/environnements/monorepo-vs-repo-par-stack/) |
+| `tf-challenge-separer-dev-et-prod` | Separate dev and prod | l2 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/challenges/separate-dev-and-prod/) |
 | `environments-terraform-in-automation` | Run Terraform in automation (CI/CD) | l3 | TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/environnements/terraform-en-automation/) |
 
 ### Terraform on AWS (via Floci)
@@ -300,9 +300,9 @@ to refresh it.
 
 | Lab (id) | Title | Level | Certif | Runtime | Companion guide |
 |---|---|---|---|---|---|
-| `level-exams-write-provision` | Level A exam: write and provision a demo environment | l2 | - | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/parcours/) |
-| `level-exams-operate-state` | Level B exam: take over the operation of a platform | l3 | - | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/parcours/) |
-| `level-exams-modularize` | Level C exam: turn copy-pasted code into a versioned module | l3 | - | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/modules/anti-patterns-modules/) |
+| `level-exams-write-provision` | Level A exam: write and provision a demo environment | l2 | - | shell | [guide](https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/exam-write-and-provision-an-environment/) |
+| `level-exams-operate-state` | Level B exam: take over the operation of a platform | l3 | - | shell | [guide](https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/exam-take-over-the-operation-of-a-platform/) |
+| `level-exams-modularize` | Level C exam: turn copy-pasted code into a versioned module | l3 | - | shell | [guide](https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/challenges/modularize-and-publish-a-module/) |
 
 _101 labs, table generated by `scripts/gen_catalog.py`._
 <!-- LABS:END -->

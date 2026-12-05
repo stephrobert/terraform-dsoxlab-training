@@ -8,6 +8,4 @@ description: |
   être accepté, et le state doit passer sur un backend fixé par une
   configuration partielle. Reprenez tout sans rien recréer, après avoir pris
   une sauvegarde.
-# doc_url provisoire : la page du challenge s'écrit côté site après la
-# livraison du lab. À repointer sur https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/reprendre-un-state-sans-rien-recreer/#mettre-en-pratique
-doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/state/diagnostiquer-state/
+doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/reprendre-un-state-sans-rien-recreer/

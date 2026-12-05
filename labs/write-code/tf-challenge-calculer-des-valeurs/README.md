@@ -9,7 +9,7 @@ the one of the brief. Six checks, pass mark 70, no hint.
 |---|---|
 | Workstation | Terraform 1.17 on the PATH |
 | Duration | about 35 minutes |
-| Related page | [Challenge: compute values](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/calculer-des-valeurs/#mettre-en-pratique) (French) |
+| Related page | [Challenge: compute values](https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/challenges/compute-values/#put-it-into-practice) |
 
 ```bash
 dsoxlab run    tf-challenge-calculer-des-valeurs

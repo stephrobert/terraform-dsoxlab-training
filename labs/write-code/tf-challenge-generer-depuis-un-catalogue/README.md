@@ -11,7 +11,7 @@ no hints.
 |---|---|
 | Machine | Terraform 1.17 on the PATH, Ansible for the preparation |
 | Duration | about 45 minutes |
-| Related page | [Challenge: generate from a catalogue](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/generer-depuis-un-catalogue/#mettre-en-pratique) (in French) |
+| Related page | [Challenge: generate from a catalogue](https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/challenges/generate-from-a-catalog/#put-it-into-practice) |
 
 ```bash
 dsoxlab run    tf-challenge-generer-depuis-un-catalogue

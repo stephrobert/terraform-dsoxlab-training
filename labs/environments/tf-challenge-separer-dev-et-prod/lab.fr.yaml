@@ -8,6 +8,4 @@ description: |
   Séparez dev et prod en deux configurations racine sur le module partagé,
   chacune avec son state et ses valeurs, lisez la plateforme par son state,
   et faites le ménage.
-# doc_url provisoire : la page du challenge s'écrit côté site après la
-# livraison du lab. À repointer sur https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/separer-dev-et-prod/#mettre-en-pratique
-doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/environnements/monorepo-vs-repo-par-stack/
+doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/separer-dev-et-prod/

@@ -10,7 +10,7 @@ threshold 70, no hints.
 |---|---|
 | Machine | Terraform 1.17 on the PATH, Ansible for the preparation |
 | Duration | about 45 minutes |
-| Related page | [Challenge: take over a state without recreating anything](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/reprendre-un-state-sans-rien-recreer/#mettre-en-pratique) (in French) |
+| Related page | [Challenge: take over a state without recreating anything](https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/challenges/take-over-a-state-without-recreating-anything/#put-it-into-practice) |
 
 ```bash
 dsoxlab run    tf-challenge-reprendre-un-state-sans-rien-recreer
