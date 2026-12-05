@@ -1,5 +1,5 @@
 {
-  "genere_le": "2026-12-04 18:47:38",
+  "genere_le": "2026-12-05 08:16:33",
   "terraform": "Terraform v1.17.2",
   "dsoxlab": "dsoxlab 0.11.7",
   "labs": {
@@ -263,9 +263,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "5/5",
-      "duree_s": 7.0,
+      "duree_s": 7.4,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-05T08:16:33+01:00"
     },
     "first-infra-debug-apply": {
       "id": "first-infra-debug-apply",
