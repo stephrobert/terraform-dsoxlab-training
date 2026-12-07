@@ -1,6 +1,6 @@
 {
-  "genere_le": "2026-12-05 08:16:33",
-  "terraform": "Terraform v1.17.2",
+  "genere_le": "2026-12-07 18:15:53",
+  "terraform": "Terraform v1.17.3",
   "dsoxlab": "dsoxlab 0.11.7",
   "labs": {
     "aws-backend-s3-remote-state": {
@@ -10,9 +10,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "9/9",
-      "duree_s": 31.4,
+      "duree_s": 44.9,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:27:43+01:00"
     },
     "aws-iam-role-policy-instance-profile": {
       "id": "aws-iam-role-policy-instance-profile",
@@ -21,9 +22,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "7/7",
-      "duree_s": 73.2,
+      "duree_s": 90.9,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:29:14+01:00"
     },
     "aws-import-moved-drift": {
       "id": "aws-import-moved-drift",
@@ -32,9 +34,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "6/6",
-      "duree_s": 64.2,
+      "duree_s": 89.2,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:30:44+01:00"
     },
     "aws-launch-template-autoscaling": {
       "id": "aws-launch-template-autoscaling",
@@ -43,9 +46,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 19.8,
+      "duree_s": 26.1,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:31:10+01:00"
     },
     "aws-provider-aws-first-ec2": {
       "id": "aws-provider-aws-first-ec2",
@@ -54,9 +58,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "11/11",
-      "duree_s": 136.5,
+      "duree_s": 169.6,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:34:00+01:00"
     },
     "aws-sg-subnet-instance": {
       "id": "aws-sg-subnet-instance",
@@ -65,9 +70,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "12/12",
-      "duree_s": 82.4,
+      "duree_s": 100.7,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:35:41+01:00"
     },
     "certifications-associate-essential-commands": {
       "id": "certifications-associate-essential-commands",
@@ -76,9 +82,10 @@
       "score_avant": 0,
       "score_apres": 90,
       "tests": "8/8",
-      "duree_s": 12.9,
+      "duree_s": 15.2,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:35:57+01:00"
     },
     "certifications-associate-mock-004": {
       "id": "certifications-associate-mock-004",
@@ -87,9 +94,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "10/10",
-      "duree_s": 7.3,
+      "duree_s": 8.5,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:36:06+01:00"
     },
     "certifications-professional-capstone1-resource-lifecycle": {
       "id": "certifications-professional-capstone1-resource-lifecycle",
@@ -98,9 +106,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "5/5",
-      "duree_s": 68.0,
+      "duree_s": 88.0,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:37:34+01:00"
     },
     "certifications-professional-capstone2-dynamic-config": {
       "id": "certifications-professional-capstone2-dynamic-config",
@@ -109,9 +118,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "9/9",
-      "duree_s": 8.4,
+      "duree_s": 11.0,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:37:45+01:00"
     },
     "certifications-professional-capstone3-collaborative-workflows": {
       "id": "certifications-professional-capstone3-collaborative-workflows",
@@ -120,9 +130,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 9.8,
+      "duree_s": 12.4,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:37:58+01:00"
     },
     "certifications-professional-capstone4-modules": {
       "id": "certifications-professional-capstone4-modules",
@@ -131,9 +142,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "6/6",
-      "duree_s": 6.6,
+      "duree_s": 9.6,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:38:08+01:00"
     },
     "certifications-professional-capstone5-providers": {
       "id": "certifications-professional-capstone5-providers",
@@ -142,9 +154,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "6/6",
-      "duree_s": 63.3,
+      "duree_s": 79.3,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:39:28+01:00"
     },
     "certifications-professional-capstone6-hcp": {
       "id": "certifications-professional-capstone6-hcp",
@@ -153,9 +166,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "16/16",
-      "duree_s": 4.9,
+      "duree_s": 6.6,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:39:35+01:00"
     },
     "certifications-professional-mock-pro": {
       "id": "certifications-professional-mock-pro",
@@ -164,9 +178,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "16/16",
-      "duree_s": 11.9,
+      "duree_s": 15.2,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:39:50+01:00"
     },
     "environments-monorepo-vs-repo-per-stack": {
       "id": "environments-monorepo-vs-repo-per-stack",
@@ -175,9 +190,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "7/7",
-      "duree_s": 7.5,
+      "duree_s": 10.8,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:40:01+01:00"
     },
     "environments-organize-terraform-repo": {
       "id": "environments-organize-terraform-repo",
@@ -186,9 +202,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 11.5,
+      "duree_s": 13.6,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:40:15+01:00"
     },
     "environments-per-environment-variables": {
       "id": "environments-per-environment-variables",
@@ -197,9 +214,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "12/12",
-      "duree_s": 9.4,
+      "duree_s": 15.2,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:40:31+01:00"
     },
     "environments-separate-environments": {
       "id": "environments-separate-environments",
@@ -208,9 +226,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "6/6",
-      "duree_s": 7.4,
+      "duree_s": 13.1,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:40:45+01:00"
     },
     "environments-terraform-in-automation": {
       "id": "environments-terraform-in-automation",
@@ -219,9 +238,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "10/10",
-      "duree_s": 63.7,
+      "duree_s": 69.1,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:41:54+01:00"
     },
     "environments-when-to-use-workspaces": {
       "id": "environments-when-to-use-workspaces",
@@ -230,9 +250,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "9/9",
-      "duree_s": 9.6,
+      "duree_s": 15.6,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:42:31+01:00"
     },
     "environments-workspace": {
       "id": "environments-workspace",
@@ -241,9 +262,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 6.7,
+      "duree_s": 10.5,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:42:42+01:00"
     },
     "first-infra-ansible": {
       "id": "first-infra-ansible",
@@ -252,9 +274,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "7/7",
-      "duree_s": 7.0,
+      "duree_s": 12.1,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:42:55+01:00"
     },
     "first-infra-clean-destroy": {
       "id": "first-infra-clean-destroy",
@@ -263,10 +286,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "5/5",
-      "duree_s": 7.4,
+      "duree_s": 10.8,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-05T08:16:33+01:00"
+      "horodatage": "2026-12-07T17:43:06+01:00"
     },
     "first-infra-debug-apply": {
       "id": "first-infra-debug-apply",
@@ -275,9 +298,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "5/5",
-      "duree_s": 9.2,
+      "duree_s": 12.8,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:43:19+01:00"
     },
     "first-infra-first-infrastructure": {
       "id": "first-infra-first-infrastructure",
@@ -286,9 +310,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "6/6",
-      "duree_s": 11.9,
+      "duree_s": 18.2,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:43:38+01:00"
     },
     "first-infra-variables-outputs": {
       "id": "first-infra-variables-outputs",
@@ -297,9 +322,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 7.9,
+      "duree_s": 13.6,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:44:55+01:00"
     },
     "first-infra-virtual-network": {
       "id": "first-infra-virtual-network",
@@ -308,10 +334,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "6/6",
-      "duree_s": 7.0,
+      "duree_s": 8.7,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-04T18:47:38+01:00"
+      "horodatage": "2026-12-07T18:15:53+01:00"
     },
     "first-infra-vm-libvirt": {
       "id": "first-infra-vm-libvirt",
@@ -320,9 +346,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "7/7",
-      "duree_s": 51.4,
+      "duree_s": 63.9,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:46:09+01:00"
     },
     "getting-started-cli-terraform": {
       "id": "getting-started-cli-terraform",
@@ -331,9 +358,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "5/5",
-      "duree_s": 6.9,
+      "duree_s": 10.9,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:46:21+01:00"
     },
     "getting-started-declarative-vs-imperative": {
       "id": "getting-started-declarative-vs-imperative",
@@ -342,9 +370,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 7.8,
+      "duree_s": 12.5,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:46:33+01:00"
     },
     "getting-started-install-and-verify-terraform": {
       "id": "getting-started-install-and-verify-terraform",
@@ -353,9 +382,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "6/6",
-      "duree_s": 8.3,
+      "duree_s": 11.4,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:46:45+01:00"
     },
     "getting-started-install-terraform": {
       "id": "getting-started-install-terraform",
@@ -364,9 +394,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 9.6,
+      "duree_s": 14.5,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:47:01+01:00"
     },
     "getting-started-providers-resources-data-sources": {
       "id": "getting-started-providers-resources-data-sources",
@@ -375,9 +406,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "7/7",
-      "duree_s": 7.0,
+      "duree_s": 11.0,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:47:12+01:00"
     },
     "getting-started-terraform-overview": {
       "id": "getting-started-terraform-overview",
@@ -386,9 +418,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 8.0,
+      "duree_s": 10.3,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:47:23+01:00"
     },
     "getting-started-terraform-project-structure": {
       "id": "getting-started-terraform-project-structure",
@@ -397,9 +430,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "9/9",
-      "duree_s": 12.9,
+      "duree_s": 17.7,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:47:41+01:00"
     },
     "getting-started-terraform-vs-opentofu": {
       "id": "getting-started-terraform-vs-opentofu",
@@ -408,9 +442,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 17.9,
+      "duree_s": 21.0,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:48:02+01:00"
     },
     "getting-started-terraform-workflow": {
       "id": "getting-started-terraform-workflow",
@@ -419,9 +454,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 8.1,
+      "duree_s": 12.4,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:48:15+01:00"
     },
     "hcp-terraform-hcp-terraform-overview": {
       "id": "hcp-terraform-hcp-terraform-overview",
@@ -430,9 +466,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "15/15",
-      "duree_s": 4.4,
+      "duree_s": 8.1,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:48:36+01:00"
     },
     "hcp-terraform-hcp-workspaces": {
       "id": "hcp-terraform-hcp-workspaces",
@@ -441,9 +478,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 3.7,
+      "duree_s": 7.6,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:48:44+01:00"
     },
     "hcp-terraform-policy-as-code": {
       "id": "hcp-terraform-policy-as-code",
@@ -452,9 +490,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "13/13",
-      "duree_s": 3.1,
+      "duree_s": 7.5,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:48:52+01:00"
     },
     "hcp-terraform-premier-run-distant": {
       "id": "hcp-terraform-premier-run-distant",
@@ -463,9 +502,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "7/7",
-      "duree_s": 66.6,
+      "duree_s": 74.8,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:50:07+01:00"
     },
     "hcp-terraform-projects-teams": {
       "id": "hcp-terraform-projects-teams",
@@ -474,9 +514,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "13/13",
-      "duree_s": 2.7,
+      "duree_s": 6.6,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:50:14+01:00"
     },
     "hcp-terraform-remote-runs": {
       "id": "hcp-terraform-remote-runs",
@@ -485,9 +526,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "12/12",
-      "duree_s": 3.9,
+      "duree_s": 7.9,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:50:23+01:00"
     },
     "hcp-terraform-shared-credentials": {
       "id": "hcp-terraform-shared-credentials",
@@ -496,9 +538,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 104.7,
+      "duree_s": 146.9,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:52:50+01:00"
     },
     "hcp-terraform-variable-sets": {
       "id": "hcp-terraform-variable-sets",
@@ -507,9 +550,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "12/12",
-      "duree_s": 4.9,
+      "duree_s": 9.3,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:53:00+01:00"
     },
     "level-exams-modularize": {
       "id": "level-exams-modularize",
@@ -518,9 +562,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "10/10",
-      "duree_s": 53.7,
+      "duree_s": 85.7,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:54:26+01:00"
     },
     "level-exams-operate-state": {
       "id": "level-exams-operate-state",
@@ -529,9 +574,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "10/10",
-      "duree_s": 109.0,
+      "duree_s": 132.7,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:56:39+01:00"
     },
     "level-exams-write-provision": {
       "id": "level-exams-write-provision",
@@ -540,9 +586,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "13/13",
-      "duree_s": 79.5,
+      "duree_s": 99.5,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:58:19+01:00"
     },
     "modules-create-modules": {
       "id": "modules-create-modules",
@@ -551,9 +598,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 8.8,
+      "duree_s": 17.2,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:58:37+01:00"
     },
     "modules-module-anti-patterns": {
       "id": "modules-module-anti-patterns",
@@ -562,9 +610,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 8.4,
+      "duree_s": 14.8,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:58:52+01:00"
     },
     "modules-module-best-practices": {
       "id": "modules-module-best-practices",
@@ -573,9 +622,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "9/9",
-      "duree_s": 5.5,
+      "duree_s": 10.7,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:59:03+01:00"
     },
     "modules-module-local": {
       "id": "modules-module-local",
@@ -584,9 +634,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 9.6,
+      "duree_s": 15.5,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:59:19+01:00"
     },
     "modules-module-registry": {
       "id": "modules-module-registry",
@@ -595,9 +646,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "11/11",
-      "duree_s": 13.5,
+      "duree_s": 19.5,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:59:39+01:00"
     },
     "modules-module-structure": {
       "id": "modules-module-structure",
@@ -606,9 +658,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "7/7",
-      "duree_s": 9.9,
+      "duree_s": 10.6,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:59:50+01:00"
     },
     "modules-module-variables-outputs": {
       "id": "modules-module-variables-outputs",
@@ -617,9 +670,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 6.6,
+      "duree_s": 6.9,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:59:57+01:00"
     },
     "modules-test-module": {
       "id": "modules-test-module",
@@ -628,9 +682,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 2.9,
+      "duree_s": 3.1,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:00:00+01:00"
     },
     "modules-version-modules": {
       "id": "modules-version-modules",
@@ -639,9 +694,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "9/9",
-      "duree_s": 7.0,
+      "duree_s": 7.5,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:00:08+01:00"
     },
     "state-backends": {
       "id": "state-backends",
@@ -650,9 +706,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 7.6,
+      "duree_s": 7.7,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:00:16+01:00"
     },
     "state-backup-restore-state": {
       "id": "state-backup-restore-state",
@@ -661,9 +718,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 4.2,
+      "duree_s": 4.4,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:00:21+01:00"
     },
     "state-diagnose-state": {
       "id": "state-diagnose-state",
@@ -672,9 +730,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "6/6",
-      "duree_s": 5.8,
+      "duree_s": 6.0,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:00:27+01:00"
     },
     "state-import-moved-drift": {
       "id": "state-import-moved-drift",
@@ -683,9 +742,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "6/6",
-      "duree_s": 14.9,
+      "duree_s": 13.8,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:00:41+01:00"
     },
     "state-removed-block": {
       "id": "state-removed-block",
@@ -694,9 +754,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "7/7",
-      "duree_s": 7.4,
+      "duree_s": 8.3,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:00:49+01:00"
     },
     "state-state-locking": {
       "id": "state-state-locking",
@@ -705,9 +766,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "9/9",
-      "duree_s": 64.4,
+      "duree_s": 64.8,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:01:54+01:00"
     },
     "state-terraform-state-list": {
       "id": "state-terraform-state-list",
@@ -716,9 +778,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "14/14",
-      "duree_s": 5.9,
+      "duree_s": 7.0,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:02:02+01:00"
     },
     "state-terraform-state-mv": {
       "id": "state-terraform-state-mv",
@@ -727,9 +790,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "5/5",
-      "duree_s": 4.4,
+      "duree_s": 5.6,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:02:07+01:00"
     },
     "state-terraform-state-rm": {
       "id": "state-terraform-state-rm",
@@ -738,9 +802,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "6/6",
-      "duree_s": 6.5,
+      "duree_s": 8.4,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:02:16+01:00"
     },
     "state-terraform-state-show": {
       "id": "state-terraform-state-show",
@@ -749,9 +814,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "12/12",
-      "duree_s": 6.4,
+      "duree_s": 7.8,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:02:24+01:00"
     },
     "state-understand-state": {
       "id": "state-understand-state",
@@ -760,9 +826,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "5/5",
-      "duree_s": 7.3,
+      "duree_s": 7.4,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:02:44+01:00"
     },
     "tf-challenge-calculer-des-valeurs": {
       "id": "tf-challenge-calculer-des-valeurs",
@@ -771,9 +838,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "6/6",
-      "duree_s": 3.8,
+      "duree_s": 3.7,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:05:50+01:00"
     },
     "tf-challenge-decrire-et-parametrer": {
       "id": "tf-challenge-decrire-et-parametrer",
@@ -782,9 +850,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "7/7",
-      "duree_s": 8.5,
+      "duree_s": 7.4,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:05:57+01:00"
     },
     "tf-challenge-generer-depuis-un-catalogue": {
       "id": "tf-challenge-generer-depuis-un-catalogue",
@@ -793,10 +862,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 15.2,
+      "duree_s": 15.1,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-04T18:47:12+01:00"
+      "horodatage": "2026-12-07T18:06:13+01:00"
     },
     "tf-challenge-livrer-un-secret-sans-trace": {
       "id": "tf-challenge-livrer-un-secret-sans-trace",
@@ -805,9 +874,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "5/5",
-      "duree_s": 15.1,
+      "duree_s": 13.4,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:04:55+01:00"
     },
     "tf-challenge-premier-cycle-terraform": {
       "id": "tf-challenge-premier-cycle-terraform",
@@ -816,9 +886,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "7/7",
-      "duree_s": 6.8,
+      "duree_s": 11.9,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:48:27+01:00"
     },
     "tf-challenge-reparer-et-livrer-une-premiere-infra": {
       "id": "tf-challenge-reparer-et-livrer-une-premiere-infra",
@@ -827,9 +898,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "6/6",
-      "duree_s": 54.5,
+      "duree_s": 63.0,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:44:41+01:00"
     },
     "tf-challenge-reprendre-un-state-sans-rien-recreer": {
       "id": "tf-challenge-reprendre-un-state-sans-rien-recreer",
@@ -838,9 +910,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "7/7",
-      "duree_s": 10.7,
+      "duree_s": 11.8,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:02:36+01:00"
     },
     "tf-challenge-separer-dev-et-prod": {
       "id": "tf-challenge-separer-dev-et-prod",
@@ -849,9 +922,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "7/7",
-      "duree_s": 16.5,
+      "duree_s": 21.0,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T17:42:15+01:00"
     },
     "write-code-conditionals": {
       "id": "write-code-conditionals",
@@ -860,9 +934,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "15/15",
-      "duree_s": 9.2,
+      "duree_s": 7.3,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:02:51+01:00"
     },
     "write-code-count": {
       "id": "write-code-count",
@@ -871,10 +946,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 8.1,
+      "duree_s": 8.0,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-04T18:46:16+01:00"
+      "horodatage": "2026-12-07T18:03:00+01:00"
     },
     "write-code-data-sources": {
       "id": "write-code-data-sources",
@@ -883,9 +958,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "11/11",
-      "duree_s": 11.4,
+      "duree_s": 8.6,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:03:08+01:00"
     },
     "write-code-declare-resources": {
       "id": "write-code-declare-resources",
@@ -894,10 +970,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "7/7",
-      "duree_s": 7.0,
+      "duree_s": 6.3,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-04T18:47:31+01:00"
+      "horodatage": "2026-12-07T18:03:15+01:00"
     },
     "write-code-depends-on": {
       "id": "write-code-depends-on",
@@ -906,10 +982,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 8.1,
+      "duree_s": 7.6,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-04T18:46:57+01:00"
+      "horodatage": "2026-12-07T18:03:23+01:00"
     },
     "write-code-dynamic-blocks": {
       "id": "write-code-dynamic-blocks",
@@ -918,9 +994,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 10.5,
+      "duree_s": 6.4,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:03:29+01:00"
     },
     "write-code-expressions": {
       "id": "write-code-expressions",
@@ -929,9 +1006,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "6/6",
-      "duree_s": 8.2,
+      "duree_s": 5.8,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:03:36+01:00"
     },
     "write-code-for-each": {
       "id": "write-code-for-each",
@@ -940,10 +1018,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "9/9",
-      "duree_s": 10.8,
+      "duree_s": 10.6,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-04T18:46:43+01:00"
+      "horodatage": "2026-12-07T18:03:46+01:00"
     },
     "write-code-for-loops": {
       "id": "write-code-for-loops",
@@ -952,10 +1030,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "9/9",
-      "duree_s": 4.6,
+      "duree_s": 4.2,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-04T18:47:17+01:00"
+      "horodatage": "2026-12-07T18:03:51+01:00"
     },
     "write-code-functions": {
       "id": "write-code-functions",
@@ -964,9 +1042,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "12/12",
-      "duree_s": 6.3,
+      "duree_s": 4.5,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:03:55+01:00"
     },
     "write-code-lifecycle": {
       "id": "write-code-lifecycle",
@@ -975,9 +1054,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "10/10",
-      "duree_s": 12.4,
+      "duree_s": 8.9,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:04:04+01:00"
     },
     "write-code-locals": {
       "id": "write-code-locals",
@@ -986,10 +1066,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "9/9",
-      "duree_s": 8.4,
+      "duree_s": 7.9,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-04T18:46:32+01:00"
+      "horodatage": "2026-12-07T18:04:13+01:00"
     },
     "write-code-outputs": {
       "id": "write-code-outputs",
@@ -998,10 +1078,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 6.0,
+      "duree_s": 5.7,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-04T18:46:23+01:00"
+      "horodatage": "2026-12-07T18:04:18+01:00"
     },
     "write-code-provider-defined-functions": {
       "id": "write-code-provider-defined-functions",
@@ -1010,9 +1090,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "6/6",
-      "duree_s": 7.1,
+      "duree_s": 5.5,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:04:24+01:00"
     },
     "write-code-providers": {
       "id": "write-code-providers",
@@ -1021,9 +1102,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "5/5",
-      "duree_s": 7.4,
+      "duree_s": 5.3,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:04:30+01:00"
     },
     "write-code-sensitive-data-ephemeral-values": {
       "id": "write-code-sensitive-data-ephemeral-values",
@@ -1032,9 +1114,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 5.3,
+      "duree_s": 6.1,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:04:36+01:00"
     },
     "write-code-sensitive-data-sensitive-values": {
       "id": "write-code-sensitive-data-sensitive-values",
@@ -1043,9 +1126,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 3.9,
+      "duree_s": 4.6,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:04:41+01:00"
     },
     "write-code-sensitive-data-vault-secrets": {
       "id": "write-code-sensitive-data-vault-secrets",
@@ -1054,9 +1138,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 6.8,
+      "duree_s": 7.2,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:05:02+01:00"
     },
     "write-code-sensitive-data-write-only-arguments": {
       "id": "write-code-sensitive-data-write-only-arguments",
@@ -1065,9 +1150,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 38.3,
+      "duree_s": 36.7,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:05:39+01:00"
     },
     "write-code-style-guide": {
       "id": "write-code-style-guide",
@@ -1076,9 +1162,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "10/10",
-      "duree_s": 9.9,
+      "duree_s": 6.7,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:05:46+01:00"
     },
     "write-code-tfvars-files": {
       "id": "write-code-tfvars-files",
@@ -1087,10 +1174,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 5.2,
+      "duree_s": 6.1,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-04T18:47:23+01:00"
+      "horodatage": "2026-12-07T18:06:19+01:00"
     },
     "write-code-validation-check-preconditions": {
       "id": "write-code-validation-check-preconditions",
@@ -1099,9 +1186,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "5/5",
-      "duree_s": 10.0,
+      "duree_s": 8.8,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:06:28+01:00"
     },
     "write-code-variables": {
       "id": "write-code-variables",
@@ -1110,9 +1198,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 8.6,
+      "duree_s": 7.7,
       "traces": [],
-      "pourquoi": ""
+      "pourquoi": "",
+      "horodatage": "2026-12-07T18:06:36+01:00"
     },
     "write-code-version-constraints": {
       "id": "write-code-version-constraints",
@@ -1121,10 +1210,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 5.1,
+      "duree_s": 5.9,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-04T18:46:48+01:00"
+      "horodatage": "2026-12-07T18:06:42+01:00"
     }
   }
 }
