@@ -9,7 +9,7 @@ Le tableau `actions` est la seule preuve non ambiguë du sens de
 `["create", "delete"]` prouve que la règle est active. Une sortie humaine
 recopiée ne prouverait rien.
 
-Faits vérifiés sur Terraform v1.15.4 avant écriture de ces tests : la
+Faits vérifiés sur Terraform v1.17.3 avant écriture de ces tests : la
 propagation de `create_before_destroy` descend vers les **dépendances** ;
 retirer un bloc `resource` contourne `prevent_destroy` ; `ignore_changes`
 compare la configuration à l'état ; `action_reason` vaut `replace_by_triggers`.
@@ -69,17 +69,17 @@ def applied() -> Path:
             en=f"`terraform init` failed.\n{init.stderr[-1200:]}",
             fr=f"`terraform init` a échoué.\n{init.stderr[-1200:]}",
         ))
-    app = terraform("apply", "-auto-approve", "-input=false", "-no-color", cwd=WORKDIR)
-    if app.returncode != 0:
+    portail = terraform("apply", "-auto-approve", "-input=false", "-no-color", cwd=WORKDIR)
+    if portail.returncode != 0:
         return EtapeEnEchec(message(
             en="`terraform apply` failed. The configuration still has "
             "incomplete expressions, or a blocking rule was set on the "
             "wrong resource.\n"
-            f"{app.stderr[-1500:]}",
+            f"{portail.stderr[-1500:]}",
             fr="`terraform apply` a échoué. La configuration comporte encore des "
             "expressions incomplètes, ou une règle bloquante a été posée sur la "
             "mauvaise ressource.\n"
-            f"{app.stderr[-1500:]}",
+            f"{portail.stderr[-1500:]}",
         ))
     return WORKDIR
 
@@ -89,7 +89,7 @@ def plan_revision(applied: Path) -> dict:
     """Le plan de référence : une révision qui bouge, donc un remplacement."""
     if isinstance(applied, EtapeEnEchec):
         return applied
-    return plan_json("-var", "revision=2")
+    return plan_json("-var", "edition=2")
 
 
 # --------------------------------------------------------------------------
@@ -97,38 +97,38 @@ def plan_revision(applied: Path) -> dict:
 # --------------------------------------------------------------------------
 
 def test_le_fichier_applicatif_est_cree_avant_d_etre_detruit(plan_revision: dict) -> None:
-    a = actions(plan_revision, "local_file.app")
+    a = actions(plan_revision, "local_file.portail")
     assert a is not None, message(
-        en="`local_file.app` does not appear in the plan for `revision=2`. Its file "
-        "name must depend on `random_pet.version.id`.",
-        fr="`local_file.app` n'apparaît pas dans le plan pour `revision=2`. Son nom "
-        "de fichier doit dépendre de `random_pet.version.id`.",
+        en="`local_file.portail` does not appear in the plan for `edition=2`. Its file "
+        "name must depend on `random_pet.jeton.id`.",
+        fr="`local_file.portail` n'apparaît pas dans le plan pour `edition=2`. Son nom "
+        "de fichier doit dépendre de `random_pet.jeton.id`.",
     )
     assert a == ["create", "delete"], message(
         en=f"actions = {a}. The default order `['delete', 'create']` means there "
         "is a window during which the file no longer exists. `create_before_destroy` "
-        "reverses it. Check that the rule is indeed set on `local_file.app`.",
+        "reverses it. Check that the rule is indeed set on `local_file.portail`.",
         fr=f"actions = {a}. L'ordre par défaut `['delete', 'create']` signifie qu'il "
         "existe une fenêtre où le fichier n'existe plus. `create_before_destroy` "
-        "l'inverse. Vérifiez que la règle est bien posée sur `local_file.app`.",
+        "l'inverse. Vérifiez que la règle est bien posée sur `local_file.portail`.",
     )
 
 
 def test_la_propagation_descend_vers_la_dependance(plan_revision: dict) -> None:
     """Le piège central : la règle se propage vers les DÉPENDANCES, pas les dépendants.
 
-    `local_file.app` dépend de `random_pet.version`. Poser `create_before_destroy`
-    sur `app` l'applique implicitement à `version`, sans que l'apprenant n'écrive
-    rien dessus. Poser la règle sur `version` au lieu de `app` ne produit pas
+    `local_file.portail` dépend de `random_pet.jeton`. Poser `create_before_destroy`
+    sur `portail` l'applique implicitement à `version`, sans que l'apprenant n'écrive
+    rien dessus. Poser la règle sur `version` au lieu de `portail` ne produit pas
     l'inverse : ce test et le précédent échouent ensemble, ce qui désigne l'erreur.
     """
-    a = actions(plan_revision, "random_pet.version")
+    a = actions(plan_revision, "random_pet.jeton")
     assert a == ["create", "delete"], message(
-        en=f"actions = {a} on `random_pet.version`, although no rule should be "
+        en=f"actions = {a} on `random_pet.jeton`, although no rule should be "
         "written there. Terraform propagates `create_before_destroy` to the "
         "dependencies of the resource carrying it. If you see "
         "`['delete', 'create']`, the rule is in the wrong place.",
-        fr=f"actions = {a} sur `random_pet.version`, alors qu'aucune règle ne doit y "
+        fr=f"actions = {a} sur `random_pet.jeton`, alors qu'aucune règle ne doit y "
         "être écrite. Terraform propage `create_before_destroy` vers les "
         "dépendances de la ressource qui le porte. Si vous voyez "
         "`['delete', 'create']`, la règle est posée au mauvais endroit.",
@@ -147,10 +147,10 @@ def test_la_donnee_critique_refuse_le_plan_de_destruction(applied: Path) -> None
         fr="`terraform plan -destroy` a réussi. La donnée critique n'est protégée "
         "par aucune règle.",
     )
-    assert "local_file.donnees" in (p.stdout + p.stderr), message(
-        en="The plan fails, but without naming `local_file.donnees`: the protection "
+    assert "local_file.archive" in (p.stdout + p.stderr), message(
+        en="The plan fails, but without naming `local_file.archive`: the protection "
         "covers the wrong resource.",
-        fr="Le plan échoue, mais sans désigner `local_file.donnees` : la protection "
+        fr="Le plan échoue, mais sans désigner `local_file.archive` : la protection "
         "porte sur la mauvaise ressource.",
     )
 
@@ -186,13 +186,13 @@ def test_retirer_le_bloc_resource_contourne_la_protection(applied: Path, tmp_pat
     copie = tmp_path / "ampute"
     shutil.copytree(applied, copie)
     source = (copie / "main.tf").read_text(encoding="utf-8")
-    debut = source.find('resource "local_file" "donnees"')
+    debut = source.find('resource "local_file" "archive"')
     if debut == -1:
         pytest.fail(
             message(
-            en="`local_file.donnees` is not declared in main.tf: there is "
+            en="`local_file.archive` is not declared in main.tf: there is "
             "nothing to amputate, and this test would measure nothing.",
-            fr="`local_file.donnees` n'est pas déclaré dans main.tf : il n'y a "
+            fr="`local_file.archive` n'est pas déclaré dans main.tf : il n'y a "
             "rien à amputer, et ce test ne mesurerait rien.",
         )
         )
@@ -230,7 +230,7 @@ def test_le_journal_ignore_le_contenu_et_surveille_toujours_les_permissions(
     Absorber le contenu sans absorber les permissions, voilà ce que `all`
     n'aurait pas fait, et ce qu'une absence de règle n'aurait pas fait non plus.
     """
-    contenu = actions(plan_json("-var", "message=v2"), "local_file.journal")
+    contenu = actions(plan_json("-var", "message=v2"), "local_file.registre")
     assert contenu == ["no-op"], message(
         en=f"actions = {contenu}. A `content` change coming from the "
         "configuration must be absorbed. Careful: `ignore_changes` compares "
@@ -242,7 +242,7 @@ def test_le_journal_ignore_le_contenu_et_surveille_toujours_les_permissions(
         "sur le disque.",
     )
 
-    permissions = actions(plan_json("-var", "permissions=0600"), "local_file.journal")
+    permissions = actions(plan_json("-var", "permissions=0600"), "local_file.registre")
     assert permissions is not None and permissions != ["no-op"], message(
         en=f"actions = {permissions}. The permissions must stay under control. "
         "If the plan is empty, you wrote `ignore_changes = all`, which blinds "
@@ -258,29 +258,29 @@ def test_le_journal_ignore_le_contenu_et_surveille_toujours_les_permissions(
 # --------------------------------------------------------------------------
 
 def test_le_marqueur_est_remplace_quand_la_revision_bouge(plan_revision: dict) -> None:
-    a = actions(plan_revision, "local_file.marqueur")
+    a = actions(plan_revision, "local_file.jalon")
     assert a == ["delete", "create"], message(
-        en=f"actions = {a}. `local_file.marqueur` depends on no attribute that "
+        en=f"actions = {a}. `local_file.jalon` depends on no attribute that "
         "moves: only a `replace_triggered_by` can get it replaced. Reminder: "
-        "`replace_triggered_by = [var.revision]` does not compile, Terraform answers "
+        "`replace_triggered_by = [var.edition]` does not compile, Terraform answers "
         "\"Only resources, count.index, and each.key may be used in "
         "replace_triggered_by\". A managed resource carrying the value is needed.",
-        fr=f"actions = {a}. `local_file.marqueur` ne dépend d'aucun attribut qui "
+        fr=f"actions = {a}. `local_file.jalon` ne dépend d'aucun attribut qui "
         "bouge : seul un `replace_triggered_by` peut le faire remplacer. Rappel : "
-        "`replace_triggered_by = [var.revision]` ne compile pas, Terraform répond "
+        "`replace_triggered_by = [var.edition]` ne compile pas, Terraform répond "
         "« Only resources, count.index, and each.key may be used in "
         "replace_triggered_by ». Il faut une ressource gérée qui porte la valeur.",
     )
 
 
 def test_le_remplacement_du_marqueur_vient_bien_d_un_declencheur(plan_revision: dict) -> None:
-    r = raison(plan_revision, "local_file.marqueur")
+    r = raison(plan_revision, "local_file.jalon")
     assert r == "replace_by_triggers", message(
         en=f"action_reason = {r!r}. The marker is indeed replaced, but not for the "
         "right reason: `replace_by_triggers` is the only value proving a "
         "`replace_triggered_by`. Another value means the replacement "
         "comes from an attribute change, hence from a disguised dependency.",
-        fr=f"action_reason = {r!r}. Le marqueur est bien remplacé, mais pas pour la "
+        fr=f"action_reason = {r!r}. Le jalon est bien remplacé, mais pas pour la "
         "bonne raison : `replace_by_triggers` est la seule valeur qui prouve un "
         "`replace_triggered_by`. Une autre valeur signifie que le remplacement "
         "vient d'un changement d'attribut, donc d'une dépendance déguisée.",
@@ -297,7 +297,7 @@ def test_la_condition_refuse_l_invalide_et_laisse_passer_le_valide(
     """Les deux moitiés d'une condition, dans le même test.
 
     Le contrôle positif était un test à lui seul, et il était VERT AVANT LE
-    TRAVAIL : sur une configuration sans aucune condition, `env=staging` passe
+    TRAVAIL : sur une configuration sans aucune condition, `cible=staging` passe
     évidemment. Il accordait des points pour l'absence du mécanisme demandé.
 
     Il reste indispensable, mais ici : sans lui, une configuration entièrement
@@ -305,20 +305,20 @@ def test_la_condition_refuse_l_invalide_et_laisse_passer_le_valide(
     prouvent ce qu'une condition doit faire, c'est-à-dire trier.
     """
     refuse = terraform(
-        "plan", "-input=false", "-no-color", "-var", "env=bidon", cwd=applied
+        "plan", "-input=false", "-no-color", "-var", "cible=bidon", cwd=applied
     )
     assert refuse.returncode != 0, message(
-        en="`env=bidon` produces a valid plan. No condition filters the value.",
-        fr="`env=bidon` produit un plan valide. Aucune condition ne filtre la valeur.",
+        en="`cible=bidon` produces a valid plan. No condition filters the value.",
+        fr="`cible=bidon` produit un plan valide. Aucune condition ne filtre la valeur.",
     )
 
     passe = terraform(
-        "plan", "-input=false", "-no-color", "-var", "env=staging", cwd=applied
+        "plan", "-input=false", "-no-color", "-var", "cible=staging", cwd=applied
     )
     assert passe.returncode == 0, message(
-        en="`env=staging` is refused although it is one of the accepted values. The "
+        en="`cible=staging` is refused although it is one of the accepted values. The "
         f"condition is too strict.\n{(passe.stdout + passe.stderr)[-1200:]}",
-        fr="`env=staging` est refusé alors qu'il fait partie des valeurs admises. La "
+        fr="`cible=staging` est refusé alors qu'il fait partie des valeurs admises. La "
         f"condition est trop stricte.\n{(passe.stdout + passe.stderr)[-1200:]}",
     )
 
@@ -333,11 +333,11 @@ def test_les_conditions_vivent_dans_la_ressource_pas_dans_la_variable(applied: P
     assert "resource" in kinds, message(
         en=f"kinds observed = {kinds or 'none'}. No `precondition` or "
         "`postcondition` is recorded on a resource. A `validation` block "
-        "set on the `env` variable would come out as `kind: var`: it would indeed filter "
+        "set on the `cible` variable would come out as `kind: var`: it would indeed filter "
         "the value, but it does not answer the instruction.",
         fr=f"kinds observés = {kinds or 'aucun'}. Aucune `precondition` ni "
         "`postcondition` n'est enregistrée sur une ressource. Un bloc `validation` "
-        "posé sur la variable `env` sortirait en `kind: var` : il filtrerait bien "
+        "posé sur la variable `cible` sortirait en `kind: var` : il filtrerait bien "
         "la valeur, mais ne répond pas à l'énoncé.",
     )
 

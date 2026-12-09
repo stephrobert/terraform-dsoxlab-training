@@ -20,7 +20,7 @@ Produce a cloud-init document whose number, order and part names come from a var
 - `main.tf` also holds `local_file.rendu`, which writes the rendering, and **a deliberately present `dynamic "lifecycle"`**: the configuration does not pass `terraform validate` as it stands. That is not a typo to fix, it is a dead end to understand.
 - `outputs.tf`: `parties` and `nb_parties` are started, with `???` on the expression.
 
-The brief requires running `terraform validate` before any modification. The starting observation is twofold, verified on Terraform 1.15.4: the `???` in the `dynamic "part"` block first raise syntax errors (`Invalid expression`), and once that block is written, the `dynamic "lifecycle"` hits `Blocks of type "lifecycle" are not expected here.` (the message names the **label** of the targeted block, never the word `dynamic`). Half the lab rests on that wall, `lifecycle` cannot be generated.
+The brief requires running `terraform validate` before any modification. The starting observation is twofold, verified on Terraform 1.17.3: the `???` in the `dynamic "part"` block first raise syntax errors (`Invalid expression`), and once that block is written, the `dynamic "lifecycle"` hits `Blocks of type "lifecycle" are not expected here.` (the message names the **label** of the targeted block, never the word `dynamic`). Half the lab rests on that wall, `lifecycle` cannot be generated.
 
 ## The state to reach
 

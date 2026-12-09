@@ -1,0 +1,3 @@
+serie=LOT-9082
+gamme=stockage
+zone=eu-north-1

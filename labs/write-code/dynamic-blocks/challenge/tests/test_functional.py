@@ -7,7 +7,7 @@ La preuve tient dans la liste ordonnée `part` de `data.cloudinit_config` : sa
 longueur suit la variable `modules`, ce qu'aucun bloc écrit en dur ne saurait
 faire. Deux variantes (`modules={}` et quatre modules) le confirment.
 
-Faits vérifiés sur Terraform v1.15.4 avant écriture : le bloc `part` répétable
+Faits vérifiés sur Terraform v1.17.3 avant écriture : le bloc `part` répétable
 de `cloudinit_config` se génère par `dynamic`, un `dynamic "lifecycle"` échoue
 avec « Blocks of type "lifecycle" are not expected here », et un changement de
 contenu sur `local_file` en `create_before_destroy` se planifie

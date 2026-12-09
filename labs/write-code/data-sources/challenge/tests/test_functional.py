@@ -34,9 +34,9 @@ from conftest import (
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "write-code-data-sources"
 
-CATALOGUE = "data.local_file.catalogue"
-ORDONNE = "data.local_file.catalogue_ordonne"
-RELU = "data.local_file.rapport_relu"
+CATALOGUE = "data.local_file.inventaire"
+ORDONNE = "data.local_file.inventaire_ordonne"
+RELU = "data.local_file.bilan_relu"
 
 
 def plan_json(*args: str, cwd: Path | None = None) -> dict:
@@ -121,7 +121,7 @@ def plan_mouvant(applied: Path) -> dict:
     """Plan où la ressource gérée change : les data qui en dépendent décalent."""
     if isinstance(applied, EtapeEnEchec):
         return applied
-    return plan_json("-var", "revision=2")
+    return plan_json("-var", "edition=2")
 
 
 # --------------------------------------------------------------------------
@@ -154,16 +154,16 @@ def test_a_l_arret_toutes_les_data_sources_sont_lues_au_plan(
 def test_depends_on_ne_reporte_pas_a_lui_seul(plan_stable: dict) -> None:
     """Le point central du lab, et l'erreur que le guide d'origine propageait.
 
-    `catalogue_ordonne` porte un `depends_on` explicite vers une ressource
+    `inventaire_ordonne` porte un `depends_on` explicite vers une ressource
     gérée. Tant que cette ressource est stable, la lecture reste au plan.
     """
     exiger_presente_au_plan(plan_stable, ORDONNE)
     assert change(plan_stable, ORDONNE) is None, message(
-        en="`catalogue_ordonne` is deferred although `random_pet.empreinte` is "
+        en="`inventaire_ordonne` is deferred although `random_pet.signature` is "
         "stable. If this test fails on a correct configuration, then "
         "Terraform's behaviour has changed: `depends_on` alone does not defer "
         "the read, only a pending change does.",
-        fr="`catalogue_ordonne` est reportée alors que `random_pet.empreinte` est "
+        fr="`inventaire_ordonne` est reportée alors que `random_pet.signature` est "
         "stable. Si ce test échoue avec une configuration correcte, c'est que "
         "le comportement de Terraform a changé : `depends_on` seul ne reporte "
         "pas la lecture, seul un changement en attente le fait.",
@@ -179,10 +179,10 @@ def test_la_data_qui_relit_une_ressource_en_mouvement_est_reportee(
 ) -> None:
     rc = change(plan_mouvant, RELU)
     assert rc is not None, message(
-        en="`rapport_relu` is still read at plan time although `local_file.rapport` changes. "
+        en="`bilan_relu` is still read at plan time although `local_file.bilan` changes. "
         "Its `filename` argument must reference the managed resource's "
         "attribute, and not recompose the path by hand.",
-        fr="`rapport_relu` reste lue au plan alors que `local_file.rapport` change. "
+        fr="`bilan_relu` reste lue au plan alors que `local_file.bilan` change. "
         "Son argument `filename` doit référencer l'attribut de la ressource "
         "gérée, et non recomposer le chemin à la main.",
     )
@@ -205,46 +205,46 @@ def test_le_catalogue_reste_lu_au_plan_meme_quand_le_reste_bouge(
     test précédent sans rien prouver de spécifique."""
     exiger_presente_au_plan(plan_mouvant, CATALOGUE)
     assert change(plan_mouvant, CATALOGUE) is None, message(
-        en="`catalogue` is deferred although its argument depends on no managed "
+        en="`inventaire` is deferred although its argument depends on no managed "
         "resource. Check that it uses only `path.module`.",
-        fr="`catalogue` est reportée alors que son argument ne dépend d'aucune "
+        fr="`inventaire` est reportée alors que son argument ne dépend d'aucune "
         "ressource gérée. Vérifiez qu'il n'utilise que `path.module`.",
     )
 
 
 def test_l_output_derive_d_une_lecture_reportee_est_inconnu(plan_mouvant: dict) -> None:
-    sortie = plan_mouvant.get("output_changes", {}).get("rapport", {})
+    sortie = plan_mouvant.get("output_changes", {}).get("bilan", {})
     assert sortie.get("after_unknown") is True, message(
-        en=f"after_unknown = {sortie.get('after_unknown')!r}. The `rapport` output "
-        "must derive from `data.local_file.rapport_relu`, whose value is "
+        en=f"after_unknown = {sortie.get('after_unknown')!r}. The `bilan` output "
+        "must derive from `data.local_file.bilan_relu`, whose value is "
         "not known at plan time when the resource changes.",
-        fr=f"after_unknown = {sortie.get('after_unknown')!r}. L'output `rapport` "
-        "doit dériver de `data.local_file.rapport_relu`, dont la valeur n'est "
+        fr=f"after_unknown = {sortie.get('after_unknown')!r}. L'output `bilan` "
+        "doit dériver de `data.local_file.bilan_relu`, dont la valeur n'est "
         "pas connue au plan quand la ressource change.",
     )
 
 
 def test_l_output_derive_d_une_lecture_au_plan_est_connu(plan_mouvant: dict) -> None:
     sorties = plan_mouvant.get("output_changes", {})
-    assert "catalogue" in sorties, message(
-        en=f"The `catalogue` output is not declared. Present: {sorted(sorties)}."
+    assert "inventaire" in sorties, message(
+        en=f"The `inventaire` output is not declared. Present: {sorted(sorties)}."
         "\n\nThis check verifies that its value is KNOWN at plan time: an output "
         "that is missing is not an output that is known.",
-        fr=f"L'output `catalogue` n'est pas déclaré. Présents : {sorted(sorties)}."
+        fr=f"L'output `inventaire` n'est pas déclaré. Présents : {sorted(sorties)}."
         "\n\nCe contrôle vérifie que sa valeur est CONNUE au plan : un output "
         "absent n'est pas un output connu.",
     )
-    sortie = sorties["catalogue"]
+    sortie = sorties["inventaire"]
     assert sortie.get("after") not in (None, ""), message(
-        en="The `catalogue` output is declared but its planned value is empty. "
+        en="The `inventaire` output is declared but its planned value is empty. "
         "It must derive from the data source whose argument is known.",
-        fr="L'output `catalogue` est déclaré mais sa valeur planifiée est vide. "
+        fr="L'output `inventaire` est déclaré mais sa valeur planifiée est vide. "
         "Il doit dériver de la data source dont l'argument est connu.",
     )
     assert sortie.get("after_unknown") is not True, message(
-        en="The `catalogue` output is unknown at plan time. It must derive from the data "
+        en="The `inventaire` output is unknown at plan time. It must derive from the data "
         "source whose argument is known.",
-        fr="L'output `catalogue` est inconnu au plan. Il doit dériver de la data "
+        fr="L'output `inventaire` est inconnu au plan. Il doit dériver de la data "
         "source dont l'argument est connu.",
     )
 
@@ -257,7 +257,7 @@ def test_le_state_distingue_ressources_gerees_et_data_resources(applied: Path) -
     """`mode` est le vocabulaire officiel, et celui de l'examen.
 
     Il interdit de faire passer une ressource gérée pour une data source :
-    recopier le contenu du catalogue dans un `local_file` produirait
+    recopier le contenu du inventaire dans un `local_file` produirait
     `mode: managed` et ferait échouer ce test.
     """
     module = show_json(applied).get("values", {}).get("root_module", {})
@@ -272,9 +272,9 @@ def test_le_state_distingue_ressources_gerees_et_data_resources(applied: Path) -
             "vaut \"data\" ; \"managed\" signifie que vous avez déclaré une "
             "ressource là où une lecture était demandée.",
         )
-    assert modes.get("local_file.rapport") == "managed", message(
-        en="`local_file.rapport` must stay a managed resource.",
-        fr="`local_file.rapport` doit rester une ressource gérée.",
+    assert modes.get("local_file.bilan") == "managed", message(
+        en="`local_file.bilan` must stay a managed resource.",
+        fr="`local_file.bilan` doit rester une ressource gérée.",
     )
 
 
@@ -295,8 +295,8 @@ def test_stable_au_repos_et_en_ecart_des_que_le_fichier_lu_change(
     Sans le retour à 0, un plan durablement décalé ferait passer le milieu sans
     rien prouver de spécifique.
     """
-    catalogue = applied / "catalogue.txt"
-    original = catalogue.read_text(encoding="utf-8")
+    inventaire = applied / "inventaire.txt"
+    original = inventaire.read_text(encoding="utf-8")
 
     repos = terraform("plan", "-input=false", "-detailed-exitcode", "-no-color",
                       cwd=applied)
@@ -308,7 +308,7 @@ def test_stable_au_repos_et_en_ecart_des_que_le_fichier_lu_change(
     )
 
     try:
-        catalogue.write_text(original + "ajout=externe\n", encoding="utf-8")
+        inventaire.write_text(original + "ajout=externe\n", encoding="utf-8")
         ecart = terraform("plan", "-input=false", "-detailed-exitcode", "-no-color",
                           cwd=applied)
         assert ecart.returncode == 2, message(
@@ -324,7 +324,7 @@ def test_stable_au_repos_et_en_ecart_des_que_le_fichier_lu_change(
             "déclarée, mais personne ne s'en sert.",
         )
     finally:
-        catalogue.write_text(original, encoding="utf-8")
+        inventaire.write_text(original, encoding="utf-8")
 
     retour = terraform("plan", "-input=false", "-detailed-exitcode", "-no-color",
                        cwd=applied)
@@ -347,7 +347,7 @@ def test_le_plan_de_destruction_ignore_les_data_sources(applied: Path) -> None:
 
     # Un contrôle négatif doit d'abord établir que son sujet existe.
     #
-    # Première tentative, le 2026-09-23 : exiger que `local_file.rapport` soit
+    # Première tentative, le 2026-09-23 : exiger que `local_file.bilan` soit
     # bien détruite. Insuffisant, et le sens « 0 » l'a montré tout de suite : les
     # fixtures la déclarent déjà, donc la garde passait sans le travail. La garde
     # doit porter sur ce que SEUL le travail produit, c'est-à-dire les data

@@ -17,7 +17,7 @@ d'une ressource en cours de changement. Prouver la différence dans le JSON.
 
 `challenge/work` ne repose que sur les providers `local`, `null` et `random` :
 aucun cloud, aucune VM, aucun coût. Le répertoire est vierge, sans `.terraform/`,
-sans fichier de verrouillage, sans state. Il contient `catalogue.txt`
+sans fichier de verrouillage, sans state. Il contient `inventaire.txt`
 déjà rempli, un `versions.tf` complet, et un `main.tf` troué par des `???` :
 l'argument d'une data source qui doit rester connu au plan, celui d'une seconde
 qui doit au contraire dépendre d'une ressource produite par la configuration, et
@@ -40,7 +40,7 @@ bâti pour le constater.
    plan : le report tient au changement en attente, pas au seul `depends_on`.
 5. Après l'apply, le state porte les data sources en `mode: data` et les
    ressources gérées en `mode: managed`, et rejouer un plan n'annonce rien.
-6. Modifier `catalogue.txt` sans toucher un fichier `.tf` fait
+6. Modifier `inventaire.txt` sans toucher un fichier `.tf` fait
    apparaître un changement en attente : la dérive vient de la donnée externe.
 7. Le plan de destruction ne comporte aucune action portant sur une data
    source : Terraform ne détruit pas ce qu'il n'a jamais créé.
@@ -82,26 +82,26 @@ entre deux étapes qui fait comprendre le sujet, pas le résultat final : le
 tutoriel (`README.fr.md`) donne pour chacune la commande d'observation et la
 sortie attendue.
 
-Ne touchez ni à `versions.tf`, ni à `variables.tf`, ni à `catalogue.txt`.
+Ne touchez ni à `versions.tf`, ni à `variables.tf`, ni à `inventaire.txt`.
 
 ### ✅ Objectif
 
-1. **Une lecture connue au plan.** `data.local_file.catalogue` lit
-   `catalogue.txt`. Son argument ne doit référencer aucune ressource gérée :
+1. **Une lecture connue au plan.** `data.local_file.inventaire` lit
+   `inventaire.txt`. Son argument ne doit référencer aucune ressource gérée :
    uniquement `path.module`.
 
-2. **Une lecture reportée.** `data.local_file.rapport_relu` relit le fichier
-   **produit** par `local_file.rapport`, en référençant son attribut `filename`.
+2. **Une lecture reportée.** `data.local_file.bilan_relu` relit le fichier
+   **produit** par `local_file.bilan`, en référençant son attribut `filename`.
    Ne recomposez pas le chemin à la main : c'est la référence qui crée la
    dépendance, et donc le report.
 
-3. **Un `depends_on` qui ne reporte rien.** `data.local_file.catalogue_ordonne`
-   lit le même `catalogue.txt` que la première, avec en plus un `depends_on`
-   explicite vers `random_pet.empreinte`. Une fois cette ressource stable, elle
+3. **Un `depends_on` qui ne reporte rien.** `data.local_file.inventaire_ordonne`
+   lit le même `inventaire.txt` que la première, avec en plus un `depends_on`
+   explicite vers `random_pet.signature`. Une fois cette ressource stable, elle
    est lue **au plan**, exactement comme la première. C'est le cœur du lab.
 
-4. **Deux outputs.** `catalogue` expose la première lecture, connue dès le plan.
-   `rapport` expose la deuxième, inconnue au plan initial.
+4. **Deux outputs.** `inventaire` expose la première lecture, connue dès le plan.
+   `bilan` expose la deuxième, inconnue au plan initial.
 
 Après votre `apply`, `terraform plan` ne doit plus rien proposer.
 
@@ -118,12 +118,12 @@ terraform show -json tf.plan | jq '.resource_changes[] | {address, mode, actions
 Rien ne devrait apparaître. Puis mettez la ressource gérée en mouvement :
 
 ```bash
-terraform plan -var 'revision=2' -out=tf.plan
+terraform plan -var 'edition=2' -out=tf.plan
 terraform show -json tf.plan | jq '.resource_changes[] | select(.mode == "data")'
 ```
 
-Cette fois, `rapport_relu` apparaît avec `"actions": ["read"]`. Comparez avec
-`catalogue_ordonne`, qui porte pourtant un `depends_on`.
+Cette fois, `bilan_relu` apparaît avec `"actions": ["read"]`. Comparez avec
+`inventaire_ordonne`, qui porte pourtant un `depends_on`.
 
 ### 🔍 Validation
 
@@ -132,5 +132,5 @@ dsoxlab check write-code-data-sources
 ```
 
 Douze tests. Ils parcourent `prior_state`, `resource_changes`, `output_changes`
-et le `mode` de chaque adresse du state. Recopier le contenu du catalogue dans
+et le `mode` de chaque adresse du state. Recopier le contenu du inventaire dans
 un `local_file` au lieu de le lire produirait `mode: managed` et serait détecté.

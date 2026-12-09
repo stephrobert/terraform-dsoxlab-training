@@ -20,7 +20,7 @@ Produire un document cloud-init dont le nombre, l'ordre et le nom des parties vi
 - `main.tf` contient aussi `local_file.rendu`, qui écrit le rendu, et **un `dynamic "lifecycle"` volontairement présent** : la configuration ne passe pas `terraform validate` en l'état. Ce n'est pas une faute de frappe à corriger, c'est une impasse à comprendre.
 - `outputs.tf` : `parties` et `nb_parties` sont amorcés, avec des `???` sur l'expression.
 
-L'énoncé impose de lancer `terraform validate` avant toute modification. Le constat de départ est double, vérifié sur Terraform 1.15.4 : les `???` du bloc `dynamic "part"` lèvent d'abord des erreurs de syntaxe (`Invalid expression`), et une fois ce bloc écrit, le `dynamic "lifecycle"` bute sur `Blocks of type "lifecycle" are not expected here.` (le message nomme le **label** du bloc visé, jamais le mot `dynamic`). C'est ce mur, `lifecycle` ne se génère pas, sur lequel repose la moitié du lab.
+L'énoncé impose de lancer `terraform validate` avant toute modification. Le constat de départ est double, vérifié sur Terraform 1.17.3 : les `???` du bloc `dynamic "part"` lèvent d'abord des erreurs de syntaxe (`Invalid expression`), et une fois ce bloc écrit, le `dynamic "lifecycle"` bute sur `Blocks of type "lifecycle" are not expected here.` (le message nomme le **label** du bloc visé, jamais le mot `dynamic`). C'est ce mur, `lifecycle` ne se génère pas, sur lequel repose la moitié du lab.
 
 ## L'état à atteindre
 

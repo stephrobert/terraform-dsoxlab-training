@@ -7,8 +7,8 @@ unknown at plan time, a `count` on a module, and adding `count = 1` to a
 resource that already exists. This course makes you play them.
 
 You work in a scratch directory in your home directory, with disks, volumes and
-a log materialised as files. The challenge is about services, workers and a
-report, which you will handle on your own, at the end.
+a log materialised as files. The challenge is about sites, runners and an
+audit, which you will handle on your own, at the end.
 
 Related lesson: [count in Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/count-terraform/) (in French)
 
@@ -244,7 +244,7 @@ untouched.
 
 ## 🎯 The challenge
 
-Your turn, on your own this time: see the index shift on a list of services,
+Your turn, on your own this time: see the index shift on a list of sites,
 migrate without destroying anything, and pick for each resource the right way
 to create several of them, or none.
 

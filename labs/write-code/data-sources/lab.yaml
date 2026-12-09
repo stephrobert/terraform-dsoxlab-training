@@ -28,7 +28,7 @@ runtime:
   - versions.tf
   - variables.tf
   - main.tf
-  - catalogue.txt
+  - inventaire.txt
 validation:
   functional: true
   security: false

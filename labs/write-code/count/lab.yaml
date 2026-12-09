@@ -29,8 +29,8 @@ runtime:
   - terraform.tf
   - variables.tf
   - main.tf
-  - workers.tf
-  - rapport.tf
+  - runners.tf
+  - audit.tf
   - outputs.tf
 validation:
   functional: true

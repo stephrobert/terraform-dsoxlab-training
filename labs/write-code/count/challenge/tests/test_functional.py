@@ -64,7 +64,7 @@ def _resources(cwd: Path) -> list[dict]:
 # (voir EtapeEnEchec dans le conftest.py du dépôt).
 @pytest.fixture(scope="module")
 def applied() -> Path:
-    """Etat de depart : rapport desactive, trois services, trois workers."""
+    """Etat de depart : audit desactive, trois sites, trois runners."""
     exiger_workdir(WORKDIR, LAB_ID)
     init = terraform("init", "-input=false", "-no-color", cwd=WORKDIR)
     if init.returncode != 0:
@@ -82,66 +82,66 @@ def applied() -> Path:
 
 
 # --------------------------------------------------------------------------
-# 1. service indexe par NOM (for_each), workers par entier (count)
+# 1. site indexe par NOM (for_each), runners par entier (count)
 # --------------------------------------------------------------------------
 
-def test_service_indexe_par_nom(applied: Path) -> None:
-    services = [r for r in _resources(applied)
-                if r.get("type") == "local_file" and r.get("name") == "service"]
-    assert services, message(
-        en="No `local_file.service` instance in the state.",
-        fr="Aucune instance `local_file.service` dans le state.",
+def test_site_indexe_par_nom(applied: Path) -> None:
+    sites = [r for r in _resources(applied)
+                if r.get("type") == "local_file" and r.get("name") == "site"]
+    assert sites, message(
+        en="No `local_file.site` instance in the state.",
+        fr="Aucune instance `local_file.site` dans le state.",
     )
-    for r in services:
+    for r in sites:
         assert isinstance(r.get("index"), str), message(
-            en=f"The service instance has index {r.get('index')!r} (an integer). An integer "
+            en=f"The site instance has index {r.get('index')!r} (an integer). An integer "
             "index betrays a `count`: move that block to `for_each` over "
-            "the set of services, to be indexed by name.",
-            fr=f"L'instance service a l'index {r.get('index')!r} (entier). Un index "
+            "the set of sites, to be indexed by name.",
+            fr=f"L'instance site a l'index {r.get('index')!r} (entier). Un index "
             "entier trahit un `count` : migrez ce bloc vers `for_each` sur "
-            "l'ensemble des services, pour être indexé par nom.",
+            "l'ensemble des sites, pour être indexé par nom.",
         )
-    assert {r["index"] for r in services} == {"web", "api", "cache"}, message(
-        en=f"service keys = {sorted(r['index'] for r in services)}, "
-        "expected web/api/cache (for_each = toset(var.services)).",
-        fr=f"Clés service = {sorted(r['index'] for r in services)}, "
-        "attendu web/api/cache (for_each = toset(var.services)).",
+    assert {r["index"] for r in sites} == {"intranet", "extranet", "wiki"}, message(
+        en=f"site keys = {sorted(r['index'] for r in sites)}, "
+        "expected intranet/extranet/wiki (for_each = toset(var.sites)).",
+        fr=f"Clés site = {sorted(r['index'] for r in sites)}, "
+        "attendu intranet/extranet/wiki (for_each = toset(var.sites)).",
     )
-    assert all(r.get("mode") == "managed" for r in services), message(
-        en="Some service instances are not in `managed` mode: a `data` block "
+    assert all(r.get("mode") == "managed" for r in sites), message(
+        en="Some site instances are not in `managed` mode: a `data` block "
         "reads, it does not create the files.",
-        fr="Des instances service ne sont pas en mode `managed` : un bloc "
+        fr="Des instances site ne sont pas en mode `managed` : un bloc "
         "`data` lit, il ne crée pas les fichiers.",
     )
 
 
-def test_workers_en_count(applied: Path) -> None:
-    workers = [r for r in _resources(applied)
-               if r.get("type") == "random_pet" and r.get("name") == "worker"]
-    assert len(workers) == 3, message(
-        en=f"{len(workers)} workers, 3 expected (count = var.workers).",
-        fr=f"{len(workers)} workers, attendu 3 (count = var.workers).",
+def test_runners_en_count(applied: Path) -> None:
+    runners = [r for r in _resources(applied)
+               if r.get("type") == "random_pet" and r.get("name") == "runner"]
+    assert len(runners) == 3, message(
+        en=f"{len(runners)} runners, 3 expected (count = var.runners).",
+        fr=f"{len(runners)} runners, attendu 3 (count = var.runners).",
     )
-    for r in workers:
+    for r in runners:
         assert isinstance(r.get("index"), int) and not isinstance(r.get("index"), bool), message(
-            en=f"worker has index {r.get('index')!r}. Interchangeable copies "
+            en=f"runner has index {r.get('index')!r}. Interchangeable copies "
             "are expressed with `count` (integer index), not `for_each`.",
-            fr=f"worker a l'index {r.get('index')!r}. Des copies interchangeables "
+            fr=f"runner a l'index {r.get('index')!r}. Des copies interchangeables "
             "s'expriment avec `count` (index entier), pas `for_each`.",
         )
 
 
 # --------------------------------------------------------------------------
-# 2. LE PIEGE : retirer un service du milieu ne touche QUE lui
+# 2. LE PIEGE : retirer un site du milieu ne touche QUE lui
 # --------------------------------------------------------------------------
 
-def test_retrait_service_ne_touche_que_la_cible(applied: Path) -> None:
-    """Retire `api` (au milieu). En for_each keye par nom, seule la cle `api`
-    est detruite ; web et cache restent no-op. Une solution `count` recreerait
+def test_retrait_site_ne_touche_que_la_cible(applied: Path) -> None:
+    """Retire `extranet` (au milieu). En for_each keye par nom, seule la cle `extranet`
+    est detruite ; intranet et wiki restent no-op. Une solution `count` recreerait
     l'index decale et detruirait le dernier : ce test l'interdit."""
-    plan = _plan(applied, "-var", 'services=["web","cache"]')
+    plan = _plan(applied, "-var", 'sites=["intranet","wiki"]')
     svc = {a: acts for a, acts in _actions(plan).items()
-           if a.startswith("local_file.service")}
+           if a.startswith("local_file.site")}
     recrees = [a for a, acts in svc.items() if acts == ["delete", "create"]]
     crees = [a for a, acts in svc.items() if acts == ["create"]]
     detruits = [a for a, acts in svc.items() if acts == ["delete"]]
@@ -155,9 +155,9 @@ def test_retrait_service_ne_touche_que_la_cible(applied: Path) -> None:
         en=f"Removing the middle one: {crees} are created, no creation expected.",
         fr=f"Retrait du milieu : {crees} sont créés, aucune création attendue.",
     )
-    assert detruits == ['local_file.service["api"]'], message(
-        en=f"Destroyed = {detruits}, only the 'api' key expected. web and cache stay intact.",
-        fr=f"Détruits = {detruits}, attendu la seule clé 'api'. web et cache restent intacts.",
+    assert detruits == ['local_file.site["extranet"]'], message(
+        en=f"Destroyed = {detruits}, only the 'extranet' key expected. intranet and wiki stay intact.",
+        fr=f"Détruits = {detruits}, attendu la seule clé 'extranet'. intranet et wiki restent intacts.",
     )
 
 
@@ -168,12 +168,12 @@ def test_retrait_service_ne_touche_que_la_cible(applied: Path) -> None:
 def test_migration_moved_non_destructive(applied: Path) -> None:
     """Reconstitue l'etat AVANT (version count de reference), puis superpose la
     configuration migree de l'apprenant. Avec les bons blocs `moved`, le plan
-    est entierement no-op et chaque service porte un `previous_address` en
-    `local_file.service[<entier>]`. Sans `moved`, ce serait 3 delete + 3 create."""
+    est entierement no-op et chaque site porte un `previous_address` en
+    `local_file.site[<entier>]`. Sans `moved`, ce serait 3 delete + 3 create."""
     tmp = Path(tempfile.mkdtemp(prefix="moved-"))
     try:
         (tmp / "out").mkdir(exist_ok=True)
-        for nom in ("terraform.tf", "variables.tf", "workers.tf", "rapport.tf"):
+        for nom in ("terraform.tf", "variables.tf", "runners.tf", "audit.tf"):
             shutil.copy2(WORKDIR / nom, tmp / nom)
         shutil.copy2(REFERENCE / "main.tf", tmp / "main.tf")
         if (WORKDIR / ".terraform").is_dir():
@@ -199,7 +199,7 @@ def test_migration_moved_non_destructive(applied: Path) -> None:
         plan = _plan(tmp)
         vus = 0
         for c in plan.get("resource_changes", []):
-            if not c["address"].startswith("local_file.service"):
+            if not c["address"].startswith("local_file.site"):
                 continue
             vus += 1
             assert c["change"]["actions"] == ["no-op"], message(
@@ -211,15 +211,15 @@ def test_migration_moved_non_destructive(applied: Path) -> None:
                 "sont faux) les blocs `moved` reliant chaque ancien index à sa clé.",
             )
             prev = c.get("previous_address", "")
-            assert prev.startswith("local_file.service["), message(
-                en=f"{c['address']} has no `previous_address` at local_file.service[N]. "
+            assert prev.startswith("local_file.site["), message(
+                en=f"{c['address']} has no `previous_address` at local_file.site[N]. "
                 "The matching `moved` block is missing.",
-                fr=f"{c['address']} n'a pas de `previous_address` en local_file.service[N]. "
+                fr=f"{c['address']} n'a pas de `previous_address` en local_file.site[N]. "
                 "Le bloc `moved` correspondant manque.",
             )
         assert vus == 3, message(
-            en=f"{vus} service instances in the migration plan, 3 expected.",
-            fr=f"{vus} instances service dans le plan de migration, attendu 3.",
+            en=f"{vus} site instances in the migration plan, 3 expected.",
+            fr=f"{vus} instances site dans le plan de migration, attendu 3.",
         )
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -229,16 +229,16 @@ def test_migration_moved_non_destructive(applied: Path) -> None:
 # 4. Reduire count retire l'index le plus haut
 # --------------------------------------------------------------------------
 
-def test_reduction_workers_retire_le_dernier(applied: Path) -> None:
-    plan = _plan(applied, "-var", "workers=2")
+def test_reduction_runners_retire_le_dernier(applied: Path) -> None:
+    plan = _plan(applied, "-var", "runners=2")
     w = {a: acts for a, acts in _actions(plan).items()
-         if a.startswith("random_pet.worker")}
+         if a.startswith("random_pet.runner")}
     detruits = [a for a, acts in w.items() if "delete" in acts]
-    assert detruits == ["random_pet.worker[2]"], message(
-        en=f"workers=2 destroys {detruits}, only the highest index "
-        "random_pet.worker[2] expected.",
-        fr=f"workers=2 détruit {detruits}, attendu le seul index le plus haut "
-        "random_pet.worker[2].",
+    assert detruits == ["random_pet.runner[2]"], message(
+        en=f"runners=2 destroys {detruits}, only the highest index "
+        "random_pet.runner[2] expected.",
+        fr=f"runners=2 détruit {detruits}, attendu le seul index le plus haut "
+        "random_pet.runner[2].",
     )
 
 
@@ -248,38 +248,38 @@ def test_reduction_workers_retire_le_dernier(applied: Path) -> None:
 
 def test_sorties_cablees(applied: Path) -> None:
     outs = output_json(applied)
-    noms = outs["noms_workers"]["value"]
+    noms = outs["noms_runners"]["value"]
     assert isinstance(noms, list) and len(noms) == 3, message(
-        en=f"`noms_workers` = {noms!r}, a list of 3 expected (splat "
-        "random_pet.worker[*].id).",
-        fr=f"`noms_workers` = {noms!r}, attendu une liste de 3 (splat "
-        "random_pet.worker[*].id).",
+        en=f"`noms_runners` = {noms!r}, a list of 3 expected (splat "
+        "random_pet.runner[*].id).",
+        fr=f"`noms_runners` = {noms!r}, attendu une liste de 3 (splat "
+        "random_pet.runner[*].id).",
     )
-    chemins = outs["chemins_services"]["value"]
-    assert isinstance(chemins, dict) and set(chemins) == {"web", "api", "cache"}, message(
-        en=f"`chemins_services` = {chemins!r}, a map keyed web/api/cache expected. "
+    chemins = outs["chemins_sites"]["value"]
+    assert isinstance(chemins, dict) and set(chemins) == {"intranet", "extranet", "wiki"}, message(
+        en=f"`chemins_sites` = {chemins!r}, a map keyed intranet/extranet/wiki expected. "
         "The splat does not work on a for_each resource: use a "
         "`for` expression over the map.",
-        fr=f"`chemins_services` = {chemins!r}, attendu une map keyée web/api/cache. "
+        fr=f"`chemins_sites` = {chemins!r}, attendu une map keyée intranet/extranet/wiki. "
         "Le splat ne marche pas sur une ressource for_each : utilisez une "
         "expression `for` sur la map.",
     )
-    # rapport desactive : la sortie vaut null, donc absente de output -json.
-    assert outs.get("rapport", {}).get("value") is None, message(
-        en="`rapport` should be null by default (feature disabled, "
+    # audit desactive : la sortie vaut null, donc absente de output -json.
+    assert outs.get("audit", {}).get("value") is None, message(
+        en="`audit` should be null by default (feature disabled, "
         "one() over 0 instances).",
-        fr="`rapport` devrait être null par défaut (feature désactivée, "
+        fr="`audit` devrait être null par défaut (feature désactivée, "
         "one() sur 0 instance).",
     )
 
 
-def test_rapport_conditionnel(applied: Path) -> None:
-    plan = _plan(applied, "-var", "rapport=true")
-    assert _actions(plan).get("local_file.rapport[0]") == ["create"], message(
-        en="Enabling `rapport` must create `local_file.rapport[0]` "
-        "(count = var.rapport ? 1 : 0).",
-        fr="Activer `rapport` doit créer `local_file.rapport[0]` "
-        "(count = var.rapport ? 1 : 0).",
+def test_audit_conditionnel(applied: Path) -> None:
+    plan = _plan(applied, "-var", "audit=true")
+    assert _actions(plan).get("local_file.audit[0]") == ["create"], message(
+        en="Enabling `audit` must create `local_file.audit[0]` "
+        "(count = var.audit ? 1 : 0).",
+        fr="Activer `audit` doit créer `local_file.audit[0]` "
+        "(count = var.audit ? 1 : 0).",
     )
 
 

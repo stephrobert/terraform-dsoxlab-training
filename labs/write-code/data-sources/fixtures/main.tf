@@ -2,17 +2,17 @@
 # Elles servent de point de comparaison, parce qu'une data source ne se
 # comprend qu'en regard d'une ressource gérée.
 
-resource "random_pet" "empreinte" {
+resource "random_pet" "signature" {
   length = 2
 
   keepers = {
-    revision = var.revision
+    edition = var.edition
   }
 }
 
-resource "local_file" "rapport" {
-  filename = "${path.module}/sortie/rapport-${random_pet.empreinte.id}.txt"
-  content  = "revision=${var.revision}\n"
+resource "local_file" "bilan" {
+  filename = "${path.module}/sortie/bilan-${random_pet.signature.id}.txt"
+  content  = "edition=${var.edition}\n"
 }
 
 # --------------------------------------------------------------------------
@@ -27,28 +27,28 @@ resource "local_file" "rapport" {
 # deux étapes qui fait comprendre le sujet, pas le résultat final.
 # --------------------------------------------------------------------------
 
-# ??? Étape 1. Lire le fichier catalogue.txt livré à côté de la configuration.
+# ??? Étape 1. Lire le fichier inventaire.txt livré à côté de la configuration.
 #     L'argument doit rester connu au plan : aucune référence à une ressource
 #     gérée, uniquement path.module.
 #
-# data "local_file" "catalogue" {
+# data "local_file" "inventaire" {
 #   filename = ???
 # }
 
-# ??? Étape 2. Relire le fichier PRODUIT par local_file.rapport, en référençant
+# ??? Étape 2. Relire le fichier PRODUIT par local_file.bilan, en référençant
 #     son attribut filename. Ne recopiez pas le chemin à la main : c'est la
 #     référence qui crée la dépendance, et donc le report de lecture.
 #
-# data "local_file" "rapport_relu" {
+# data "local_file" "bilan_relu" {
 #   filename = ???
 # }
 
-# ??? Étape 3. Lire le même catalogue.txt qu'à l'étape 1, en déclarant en plus
-#     une dépendance EXPLICITE vers random_pet.empreinte.
+# ??? Étape 3. Lire le même inventaire.txt qu'à l'étape 1, en déclarant en plus
+#     une dépendance EXPLICITE vers random_pet.signature.
 #     Beaucoup de tutoriels affirment que cela force la lecture à l'apply.
 #     Ce lab est bâti pour vérifier cette affirmation.
 #
-# data "local_file" "catalogue_ordonne" {
+# data "local_file" "inventaire_ordonne" {
 #   filename = ???
 #   ???
 # }
@@ -56,7 +56,7 @@ resource "local_file" "rapport" {
 # ??? Étape 4. Exposer le contenu de la data source de l'étape 1. Cet output
 #     est connu dès le plan, parce que sa source l'est.
 #
-# output "catalogue" {
+# output "inventaire" {
 #   value = ???
 # }
 
@@ -64,6 +64,6 @@ resource "local_file" "rapport" {
 #     plan où la ressource gérée change, cet output est inconnu : il porte
 #     after_unknown dans le JSON.
 #
-# output "rapport" {
+# output "bilan" {
 #   value = ???
 # }
