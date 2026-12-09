@@ -1,5 +1,5 @@
 {
-  "genere_le": "2026-12-07 18:15:53",
+  "genere_le": "2026-12-09 08:39:06",
   "terraform": "Terraform v1.17.3",
   "dsoxlab": "dsoxlab 0.11.7",
   "labs": {
@@ -946,10 +946,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 8.0,
+      "duree_s": 7.7,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-07T18:03:00+01:00"
+      "horodatage": "2026-12-09T08:37:47+01:00"
     },
     "write-code-data-sources": {
       "id": "write-code-data-sources",
@@ -958,10 +958,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "11/11",
-      "duree_s": 8.6,
+      "duree_s": 8.4,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-07T18:03:08+01:00"
+      "horodatage": "2026-12-09T08:38:58+01:00"
     },
     "write-code-declare-resources": {
       "id": "write-code-declare-resources",
@@ -994,10 +994,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 6.4,
+      "duree_s": 6.7,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-07T18:03:29+01:00"
+      "horodatage": "2026-12-09T08:39:06+01:00"
     },
     "write-code-expressions": {
       "id": "write-code-expressions",
@@ -1054,10 +1054,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "10/10",
-      "duree_s": 8.9,
+      "duree_s": 9.2,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-07T18:04:04+01:00"
+      "horodatage": "2026-12-09T08:38:50+01:00"
     },
     "write-code-locals": {
       "id": "write-code-locals",
@@ -1138,10 +1138,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 7.2,
+      "duree_s": 7.6,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-07T18:05:02+01:00"
+      "horodatage": "2026-12-09T08:36:08+01:00"
     },
     "write-code-sensitive-data-write-only-arguments": {
       "id": "write-code-sensitive-data-write-only-arguments",
