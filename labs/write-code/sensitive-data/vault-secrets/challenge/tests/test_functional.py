@@ -4,14 +4,14 @@ Principe : on ne lit jamais le CONTENU des `.tf` de l'apprenant, seulement
 `terraform show -json`, le fichier de state brut, des codes retour, et l'etat
 reel de Vault via son API HTTP.
 
-Faits verifies sur Terraform 1.15.4, provider hashicorp/vault 5.x, contre un
-Vault dev (kv-v2 sur kvv2, secret source app/db) :
+Faits verifies sur Terraform 1.17.3, provider hashicorp/vault 5.x, contre un
+Vault dev (kv-v2 sur coffre, secret source paiement/passerelle) :
 - le secret source est lu par un bloc `ephemeral` : aucune entree `mode: data`
   ni le secret dans le state ;
 - la replique est un `vault_kv_secret_v2` dont `data_json_wo` et `data_json`
   valent null, `data` est vide, et `data_json_wo_version` porte un nombre ;
 - la valeur du secret source n'apparait nulle part dans show -json ni le state ;
-- la replique dans Vault contient pourtant le meme mot de passe ;
+- la replique dans Vault contient pourtant le meme clé d'API ;
 - idempotence, et rotation pilotee par copie_version.
 
 Prerequis Vault : sous `dsoxlab run/check`, `runtime.services` demarre le
@@ -72,14 +72,14 @@ def _vault_up() -> bool:
 
 
 def _seed() -> None:
-    """Monte kvv2 (si absent) et depose le secret source app/db."""
+    """Monte coffre (si absent) et depose le secret source paiement/passerelle."""
     try:
-        _vault("POST", "sys/mounts/kvv2", {"type": "kv", "options": {"version": "2"}})
+        _vault("POST", "sys/mounts/coffre", {"type": "kv", "options": {"version": "2"}})
     except urllib.error.HTTPError as e:
         if e.code != 400:  # 400 = deja monte, acceptable
             raise
-    _vault("POST", "kvv2/data/app/db",
-           {"data": {"password": SENTINELLE, "username": "app"}})
+    _vault("POST", "coffre/data/paiement/passerelle",
+           {"data": {"cle_api": SENTINELLE, "exploitant": "paiement"}})
 
 
 # Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
@@ -183,15 +183,15 @@ def test_secret_absent_du_state(applied: Path) -> None:
 # --------------------------------------------------------------------------
 
 def test_replique_dans_vault(applied: Path) -> None:
-    rep = _vault("GET", "kvv2/data/app/db-replique")
-    assert rep["data"]["data"]["password"] == SENTINELLE, message(
-        en="The replica in Vault must contain the same password as the source: "
+    rep = _vault("GET", "coffre/data/paiement/passerelle-copie")
+    assert rep["data"]["data"]["cle_api"] == SENTINELLE, message(
+        en="The replica in Vault must contain the same cle_api as the source: "
         "the secret did pass through during the operation, without being persisted.",
-        fr="La réplique dans Vault doit contenir le même mot de passe que la source : "
+        fr="La réplique dans Vault doit contenir la même clé d'API que la source : "
         "le secret a bien transité pendant l'opération, sans être persisté.",
     )
     chemin = output_json(applied).get("chemin", {}).get("value")
-    assert chemin == "kvv2/app/db-replique", message(
+    assert chemin == "coffre/paiement/passerelle-copie", message(
         en=f"output chemin = {chemin!r}.",
         fr=f"output chemin = {chemin!r}.",
     )
@@ -208,7 +208,7 @@ def test_idempotence_et_rotation(applied: Path) -> None:
         fr=f"plan -detailed-exitcode rend {p0.returncode}, attendu 0 après apply.",
     )
     # Changer le secret source sans toucher la version : toujours aucun plan.
-    _vault("POST", "kvv2/data/app/db", {"data": {"password": SENTINELLE + "-v2", "username": "app"}})
+    _vault("POST", "coffre/data/paiement/passerelle", {"data": {"cle_api": SENTINELLE + "-v2", "exploitant": "paiement"}})
     p1 = terraform("plan", "-input=false", "-detailed-exitcode", "-no-color", cwd=applied)
     assert p1.returncode == 0, message(
         en="Changing the source secret without incrementing copie_version must produce "
@@ -230,8 +230,8 @@ def test_idempotence_et_rotation(applied: Path) -> None:
         "-var", "copie_version=2", cwd=applied,
     )
     apply2.check_returncode()
-    rep = _vault("GET", "kvv2/data/app/db-replique")
-    assert rep["data"]["data"]["password"] == SENTINELLE + "-v2", message(
-        en="After the rotation, the replica must carry the new source password.",
-        fr="Après rotation, la réplique doit porter le nouveau mot de passe source.",
+    rep = _vault("GET", "coffre/data/paiement/passerelle-copie")
+    assert rep["data"]["data"]["cle_api"] == SENTINELLE + "-v2", message(
+        en="After the rotation, the replica must carry the new source cle_api.",
+        fr="Après rotation, la réplique doit porter la nouvella clé d'API source.",
     )

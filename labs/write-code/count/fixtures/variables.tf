@@ -1,17 +1,17 @@
-variable "services" {
+variable "sites" {
   type        = list(string)
-  description = "Les services a materialiser, un fichier par service."
-  default     = ["web", "api", "cache"]
+  description = "Les sites a materialiser, un fichier par site."
+  default     = ["intranet", "extranet", "wiki"]
 }
 
-variable "workers" {
+variable "runners" {
   type        = number
-  description = "Nombre de workers interchangeables a generer."
+  description = "Nombre de runners interchangeables a generer."
   default     = 3
 }
 
-variable "rapport" {
+variable "audit" {
   type        = bool
-  description = "Genere (ou non) le fichier rapport optionnel."
+  description = "Genere (ou non) le fichier audit optionnel."
   default     = false
 }

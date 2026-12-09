@@ -17,7 +17,7 @@ resource being changed. Prove the difference in the JSON.
 
 `challenge/work` rests solely on the `local`, `null` and `random` providers: no
 cloud, no VM, no cost. The directory is bare, with no `.terraform/`, no lock file
-and no state. It holds an already filled `catalogue.txt`, a complete
+and no state. It holds an already filled `inventaire.txt`, a complete
 `versions.tf`, and a `main.tf` holed with `???`: the argument of a data source
 that must stay known at plan time, that of a second one that must on the contrary
 depend on a resource the configuration produces, and the outputs exposing both
@@ -40,7 +40,7 @@ apply time: that is false, and the lab is built to observe it.
    alone.
 5. After the apply, state carries the data sources as `mode: data` and the
    managed resources as `mode: managed`, and replaying a plan announces nothing.
-6. Changing `catalogue.txt` without touching a `.tf` file makes a pending change
+6. Changing `inventaire.txt` without touching a `.tf` file makes a pending change
    appear: the drift comes from the external data.
 7. The destruction plan holds no action bearing on a data source: Terraform does
    not destroy what it never created.
@@ -81,27 +81,27 @@ two steps that makes the subject click, not the final result: the tutorial
 (`README.md`) gives, for each one, the observation command and the expected
 output.
 
-Do not touch `versions.tf`, `variables.tf` or `catalogue.txt`.
+Do not touch `versions.tf`, `variables.tf` or `inventaire.txt`.
 
 ### ✅ Objective
 
-1. **A read known at plan time.** `data.local_file.catalogue` reads
-   `catalogue.txt`. Its argument must reference no managed resource: only
+1. **A read known at plan time.** `data.local_file.inventaire` reads
+   `inventaire.txt`. Its argument must reference no managed resource: only
    `path.module`.
 
-2. **A deferred read.** `data.local_file.rapport_relu` reads back the file
-   **produced** by `local_file.rapport`, by referencing its `filename`
+2. **A deferred read.** `data.local_file.bilan_relu` reads back the file
+   **produced** by `local_file.bilan`, by referencing its `filename`
    attribute. Do not rebuild the path by hand: it is the reference that creates
    the dependency, hence the deferral.
 
-3. **A `depends_on` that defers nothing.** `data.local_file.catalogue_ordonne`
-   reads the same `catalogue.txt` as the first one, with an explicit
-   `depends_on` towards `random_pet.empreinte` on top. Once that resource is
+3. **A `depends_on` that defers nothing.** `data.local_file.inventaire_ordonne`
+   reads the same `inventaire.txt` as the first one, with an explicit
+   `depends_on` towards `random_pet.signature` on top. Once that resource is
    stable, it is read **at plan time**, exactly like the first. That is the
    heart of the lab.
 
-4. **Two outputs.** `catalogue` exposes the first read, known from the plan
-   onwards. `rapport` exposes the second, unknown on the initial plan.
+4. **Two outputs.** `inventaire` exposes the first read, known from the plan
+   onwards. `bilan` exposes the second, unknown on the initial plan.
 
 After your `apply`, `terraform plan` must propose nothing.
 
@@ -118,12 +118,12 @@ terraform show -json tf.plan | jq '.resource_changes[] | {address, mode, actions
 Nothing should appear. Then set the managed resource in motion:
 
 ```bash
-terraform plan -var 'revision=2' -out=tf.plan
+terraform plan -var 'edition=2' -out=tf.plan
 terraform show -json tf.plan | jq '.resource_changes[] | select(.mode == "data")'
 ```
 
-This time `rapport_relu` shows up with `"actions": ["read"]`. Compare with
-`catalogue_ordonne`, which carries a `depends_on` all the same.
+This time `bilan_relu` shows up with `"actions": ["read"]`. Compare with
+`inventaire_ordonne`, which carries a `depends_on` all the same.
 
 ### 🔍 Validation
 
@@ -132,5 +132,5 @@ dsoxlab check write-code-data-sources
 ```
 
 Twelve tests. They walk `prior_state`, `resource_changes`, `output_changes` and
-each state address's `mode`. Copying the catalogue's content into a `local_file`
+each state address's `mode`. Copying the inventaire's content into a `local_file`
 instead of reading it would produce `mode: managed` and be detected.

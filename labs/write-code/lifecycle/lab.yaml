@@ -30,7 +30,7 @@ runtime:
   - versions.tf
   - variables.tf
   - main.tf
-  - modele.txt
+  - gabarit.txt
 validation:
   functional: true
   security: false

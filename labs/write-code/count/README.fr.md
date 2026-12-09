@@ -8,7 +8,7 @@ valeur inconnue au plan, un `count` posé sur un module, et l'ajout de
 
 Vous travaillez dans un répertoire d'essai de votre dossier personnel, avec des
 disques, des volumes et un journal matérialisés par des fichiers. Le challenge
-porte sur des services, des workers et un rapport, que vous traiterez seul, à
+porte sur des sites, des runners et un audit, que vous traiterez seul, à
 la fin.
 
 Page associée : [count en Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/count-terraform/)
@@ -247,7 +247,7 @@ dsoxlab check write-code-count
 ## 🎯 Le challenge
 
 À vous, seul cette fois : constater le décalage d'index sur une liste de
-services, migrer sans rien détruire, et choisir pour chaque ressource le bon
+sites, migrer sans rien détruire, et choisir pour chaque ressource le bon
 moyen d'en créer plusieurs, ou aucune.
 
 ```bash
