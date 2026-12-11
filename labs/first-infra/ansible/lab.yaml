@@ -1,18 +1,20 @@
 ---
 id: first-infra-ansible
-title: Produce an Ansible inventory from the state
-description: 'Terraform knows what it created; Ansible must know it too. Build the bridge, and make it RELIABLE rather than merely functional: a typed variable, addresses computed by an HCL function, a
-  serialised file, and an inventory that disappears with the fleet it describes.
-
-  '
+title: Terraform calls Ansible for real
+description: |
+  Terraform creates a virtual machine and records, in its state, the host and
+  group Ansible must know. A dynamic inventory reads that state and a playbook
+  configures the machine: the whole chain runs on a real VM, then disappears
+  with it.
 section: first-infra
 level: l1
 difficulty: beginner
 lab_type: lab
-estimated_time: 30m
+estimated_time: 60m
 skills:
 - terraform
 - ansible
+- libvirt
 distros:
 - debian13
 doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/premieres-infras/ansible/
@@ -24,8 +26,9 @@ runtime:
   fixtures:
   - versions.tf
   - variables.tf
+  - cloud-init.cfg
+  - network-config.cfg
   - main.tf
-  - outputs.tf
 validation:
   functional: true
   security: false

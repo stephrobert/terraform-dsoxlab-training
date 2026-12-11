@@ -1,8 +1,8 @@
 ---
 id: first-infra-ansible
-title: "Produire un inventaire Ansible depuis le state"
+title: "Terraform appelle Ansible pour de vrai"
 description: |
-  Terraform sait ce qu'il a créé ; Ansible doit le savoir aussi. Construisez le
-  pont, et rendez-le FIABLE plutôt que seulement fonctionnel : une variable
-  typée, des adresses calculées par une fonction HCL, un fichier sérialisé, et
-  un inventaire qui disparaît avec le parc qu'il décrit.
+  Terraform crée une machine virtuelle et inscrit dans son state l'hôte et le
+  groupe qu'Ansible doit connaître. Un inventaire dynamique lit ce state, un
+  playbook configure la machine : toute la chaîne tourne sur une vraie VM, puis
+  disparaît avec elle.

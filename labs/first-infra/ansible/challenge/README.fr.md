@@ -1,112 +1,51 @@
-# L'inventaire Ansible est une ressource, pas un effet de bord
+# Challenge : faire jouer un playbook sur la VM que Terraform crée
 
-## La situation
+**Sous-objectif d'examen visé : 1e (lire le state pour savoir ce qui est réellement géré), avec appui sur 2e (consommer des valeurs de configuration).**
 
-**Sous-objectif d'examen visé : 2e (déclarer et consommer variables et outputs en types complexes), avec appui sur 1e (lire le state pour prouver ce qui est réellement géré).**
+## Le point de départ
 
-Terraform provisionne, Ansible configure, et l'inventaire est leur seul point de
-contact. Le lab impose la seule façon de le fabriquer qui survive au plan suivant :
-une ressource gérée, dérivée du state, et non un fichier posé au passage.
+`challenge/work` contient une machine virtuelle déjà décrite, mais qu'Ansible ne connaît pas encore.
 
-## Capacité visée
+Fichiers complets, à ne pas modifier : `versions.tf`, `variables.tf`, `cloud-init.cfg` et `network-config.cfg`.
 
-Produire depuis Terraform un inventaire consommable par un outil de configuration,
-dont chaque valeur dérive du state, puis démontrer que cet artefact est suivi :
-recréé s'il disparaît, mis à jour si une valeur change, supprimé au `destroy`.
+Dans `main.tf`, le disque, le cloud-init et la VM sont fournis. La fin du fichier porte un `???` : c'est là que vous déclarez l'inventaire. `inventory.yml` et `playbook.yml` n'existent pas, à vous de les écrire.
 
-Le piège est là. La doc officielle range les provisioners `local-exec` et
-`remote-exec` au rang de dernier recours : Terraform ne sait pas modéliser leur
-comportement, ils ne laissent aucune ressource à inspecter dans le state et ne
-rejouent qu'à la création ou à la destruction de leur porteuse. L'inventaire qu'ils
-produisent est juste le jour de l'apply, faux le lendemain.
+La paire de clés SSH du lab n'existe pas non plus. Générez-la dans `challenge/work`, sous le nom `cle_lab` (le fichier public s'appellera `cle_lab.pub`).
 
-## D'où part l'apprenant
+## L'objectif
 
-`challenge/work` contient une configuration incomplète, sans cloud ni hyperviseur :
-le parc est simulé par des ressources dont certains attributs ne sont connus qu'après
-création, comme une adresse allouée par un ordonnanceur. Une variable de type complexe
-décrit les serveurs (nom logique, rôle, index réseau), un CIDR de base est fourni,
-aucune adresse n'est écrite en dur : une valeur devinable ne prouverait rien. Les
-`???` portent sur le type de la variable, le calcul des adresses par fonction HCL, la
-ressource du provider `local` qui écrit l'inventaire, et l'output qui l'expose. Le
-fichier d'inventaire, lui, est absent au départ.
+Faire créer par Terraform une VM, la rendre connue d'Ansible par le state, puis jouer sur elle un playbook qui y publie une page web.
 
-## L'état à atteindre
+## Les exigences
 
-1. La variable du parc est déclarée en type structuré explicite, jamais en `any`.
-2. Les adresses sont calculées depuis le CIDR de base et l'index de chaque serveur,
-   par fonction HCL, jamais recopiées.
-3. Une ressource gérée du provider `local` écrit l'inventaire attendu par Ansible,
-   groupes et variables d'hôte compris, sérialisé par fonction et non par concaténation.
-4. Un output expose le même inventaire sous forme structurée.
-5. Chaque valeur du fichier généré est identique à celle du state, y compris un
-   attribut calculé impossible à écrire de tête.
-6. Juste après l'apply, un nouveau plan annonce aucun changement.
-7. Le fichier supprimé à la main, le plan suivant annonce sa recréation ; une valeur
-   du parc modifiée, il annonce sa mise à jour.
-8. Après le `destroy`, le fichier d'inventaire a disparu du disque.
+1. Une VM nommée `vitrine` tourne, créée par `terraform apply`, et répond en SSH avec la clé du lab.
+2. Le state contient un groupe d'inventaire `pages` et un hôte `vitrine` qui appartient à ce groupe.
+3. L'hôte déclare l'adresse de la VM (celle que cloud-init lui pose, jamais recopiée), l'utilisateur `operateur`, le chemin **absolu** de la clé privée et les options SSH qui évitent la vérification de l'empreinte.
+4. Le plugin d'inventaire `cloud.terraform.terraform_provider`, configuré dans `inventory.yml`, liste la VM dans le groupe `pages`.
+5. Un playbook `playbook.yml`, qui cible le groupe `pages`, se joue sans échec sur la VM.
+6. Après le playbook, un service systemd nommé `vitrine-page` tourne sur la VM et démarre au boot.
+7. Ce service sert, sur le port 8080, une page qui contient le nom de l'hôte tel que l'inventaire le nomme.
+8. Un second passage du playbook ne change rien.
+9. Après `terraform destroy`, le state est vide, libvirt ne connaît plus la VM et l'inventaire ne liste plus l'hôte.
 
-## Comment on le prouve
+## Le cœur du sujet
 
-Tout se lit dans l'état structuré et dans l'artefact produit, jamais dans le `.tf` :
+Terraform et Ansible ne se parlent que par le state. Ce qui compte, c'est ce que chaque outil sait de l'autre.
 
-- `terraform output -json` rend l'inventaire sous forme d'objet, comparé valeur par
-  valeur au fichier généré puis désérialisé : tout écart signe une saisie manuelle.
-- `terraform show -json` expose les attributs calculés des serveurs simulés ; ceux que
-  porte le fichier doivent être ceux du state, ce qui interdit la valeur inventée.
-- `terraform state list` contient la ressource qui produit l'inventaire, là où un
-  provisioner ne laisserait aucune adresse à lister.
-- `terraform plan -detailed-exitcode` sort en 0 juste après l'apply, en 2 après
-  suppression du fichier, en 2 après modification du parc : un provisioner resterait
-  en 0 dans les deux cas.
-- Après `terraform destroy`, le fichier n'est plus sur le disque et le state est vide.
+| | Terraform | Ansible |
+| --- | --- | --- |
+| Il connaît | la VM, son adresse, son disque | les hôtes de l'inventaire et leurs variables |
+| Il ignore | ce que fait le playbook | comment la VM a été créée |
+| Le lien | `ansible_host` dans le state | le plugin qui lit ce state |
 
-## 🎯 Challenge : produire un inventaire Ansible depuis le state
+Deux pièges décident du résultat. Une adresse recopiée à la main dans l'hôte est juste aujourd'hui et fausse le jour où la variable change. Un chemin de clé relatif fonctionne depuis le répertoire de Terraform et échoue dès qu'Ansible est lancé d'ailleurs.
 
-### Point de départ
-
-`challenge/work` contient une configuration incomplète. **Aucun cloud, aucun
-hyperviseur** : le parc est simulé par des ressources dont certains attributs ne
-sont connus **qu'après création**, comme une adresse allouée par un
-ordonnanceur.
-
-C'est délibéré : une valeur devinable ne prouverait rien.
-
-### ✅ Objectif
-
-1. **Le type du parc**, en structure explicite. Jamais `any`.
-2. **Les adresses**, calculées depuis le CIDR de base et l'index de chaque
-   serveur, **par une fonction HCL**.
-3. **La ressource** du provider `local` qui écrit `inventaire.json`, sérialisé
-   **par une fonction**.
-4. **L'output**, qui expose l'inventaire sous forme **structurée**.
-
-### 🧭 Quatre choix qui séparent un pont fiable d'un pont qui tient debout
-
-**Un type explicite refuse au plan.** `map(object({ role = string, index =
-number }))` rejette une entrée sans `index` **avant tout appel de provider**.
-Avec `any`, la même faute passe le plan et casse plus loin, sur un message qui
-ne nomme ni la variable ni l'entrée fautive.
-
-**Une adresse se calcule.** `cidrhost(var.cidr_de_base, serveur.index)` suit le
-réseau. Recopiée à la main, elle est juste aujourd'hui et fausse au premier
-changement, **sans que rien ne le signale**.
-
-**`jsonencode` plutôt qu'une concaténation.** Une chaîne construite à la main
-produit du JSON *presque* valide : une virgule en trop, un guillemet oublié dans
-un nom, et Ansible rend une erreur de parsing qui ne dit pas où.
-
-**Un fichier géré disparaît avec le parc.** Un inventaire qui survit à la
-destruction pointe vers des machines qui n'existent plus. Ansible s'y
-connectera, échouera, et le message parlera de réseau.
-
-### 🔍 Validation
+## La validation
 
 ```bash
 dsoxlab check first-infra-ansible
 ```
 
-Sept tests. Les adresses ne sont pas comparées à une liste écrite dans le test :
-elles sont **recalculées** depuis le CIDR, deux calculs indépendants valant
-mieux qu'une constante. Et le fichier doit porter les identifiants **tirés à la
-création** : les adresses se devinent, ceux-là non.
+Le test crée la VM, attend qu'elle réponde, puis lit l'état structuré (`terraform show -json`), l'inventaire (`ansible-inventory --list`) et la VM elle-même (service, page). Il rejoue le playbook pour vérifier qu'il ne change plus rien, puis détruit la VM. Comptez environ une minute.
+
+Prérequis : libvirt joignable en `qemu:///system`, le pool et le réseau `default`, l'image cloud `/var/tmp/dsoxlab-images/noble-server-cloudimg-amd64.img`, ansible-core 2.20 et la collection `cloud.terraform` 4.0.0. Le cours du lab donne les commandes.
