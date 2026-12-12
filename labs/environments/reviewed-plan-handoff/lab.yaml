@@ -1,0 +1,37 @@
+id: environments-reviewed-plan-handoff
+title: Hand a reviewed plan over to an authorised apply
+description: Bind a saved plan to its commit, its lock file and its environment,
+  then make the apply step refuse a substituted plan, another commit, another
+  environment or a contribution branch, without leaking a sensitive value.
+  Professional objectives 3c (workflow in automation) and 1c (apply a saved plan).
+section: environments
+level: l2
+difficulty: intermediate
+lab_type: lab
+estimated_time: 45m
+skills:
+- terraform
+- environnements
+- ci-cd
+- automation
+distros:
+- debian13
+doc_url: https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/environnements/acheminer-plan-revu-jusqu-a-apply/#mettre-en-pratique
+certification_tags:
+- tf-professional
+runtime:
+  type: shell
+  workdir: challenge/work
+  fixtures:
+  - depot/.gitignore
+  - depot/envs/recette/main.tf
+  - depot/envs/production/main.tf
+  - depot/chaine/preparer
+  - depot/chaine/appliquer
+  - cours/depot/.gitignore
+  - cours/depot/envs/alpha/main.tf
+  - cours/depot/envs/beta/main.tf
+validation:
+  functional: true
+  security: true
+  persistence_after_reboot: false

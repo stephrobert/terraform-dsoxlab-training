@@ -1,0 +1,54 @@
+id: environments-upgrade-compatibility
+title: Upgrade Terraform, a provider and a module step by step
+description: Upgrade one version cycle at a time, the provider then the module,
+  on a test root before promoting it, with a state snapshot before each change,
+  and make the previous Terraform binary refuse the configuration. Professional
+  objectives 3a (version constraints) and 5b (provider upgrades).
+section: environments
+level: l2
+difficulty: intermediate
+lab_type: lab
+estimated_time: 50m
+skills:
+- terraform
+- environnements
+- versions
+- modules
+- vault
+distros:
+- debian13
+doc_url: https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/environnements/monter-versions-par-etapes/#mettre-en-pratique
+certification_tags:
+- tf-professional
+runtime:
+  type: shell
+  workdir: challenge/work
+  fixtures:
+  - dev/versions.tf
+  - dev/providers.tf
+  - dev/main.tf
+  - preprod/versions.tf
+  - preprod/providers.tf
+  - preprod/main.tf
+  - cours/qualif/versions.tf
+  - cours/qualif/providers.tf
+  - cours/qualif/main.tf
+  - cours/prod/versions.tf
+  - cours/prod/providers.tf
+  - cours/prod/main.tf
+  services:
+  - name: vault
+    image: hashicorp/vault:1.21
+    ports:
+    - "8200:8200"
+    run_args:
+    - --cap-add=IPC_LOCK
+    env:
+      VAULT_DEV_ROOT_TOKEN_ID: root
+    ready_tcp: 8200
+    ready_exec: vault status -address=http://127.0.0.1:8200
+    ready_timeout: 60
+validation:
+  functional: true
+  security: false
+  persistence_after_reboot: false
