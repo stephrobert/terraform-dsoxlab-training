@@ -1,0 +1,8 @@
+id: environments-upgrade-compatibility
+title: Monter Terraform, un provider et un module par étapes
+description: Vous montez un cycle de version à la fois, le provider puis le
+  module, sur une racine témoin avant de promouvoir, avec une photo du state
+  avant chaque changement, et vous faites refuser la configuration par l'ancien
+  binaire Terraform. Objectifs Professional 3a (contraintes de version) et 5b
+  (mise à jour des providers).
+doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/environnements/monter-versions-par-etapes/#mettre-en-pratique

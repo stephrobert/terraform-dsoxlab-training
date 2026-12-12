@@ -1,0 +1,175 @@
+---
+# Lab « reprendre un apply partiellement échoué » : joué par `dsoxlab run` sur
+# localhost, APRÈS le démarrage du Vault de développement (`runtime.services`)
+# et la copie des fixtures.
+#
+# Ce playbook :
+#   1. exige Terraform 1.17.x et efface ce qu'une partie précédente a laissé ;
+#   2. crée À LA MAIN le montage `rh` d'une autre équipe, avec un secret ;
+#   3. crée À LA MAIN le montage `journal` : l'équipe d'exploitation l'a posé
+#      avant Terraform, et c'est le bon ;
+#   4. enregistre un plan (`plan-avant.tfplan`), puis lance l'apply, qui crée
+#      `commandes` et sa configuration et s'arrête sur `journal` ;
+#   5. retient pour le correcteur, dans `lab_state_dir`, les accessors, le
+#      lineage et le serial du state après l'échec, et le secret de `rh`.
+
+- name: Préparer le lab « reprendre un apply partiellement échoué »
+  hosts: localhost
+  gather_facts: false
+  vars:
+    vault: http://127.0.0.1:8200
+    entetes:
+      X-Vault-Token: root
+    donnees_rh:
+      paie_jour: "28"
+      contact: rh-astreinte
+  tasks:
+    - name: Lire la version de Terraform du poste
+      ansible.builtin.command: terraform version -json
+      register: terraform_du_poste
+      changed_when: false
+      failed_when: false
+
+    - name: Exiger Terraform 1.17.x, la version que ce lab épingle
+      vars:
+        trouvee: "{{ (terraform_du_poste.stdout | from_json).terraform_version if terraform_du_poste.rc == 0 else '' }}"
+      ansible.builtin.assert:
+        that:
+          - trouvee | length > 0
+          - trouvee is version('1.17.0', '>=')
+          - trouvee is version('1.18.0', '<')
+        fail_msg: >-
+          Ce lab exige Terraform 1.17.x, trouvé : {{ trouvee or 'aucun terraform dans le PATH' }}.
+          Installez Terraform 1.17 puis relancez dsoxlab run.
+          / This lab requires Terraform 1.17.x, found: {{ trouvee or 'no terraform in PATH' }}.
+          Install Terraform 1.17, then run dsoxlab run again.
+        quiet: true
+
+    - name: Retirer les montages d'une partie précédente
+      ansible.builtin.uri:
+        url: "{{ vault }}/v1/sys/mounts/{{ item }}"
+        method: DELETE
+        headers: "{{ entetes }}"
+        status_code: [204]
+      loop: [commandes, journal, rh]
+
+    - name: Retirer la politique d'une partie précédente
+      ansible.builtin.uri:
+        url: "{{ vault }}/v1/sys/policies/acl/commandes-ecriture"
+        method: DELETE
+        headers: "{{ entetes }}"
+        status_code: [204]
+
+    - name: Retirer le state et le plan d'une partie précédente
+      ansible.builtin.file:
+        path: "{{ lab_workdir }}/{{ item }}"
+        state: absent
+      loop:
+        - terraform.tfstate
+        - terraform.tfstate.backup
+        - plan-avant.tfplan
+        - .terraform.tfstate.lock.info
+
+    # ── Ce qui existe avant Terraform ──────────────────────────────────────
+    - name: Créer à la main le montage de l'équipe RH
+      ansible.builtin.uri:
+        url: "{{ vault }}/v1/sys/mounts/rh"
+        method: POST
+        headers: "{{ entetes }}"
+        body_format: json
+        body:
+          type: kv
+          options:
+            version: "2"
+        status_code: [204]
+
+    - name: Ranger le secret de l'équipe RH
+      ansible.builtin.uri:
+        url: "{{ vault }}/v1/rh/data/paie"
+        method: POST
+        headers: "{{ entetes }}"
+        body_format: json
+        body:
+          data: "{{ donnees_rh }}"
+        status_code: [200]
+
+    - name: Créer à la main le montage du journal, posé par l'exploitation
+      ansible.builtin.uri:
+        url: "{{ vault }}/v1/sys/mounts/journal"
+        method: POST
+        headers: "{{ entetes }}"
+        body_format: json
+        body:
+          type: kv
+          options:
+            version: "2"
+        status_code: [204]
+
+    # ── Le déploiement qui s'arrête en cours de route ──────────────────────
+    - name: Initialiser la configuration
+      ansible.builtin.command: terraform init -input=false -no-color
+      args:
+        chdir: "{{ lab_workdir }}"
+      changed_when: true
+
+    - name: Enregistrer le plan avant le déploiement
+      ansible.builtin.command: terraform plan -input=false -no-color -out=plan-avant.tfplan
+      args:
+        chdir: "{{ lab_workdir }}"
+      changed_when: true
+
+    - name: Lancer le déploiement, qui s'arrête sur le journal
+      ansible.builtin.command: terraform apply -auto-approve -input=false -no-color
+      args:
+        chdir: "{{ lab_workdir }}"
+      register: deploiement
+      changed_when: true
+      failed_when: >-
+        deploiement.rc != 1
+        or 'path is already in use at journal/' not in deploiement.stderr
+
+    # ── La mémoire du correcteur ───────────────────────────────────────────
+    - name: Lire les montages
+      ansible.builtin.uri:
+        url: "{{ vault }}/v1/sys/mounts"
+        headers: "{{ entetes }}"
+        return_content: true
+      register: montages
+
+    - name: Lire le state après l'échec
+      ansible.builtin.slurp:
+        src: "{{ lab_workdir }}/terraform.tfstate"
+      register: state_apres
+
+    - name: Vérifier que l'échec a laissé un state partiel
+      vars:
+        etat: "{{ state_apres.content | b64decode | from_json }}"
+        adresses: "{{ etat.resources | map(attribute='type') | list }}"
+      ansible.builtin.assert:
+        that:
+          - "'vault_mount' in adresses"
+          - "'vault_kv_secret_v2' in adresses"
+          - "'vault_policy' not in adresses"
+        fail_msg: "Le state après l'échec n'a pas la forme attendue : {{ adresses }}"
+        quiet: true
+
+    - name: Retenir le terrain pour le correcteur
+      vars:
+        etat: "{{ state_apres.content | b64decode | from_json }}"
+      ansible.builtin.copy:
+        dest: "{{ lab_state_dir }}/lab.json"
+        content: >-
+          {{ {'accessor_commandes': montages.json['commandes/']['accessor'],
+              'accessor_journal': montages.json['journal/']['accessor'],
+              'accessor_rh': montages.json['rh/']['accessor'],
+              'donnees_rh': donnees_rh,
+              'lineage': etat.lineage,
+              'serial': etat.serial} | to_nice_json }}
+        mode: "0600"
+
+    - name: Décrire le point de départ
+      ansible.builtin.debug:
+        msg: >-
+          Le déploiement du service des commandes s'est arrêté en cours de route.
+          Le dossier de travail garde son state, et le plan enregistré avant le
+          déploiement.

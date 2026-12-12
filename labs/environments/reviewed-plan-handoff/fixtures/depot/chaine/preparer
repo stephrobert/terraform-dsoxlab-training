@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Étape « préparer » de la chaîne : planifie un environnement et range dans
+# artefacts/<environnement>/ ce que la revue lira, puis ce que l'étape
+# « appliquer » recevra.
+#
+# Usage, depuis la racine du dépôt : chaine/preparer <environnement>
+set -eu
+
+env=$1
+sortie=artefacts/$env
+
+mkdir -p "$sortie" journaux
+
+cd "envs/$env"
+terraform init -input=false -no-color > "../../journaux/preparer-$env.log"
+terraform plan -input=false -no-color -var-file="../../../secrets/$env.tfvars" -out="../../$sortie/plan.tfplan" >> "../../journaux/preparer-$env.log"
+
+# Ce que la revue lira.
+terraform show -json "../../$sortie/plan.tfplan" > "../../$sortie/revue.json"
+cd ../..

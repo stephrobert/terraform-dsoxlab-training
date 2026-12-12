@@ -1,0 +1,263 @@
+---
+# Lab « acheminer un plan relu jusqu'à un apply autorisé » : joué par
+# `dsoxlab run` sur localhost, après la copie des fixtures.
+#
+# Ce playbook :
+#   1. exige Terraform 1.17.x et efface ce qu'une partie précédente a laissé ;
+#   2. écrit hors des dépôts les fausses valeurs sensibles (`secrets/`), des
+#      valeurs d'exemple qui jouent le rôle d'un secret injecté par la CI ;
+#   3. fait de `depot/` (challenge) et de `cours/depot/` (cours) deux dépôts
+#      Git, applique leurs racines dans leur version de départ, puis committe
+#      sur `main` le changement à livrer ;
+#   4. ajoute à chaque dépôt une branche de contribution, non autorisée ;
+#   5. garde pour le correcteur, dans `lab_state_dir`, les states et les
+#      fichiers déployés de départ du challenge, et sa valeur témoin.
+
+- name: Préparer le lab « acheminer un plan relu jusqu'à un apply autorisé »
+  hosts: localhost
+  gather_facts: false
+  vars:
+    git: >-
+      git -c user.name=dsoxlab -c user.email=dsoxlab@example.invalid
+      -c commit.gpgsign=false -c tag.gpgsign=false -c core.hooksPath=/dev/null
+      -c init.defaultBranch=main
+    depots:
+      - chemin: "{{ lab_workdir }}/depot"
+        secrets: "{{ lab_workdir }}/secrets"
+        racines:
+          - nom: recette
+            temoin: EXEMPLE-recette-4c1e
+            variable: cle_api
+          - nom: production
+            temoin: EXEMPLE-production-9b27
+            variable: cle_api
+        avant: 'default = "1.4.0"'
+        apres: 'default = "1.5.0"'
+        message: Version 1.5.0 du service
+        branche: contribution
+        branche_racine: production
+        branche_apres: 'default = "2.0.0-rc1"'
+        branche_message: Essai de la 2.0.0
+      - chemin: "{{ lab_workdir }}/cours/depot"
+        secrets: "{{ lab_workdir }}/cours/secrets"
+        racines:
+          - nom: alpha
+            temoin: EXEMPLE-cours-alpha-51d0
+            variable: jeton_demo
+          - nom: beta
+            temoin: EXEMPLE-cours-beta-a7e2
+            variable: jeton_demo
+        avant: 'default = "bonjour"'
+        apres: 'default = "bonjour v2"'
+        message: Nouveau message d'accueil
+        branche: essai
+        branche_racine: alpha
+        branche_apres: 'default = "message de la branche essai"'
+        branche_message: Essai d'un autre message
+  tasks:
+    - name: Lire la version de Terraform du poste
+      ansible.builtin.command: terraform version -json
+      register: terraform_du_poste
+      changed_when: false
+      failed_when: false
+
+    - name: Exiger Terraform 1.17.x, la version que ce lab épingle
+      vars:
+        trouvee: "{{ (terraform_du_poste.stdout | from_json).terraform_version if terraform_du_poste.rc == 0 else '' }}"
+      ansible.builtin.assert:
+        that:
+          - trouvee | length > 0
+          - trouvee is version('1.17.0', '>=')
+          - trouvee is version('1.18.0', '<')
+        fail_msg: >-
+          Ce lab exige Terraform 1.17.x, trouvé : {{ trouvee or 'aucun terraform dans le PATH' }}.
+          Installez Terraform 1.17 puis relancez dsoxlab run.
+          / This lab requires Terraform 1.17.x, found: {{ trouvee or 'no terraform in PATH' }}.
+          Install Terraform 1.17, then run dsoxlab run again.
+        quiet: true
+
+    # ── Ménage d'une partie précédente ─────────────────────────────────────
+    - name: Retirer ce qu'une partie précédente a laissé
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ lab_workdir }}/depot/.git"
+        - "{{ lab_workdir }}/depot/artefacts"
+        - "{{ lab_workdir }}/depot/journaux"
+        - "{{ lab_workdir }}/cours/depot/.git"
+        - "{{ lab_workdir }}/cours/depot/artefacts"
+        - "{{ lab_workdir }}/deploiement"
+        - "{{ lab_workdir }}/cours/deploiement"
+        - "{{ lab_workdir }}/secrets"
+        - "{{ lab_workdir }}/cours/secrets"
+        - "{{ lab_state_dir }}/origine"
+
+    - name: Retirer states, plans et répertoires .terraform d'une partie précédente
+      ansible.builtin.shell:
+        cmd: >-
+          find {{ lab_workdir }}/depot/envs {{ lab_workdir }}/cours/depot/envs
+          \( -name '.terraform' -o -name '*.tfstate' -o -name '*.tfstate.backup'
+          -o -name '*.tfplan' -o -name '.terraform.lock.hcl'
+          -o -name '.terraform.tfstate.lock.info' -o -name '*.manifeste'
+          -o -name '*.commit' -o -name 'revue*' \) -prune -exec rm -rf {} +
+      changed_when: true
+
+    # ── Les fausses valeurs sensibles, hors des dépôts ────────────────────
+    - name: Créer les dossiers de secrets
+      ansible.builtin.file:
+        path: "{{ item.secrets }}"
+        state: directory
+        mode: "0700"
+      loop: "{{ depots }}"
+      loop_control:
+        label: "{{ item.secrets }}"
+
+    - name: Écrire les valeurs d'exemple, qui jouent le rôle d'un secret
+      ansible.builtin.copy:
+        dest: "{{ item.0.secrets }}/{{ item.1.nom }}.tfvars"
+        content: |
+          # Valeur d'EXEMPLE, fausse, posée par le lab : elle joue le rôle d'un
+          # secret injecté par la CI. Elle ne doit apparaître dans aucun
+          # journal ni dans aucun artefact lisible.
+          {{ item.1.variable }} = "{{ item.1.temoin }}"
+        mode: "0600"
+      loop: "{{ depots | subelements('racines') }}"
+      loop_control:
+        label: "{{ item.1.nom }}"
+
+    - name: Rendre les étapes de la chaîne exécutables
+      ansible.builtin.file:
+        path: "{{ lab_workdir }}/depot/chaine/{{ item }}"
+        mode: "0755"
+      loop: [preparer, appliquer]
+
+    # ── Les racines, appliquées dans leur version de départ ───────────────
+    - name: Initialiser chaque racine
+      ansible.builtin.command: terraform init -input=false -no-color
+      args:
+        chdir: "{{ item.0.chemin }}/envs/{{ item.1.nom }}"
+      loop: "{{ depots | subelements('racines') }}"
+      loop_control:
+        label: "{{ item.1.nom }}"
+      changed_when: true
+
+    - name: Appliquer chaque racine dans sa version de départ
+      ansible.builtin.command: >-
+        terraform apply -auto-approve -input=false -no-color
+        -var-file={{ item.0.secrets }}/{{ item.1.nom }}.tfvars
+      args:
+        chdir: "{{ item.0.chemin }}/envs/{{ item.1.nom }}"
+      loop: "{{ depots | subelements('racines') }}"
+      loop_control:
+        label: "{{ item.1.nom }}"
+      changed_when: true
+
+    # ── Les dépôts Git : la version de départ, puis le changement à livrer ─
+    - name: Committer la version de départ, lock files compris
+      ansible.builtin.shell:
+        cmd: >-
+          {{ git }} init -q &&
+          {{ git }} add . &&
+          {{ git }} commit -q -m "Version de départ"
+        chdir: "{{ item.chemin }}"
+      loop: "{{ depots }}"
+      loop_control:
+        label: "{{ item.chemin }}"
+      changed_when: true
+
+    - name: Préparer le changement à livrer
+      ansible.builtin.replace:
+        path: "{{ item.0.chemin }}/envs/{{ item.1.nom }}/main.tf"
+        regexp: "{{ item.0.avant | regex_escape }}"
+        replace: "{{ item.0.apres }}"
+      loop: "{{ depots | subelements('racines') }}"
+      loop_control:
+        label: "{{ item.1.nom }}"
+
+    - name: Donner à chaque dépôt une identité locale, pour committer pendant le lab
+      ansible.builtin.shell:
+        cmd: >-
+          git config user.name "Apprenant du lab" &&
+          git config user.email apprenant@example.invalid
+        chdir: "{{ item.chemin }}"
+      loop: "{{ depots }}"
+      loop_control:
+        label: "{{ item.chemin }}"
+      changed_when: true
+
+    - name: Committer le changement à livrer sur main
+      ansible.builtin.shell:
+        cmd: "{{ git }} commit -q -a -m \"{{ item.message }}\""
+        chdir: "{{ item.chemin }}"
+      loop: "{{ depots }}"
+      loop_control:
+        label: "{{ item.chemin }}"
+      changed_when: true
+
+    - name: Ouvrir la branche de contribution
+      ansible.builtin.shell:
+        cmd: "{{ git }} switch -q -c {{ item.branche }}"
+        chdir: "{{ item.chemin }}"
+      loop: "{{ depots }}"
+      loop_control:
+        label: "{{ item.branche }}"
+      changed_when: true
+
+    - name: Écrire le changement de la contribution
+      ansible.builtin.replace:
+        path: "{{ item.chemin }}/envs/{{ item.branche_racine }}/main.tf"
+        regexp: "{{ item.apres | regex_escape }}"
+        replace: "{{ item.branche_apres }}"
+      loop: "{{ depots }}"
+      loop_control:
+        label: "{{ item.branche }}"
+
+    - name: Committer la contribution, puis revenir sur main
+      ansible.builtin.shell:
+        cmd: >-
+          {{ git }} commit -q -a -m "{{ item.branche_message }}" &&
+          {{ git }} switch -q main
+        chdir: "{{ item.chemin }}"
+      loop: "{{ depots }}"
+      loop_control:
+        label: "{{ item.branche }}"
+      changed_when: true
+
+    # ── La mémoire du correcteur ───────────────────────────────────────────
+    - name: Créer le dossier des states de départ
+      ansible.builtin.file:
+        path: "{{ lab_state_dir }}/origine/{{ item }}"
+        state: directory
+        mode: "0700"
+      loop: [recette, production]
+
+    - name: Garder le state de départ de chaque racine du challenge
+      ansible.builtin.copy:
+        src: "{{ lab_workdir }}/depot/envs/{{ item }}/terraform.tfstate"
+        dest: "{{ lab_state_dir }}/origine/{{ item }}/terraform.tfstate"
+        mode: "0600"
+      loop: [recette, production]
+
+    - name: Garder le fichier déployé de départ de chaque racine du challenge
+      ansible.builtin.copy:
+        src: "{{ lab_workdir }}/deploiement/{{ item }}/service.conf"
+        dest: "{{ lab_state_dir }}/origine/{{ item }}/service.conf"
+        mode: "0600"
+      loop: [recette, production]
+
+    - name: Retenir le terrain pour le correcteur
+      ansible.builtin.copy:
+        dest: "{{ lab_state_dir }}/lab.json"
+        content: >-
+          {{ {'temoin': depots[0].racines[1].temoin,
+              'version_depart': '1.4.0',
+              'version_livree': '1.5.0'} | to_nice_json }}
+        mode: "0600"
+
+    - name: Décrire le point de départ
+      ansible.builtin.debug:
+        msg: >-
+          depot/ est sur main, où la version 1.5.0 du service attend d'être
+          livrée ; recette et production tournent encore en 1.4.0. La branche
+          contribution porte un essai non relu.
