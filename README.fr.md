@@ -228,7 +228,7 @@ est générée à partir des vrais `lab.yaml` : lancez
 | `state-backup-restore-state` | Restaurer un state amputé : choisir la bonne sauvegarde, prouver que rien n'a été recréé | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/state/sauvegarder-restaurer-state/) |
 | `state-diagnose-state` | Diagnostiquer une dérive et adopter une orpheline, sans perdre sa valeur | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/state/diagnostiquer-state/) |
 | `state-import-moved-drift` | Adopter une infrastructure et la refactorer sans la recréer | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell + vault | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/state/importer-et-refactorer-sans-recreer/) |
-| `state-partial-apply-recovery` | Reprendre un apply partiellement échoué | l2 | TF-PROFESSIONAL | shell + vault | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/state/reprendre-apply-partiellement-echoue/) |
+| `state-partial-apply-recovery` | Reprendre un apply partiellement échoué | l2 | TF-PROFESSIONAL | shell + vault | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/state/reprendre-apply-partiellement-echoue/#mettre-en-pratique) |
 | `tf-challenge-reprendre-un-state-sans-rien-recreer` | Reprendre un state sans rien recréer | l2 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/reprendre-un-state-sans-rien-recreer/) |
 
 ### Terraform Modules
@@ -255,6 +255,7 @@ est générée à partir des vrais `lab.yaml` : lancez
 | `environments-workspace` | Un seul répertoire, trois états qui ne se voient pas | l3 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/environnements/workspace/) |
 | `environments-when-to-use-workspaces` | Workspaces ou configurations separees, et ce que coute la decoupe | l3 | TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/environnements/quand-utiliser-workspaces/) |
 | `environments-monorepo-vs-repo-per-stack` | Decouper un monorepo en deux stacks qui se parlent | l3 | TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/environnements/monorepo-vs-repo-par-stack/) |
+| `environments-upgrade-compatibility` | Monter Terraform, un provider et un module par étapes | l2 | TF-PROFESSIONAL | shell + vault | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/environnements/monter-versions-par-etapes/#mettre-en-pratique) |
 | `tf-challenge-separer-dev-et-prod` | Séparer dev et prod | l2 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/separer-dev-et-prod/) |
 | `environments-terraform-in-automation` | Exécuter Terraform en automation (CI/CD) | l3 | TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/environnements/terraform-en-automation/) |
 
@@ -309,7 +310,7 @@ est générée à partir des vrais `lab.yaml` : lancez
 | `level-exams-operate-state` | Épreuve de niveau B : reprendre l'exploitation d'une plateforme | l3 | - | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/epreuves/reprendre-l-exploitation-d-une-plateforme/) |
 | `level-exams-modularize` | Épreuve de niveau C : faire d'un copier-coller un module versionné | l3 | - | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/modulariser-et-publier-un-module/) |
 
-_102 labs, table générée par `scripts/gen_catalog.py`._
+_103 labs, table générée par `scripts/gen_catalog.py`._
 <!-- LABS:END -->
 
 ## Contribuer et licence

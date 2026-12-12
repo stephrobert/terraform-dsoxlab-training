@@ -1,0 +1,445 @@
+---
+# Lab « monter Terraform, un provider et un module par étapes » : joué par
+# `dsoxlab run` sur localhost, APRÈS le démarrage du Vault de développement
+# (`runtime.services`) et la copie des fixtures.
+#
+# Ce playbook :
+#   1. exige Terraform 1.17.x et efface ce qu'une partie précédente a laissé ;
+#   2. construit deux dépôts Git locaux de modules, chacun avec deux tags dont
+#      le second change l'interface : `depots/coffre.git` pour le challenge,
+#      `cours/montage.git` pour le cours ;
+#   3. pose l'ancien binaire Terraform 1.16.7 dans `ancien/terraform`, depuis
+#      l'archive officielle vérifiée par son SHA256SUMS ;
+#   4. applique les quatre racines (`dev`, `preprod`, `cours/qualif`,
+#      `cours/prod`) avec hashicorp/vault 5.9.0, hashicorp/random 3.8.1 dans le
+#      lock file et le module au tag v1.0.0 ;
+#   5. retient pour le correcteur, dans `lab_state_dir`, l'accessor du montage
+#      et du jeton, le lineage et le serial de chaque state du challenge, et
+#      les versions de son lock file.
+
+- name: Préparer le lab « monter Terraform, un provider et un module par étapes »
+  hosts: localhost
+  gather_facts: false
+  vars:
+    vault: http://127.0.0.1:8200
+    entetes:
+      X-Vault-Token: root
+    ancien_version: 1.16.7
+    racines_challenge: [dev, preprod]
+    racines: [dev, preprod, cours/qualif, cours/prod]
+    montages: [facturation-dev, facturation-preprod, cours-qualif, cours-prod]
+    git_sans_config:
+      - git
+      - -c
+      - user.name=dsoxlab
+      - -c
+      - user.email=dsoxlab@example.invalid
+      - -c
+      - commit.gpgsign=false
+      - -c
+      - tag.gpgsign=false
+      - -c
+      - core.hooksPath=/dev/null
+      - -c
+      - init.defaultBranch=main
+    modules:
+      - nom: coffre
+        depot: "{{ lab_workdir }}/depots/coffre.git"
+        v1: |
+          variable "nom" {
+            type = string
+          }
+
+          resource "vault_mount" "this" {
+            path        = var.nom
+            type        = "kv-v2"
+            description = "Secrets de ${var.nom}"
+          }
+
+          resource "vault_policy" "lecture" {
+            name   = "${var.nom}-lecture"
+            policy = <<-EOT
+              path "${vault_mount.this.path}/data/*" {
+                capabilities = ["read"]
+              }
+            EOT
+          }
+
+          output "politique" {
+            value = vault_policy.lecture.name
+          }
+        v2: |
+          variable "nom" {
+            type = string
+          }
+
+          variable "equipe" {
+            type        = string
+            description = "Équipe propriétaire, affichée dans la description du montage."
+          }
+
+          resource "vault_mount" "this" {
+            path        = var.nom
+            type        = "kv-v2"
+            description = "Secrets de l'équipe ${var.equipe}"
+          }
+
+          resource "vault_policy" "lecture" {
+            name   = "${var.nom}-lecture"
+            policy = <<-EOT
+              path "${vault_mount.this.path}/data/*" {
+                capabilities = ["read"]
+              }
+            EOT
+          }
+
+          output "politique_lecture" {
+            value = vault_policy.lecture.name
+          }
+      - nom: montage
+        depot: "{{ lab_workdir }}/cours/montage.git"
+        v1: |
+          variable "nom" {
+            type = string
+          }
+
+          resource "vault_mount" "this" {
+            path = var.nom
+            type = "kv-v2"
+          }
+
+          resource "vault_policy" "lecture" {
+            name   = "${var.nom}-lecture"
+            policy = <<-EOT
+              path "${vault_mount.this.path}/data/*" {
+                capabilities = ["read"]
+              }
+            EOT
+          }
+
+          output "politique" {
+            value = vault_policy.lecture.name
+          }
+        v2: |
+          variable "chemin" {
+            type = string
+          }
+
+          resource "vault_mount" "this" {
+            path = var.chemin
+            type = "kv-v2"
+          }
+
+          resource "vault_policy" "lecture" {
+            name   = "${var.chemin}-lecture"
+            policy = <<-EOT
+              path "${vault_mount.this.path}/data/*" {
+                capabilities = ["read"]
+              }
+            EOT
+          }
+
+          output "politique" {
+            value = vault_policy.lecture.name
+          }
+    versions_module: |
+      terraform {
+        required_providers {
+          vault = {
+            source = "hashicorp/vault"
+          }
+        }
+      }
+    verrou_initial: |
+      # Posé par la préparation le temps du premier init : il fixe random à
+      # 3.8.1 dans le lock file. Retiré aussitôt après.
+      terraform {
+        required_providers {
+          random = {
+            source  = "hashicorp/random"
+            version = "3.8.1"
+          }
+        }
+      }
+  tasks:
+    - name: Lire la version de Terraform du poste
+      ansible.builtin.command: terraform version -json
+      register: terraform_du_poste
+      changed_when: false
+      failed_when: false
+
+    - name: Exiger Terraform 1.17.x, la version que ce lab épingle
+      vars:
+        trouvee: "{{ (terraform_du_poste.stdout | from_json).terraform_version if terraform_du_poste.rc == 0 else '' }}"
+      ansible.builtin.assert:
+        that:
+          - trouvee | length > 0
+          - trouvee is version('1.17.0', '>=')
+          - trouvee is version('1.18.0', '<')
+        fail_msg: >-
+          Ce lab exige Terraform 1.17.x, trouvé : {{ trouvee or 'aucun terraform dans le PATH' }}.
+          Installez Terraform 1.17 puis relancez dsoxlab run.
+          / This lab requires Terraform 1.17.x, found: {{ trouvee or 'no terraform in PATH' }}.
+          Install Terraform 1.17, then run dsoxlab run again.
+        quiet: true
+
+    # ── Ménage d'une partie précédente ─────────────────────────────────────
+    - name: Retirer les montages d'une partie précédente
+      ansible.builtin.uri:
+        url: "{{ vault }}/v1/sys/mounts/{{ item }}"
+        method: DELETE
+        headers: "{{ entetes }}"
+        status_code: [204]
+      loop: "{{ montages }}"
+
+    - name: Retirer les politiques d'une partie précédente
+      ansible.builtin.uri:
+        url: "{{ vault }}/v1/sys/policies/acl/{{ item }}-lecture"
+        method: DELETE
+        headers: "{{ entetes }}"
+        status_code: [204]
+      loop: "{{ montages }}"
+
+    - name: Retirer states, lock files et répertoires .terraform d'une partie précédente
+      ansible.builtin.file:
+        path: "{{ lab_workdir }}/{{ item.0 }}/{{ item.1 }}"
+        state: absent
+      loop: "{{ racines | product(['terraform.tfstate', 'terraform.tfstate.backup', '.terraform', '.terraform.lock.hcl', '.terraform.tfstate.lock.info', 'photos', 'verrou_override.tf']) | list }}"
+
+    - name: Retirer dépôts, ancien binaire et sources de modules d'une partie précédente
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ lab_workdir }}/depots"
+        - "{{ lab_workdir }}/cours/montage.git"
+        - "{{ lab_workdir }}/ancien"
+        - "{{ lab_state_dir }}/sources"
+
+    # ── Les dépôts Git des modules, deux tags chacun ──────────────────────
+    - name: Créer le répertoire de travail de chaque module
+      ansible.builtin.file:
+        path: "{{ lab_state_dir }}/sources/{{ item.nom }}"
+        state: directory
+        mode: "0755"
+      loop: "{{ modules }}"
+      loop_control:
+        label: "{{ item.nom }}"
+
+    - name: Initialiser le dépôt de chaque module
+      ansible.builtin.command:
+        argv: "{{ git_sans_config + ['init', '-q'] }}"
+        chdir: "{{ lab_state_dir }}/sources/{{ item.nom }}"
+      loop: "{{ modules }}"
+      loop_control:
+        label: "{{ item.nom }}"
+      changed_when: true
+
+    - name: Écrire la première version de chaque module
+      ansible.builtin.copy:
+        dest: "{{ lab_state_dir }}/sources/{{ item.nom }}/main.tf"
+        content: "{{ item.v1 }}"
+        mode: "0644"
+      loop: "{{ modules }}"
+      loop_control:
+        label: "{{ item.nom }}"
+
+    - name: Écrire les contraintes de provider de chaque module
+      ansible.builtin.copy:
+        dest: "{{ lab_state_dir }}/sources/{{ item.nom }}/versions.tf"
+        content: "{{ versions_module }}"
+        mode: "0644"
+      loop: "{{ modules }}"
+      loop_control:
+        label: "{{ item.nom }}"
+
+    - name: Committer et taguer v1.0.0
+      ansible.builtin.shell:
+        cmd: >-
+          {{ git_sans_config | join(' ') }} add . &&
+          {{ git_sans_config | join(' ') }} commit -q -m "v1.0.0" &&
+          {{ git_sans_config | join(' ') }} tag v1.0.0
+        chdir: "{{ lab_state_dir }}/sources/{{ item.nom }}"
+      loop: "{{ modules }}"
+      loop_control:
+        label: "{{ item.nom }}"
+      changed_when: true
+
+    - name: Écrire la seconde version de chaque module, qui change l'interface
+      ansible.builtin.copy:
+        dest: "{{ lab_state_dir }}/sources/{{ item.nom }}/main.tf"
+        content: "{{ item.v2 }}"
+        mode: "0644"
+      loop: "{{ modules }}"
+      loop_control:
+        label: "{{ item.nom }}"
+
+    - name: Committer et taguer v2.0.0
+      ansible.builtin.shell:
+        cmd: >-
+          {{ git_sans_config | join(' ') }} commit -q -a -m "v2.0.0" &&
+          {{ git_sans_config | join(' ') }} tag v2.0.0
+        chdir: "{{ lab_state_dir }}/sources/{{ item.nom }}"
+      loop: "{{ modules }}"
+      loop_control:
+        label: "{{ item.nom }}"
+      changed_when: true
+
+    - name: Créer le répertoire des dépôts du challenge
+      ansible.builtin.file:
+        path: "{{ lab_workdir }}/depots"
+        state: directory
+        mode: "0755"
+
+    - name: Publier chaque module dans un dépôt nu
+      ansible.builtin.command:
+        argv: "{{ git_sans_config + ['clone', '-q', '--bare', lab_state_dir + '/sources/' + item.nom, item.depot] }}"
+      loop: "{{ modules }}"
+      loop_control:
+        label: "{{ item.nom }}"
+      changed_when: true
+
+    - name: Pointer chaque racine sur le dépôt de ce poste
+      ansible.builtin.replace:
+        path: "{{ lab_workdir }}/{{ item }}/main.tf"
+        regexp: "__DEPOT__"
+        replace: "{{ lab_workdir ~ '/depots' if item in racines_challenge else lab_workdir ~ '/cours' }}"
+      loop: "{{ racines }}"
+
+    # ── L'ancien binaire, vérifié par l'empreinte officielle ──────────────
+    - name: Lire l'architecture du poste
+      ansible.builtin.command: uname -m
+      register: uname
+      changed_when: false
+
+    - name: Télécharger Terraform {{ ancien_version }}, vérifié par son SHA256SUMS
+      vars:
+        arch: "{{ {'x86_64': 'amd64', 'aarch64': 'arm64', 'arm64': 'arm64'}[uname.stdout] }}"
+        base: "https://releases.hashicorp.com/terraform/{{ ancien_version }}"
+      ansible.builtin.get_url:
+        url: "{{ base }}/terraform_{{ ancien_version }}_linux_{{ arch }}.zip"
+        dest: "{{ lab_state_dir }}/terraform_{{ ancien_version }}_linux_{{ arch }}.zip"
+        checksum: "sha256:{{ base }}/terraform_{{ ancien_version }}_SHA256SUMS"
+        mode: "0644"
+      register: archive
+
+    - name: Créer le répertoire de l'ancien binaire
+      ansible.builtin.file:
+        path: "{{ lab_workdir }}/ancien"
+        state: directory
+        mode: "0755"
+
+    - name: Extraire l'ancien binaire
+      ansible.builtin.command:
+        argv: [python3, -m, zipfile, -e, "{{ archive.dest }}", "{{ lab_workdir }}/ancien"]
+      changed_when: true
+
+    - name: Rendre l'ancien binaire exécutable
+      ansible.builtin.file:
+        path: "{{ lab_workdir }}/ancien/{{ item }}"
+        mode: "0755"
+      loop: [terraform]
+
+    - name: Retirer ce que l'archive porte en plus du binaire
+      ansible.builtin.file:
+        path: "{{ lab_workdir }}/ancien/LICENSE.txt"
+        state: absent
+
+    # ── Les quatre racines, appliquées avec les anciennes versions ────────
+    - name: Fixer random à 3.8.1 le temps du premier init
+      ansible.builtin.copy:
+        dest: "{{ lab_workdir }}/{{ item }}/verrou_override.tf"
+        content: "{{ verrou_initial }}"
+        mode: "0644"
+      loop: "{{ racines }}"
+
+    - name: Initialiser chaque racine
+      ansible.builtin.command: terraform init -input=false -no-color
+      args:
+        chdir: "{{ lab_workdir }}/{{ item }}"
+      loop: "{{ racines }}"
+      changed_when: true
+
+    - name: Appliquer chaque racine
+      ansible.builtin.command: terraform apply -auto-approve -input=false -no-color
+      args:
+        chdir: "{{ lab_workdir }}/{{ item }}"
+      loop: "{{ racines }}"
+      changed_when: true
+
+    - name: Retirer le fichier qui fixait random
+      ansible.builtin.file:
+        path: "{{ lab_workdir }}/{{ item }}/verrou_override.tf"
+        state: absent
+      loop: "{{ racines }}"
+
+    - name: Réinitialiser chaque racine sous sa contrainte normale
+      ansible.builtin.command: terraform init -input=false -no-color
+      args:
+        chdir: "{{ lab_workdir }}/{{ item }}"
+      loop: "{{ racines }}"
+      changed_when: true
+
+    # ── La mémoire du correcteur ───────────────────────────────────────────
+    - name: Lire les montages
+      ansible.builtin.uri:
+        url: "{{ vault }}/v1/sys/mounts"
+        headers: "{{ entetes }}"
+        return_content: true
+      register: lus
+
+    - name: Lire le state de chaque racine du challenge
+      ansible.builtin.slurp:
+        src: "{{ lab_workdir }}/{{ item }}/terraform.tfstate"
+      loop: "{{ racines_challenge }}"
+      register: states
+
+    - name: Lire le lock file de chaque racine du challenge
+      ansible.builtin.slurp:
+        src: "{{ lab_workdir }}/{{ item }}/.terraform.lock.hcl"
+      loop: "{{ racines_challenge }}"
+      register: verrous
+
+    - name: Vérifier le lock file de départ
+      vars:
+        texte: "{{ item.content | b64decode }}"
+      ansible.builtin.assert:
+        that:
+          - texte is search('hashicorp/vault" \{\s+version\s+= "5\.9\.0"')
+          - texte is search('hashicorp/random" \{\s+version\s+= "3\.8\.1"')
+        fail_msg: "Le lock file de {{ item.item }} n'a pas les versions de départ : {{ texte }}"
+        quiet: true
+      loop: "{{ verrous.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Retenir chaque racine du challenge
+      vars:
+        etat: "{{ item.content | b64decode | from_json }}"
+        jeton: "{{ etat.resources | selectattr('type', 'equalto', 'vault_token') | first }}"
+        entree:
+          accessor_montage: "{{ lus.json['facturation-' ~ item.item ~ '/'].accessor }}"
+          accessor_jeton: "{{ jeton.instances[0].attributes.id }}"
+          lineage: "{{ etat.lineage }}"
+          serial: "{{ etat.serial }}"
+      ansible.builtin.set_fact:
+        terrain_racines: "{{ terrain_racines | default({}) | combine({item.item: entree}) }}"
+      loop: "{{ states.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Retenir le terrain pour le correcteur
+      ansible.builtin.copy:
+        dest: "{{ lab_state_dir }}/lab.json"
+        content: >-
+          {{ {'racines': terrain_racines, 'vault': '5.9.0', 'random': '3.8.1',
+              'vault_cible': '5.10.0', 'tag_cible': 'v2.0.0',
+              'ancien': ancien_version} | to_nice_json }}
+        mode: "0600"
+
+    - name: Décrire le point de départ
+      ansible.builtin.debug:
+        msg: >-
+          dev et preprod sont appliquées avec hashicorp/vault 5.9.0, random 3.8.1
+          et le module coffre au tag v1.0.0. L'ancien binaire est dans
+          ancien/terraform.

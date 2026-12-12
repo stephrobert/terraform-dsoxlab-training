@@ -165,6 +165,7 @@ sections:
       - environments/workspace
       - environments/when-to-use-workspaces
       - environments/monorepo-vs-repo-per-stack
+      - environments/upgrade-compatibility
       - environments/tf-challenge-separer-dev-et-prod
       # AJOUT (gap Pro obj 3c) : exécuter le workflow Terraform en CI/CD.
       - environments/terraform-in-automation
