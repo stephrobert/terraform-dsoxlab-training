@@ -1,0 +1,44 @@
+id: state-partial-apply-recovery
+title: Recover from a partially failed apply
+description: After an apply that failed halfway, read the exit code, the state
+  and the real objects together, then finish the change with a new reviewed plan,
+  without recreating what succeeded and without emptying the state. Professional
+  objectives 1c (apply) and 1e (state and import).
+section: state
+level: l2
+difficulty: intermediate
+lab_type: lab
+estimated_time: 45m
+skills:
+- terraform
+- state
+- import
+- vault
+distros:
+- debian13
+doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/state/reprendre-apply-partiellement-echoue/
+certification_tags:
+- tf-professional
+runtime:
+  type: shell
+  workdir: challenge/work
+  fixtures:
+  - versions.tf
+  - providers.tf
+  - main.tf
+  services:
+  - name: vault
+    image: hashicorp/vault:1.21
+    ports:
+    - "8200:8200"
+    run_args:
+    - --cap-add=IPC_LOCK
+    env:
+      VAULT_DEV_ROOT_TOKEN_ID: root
+    ready_tcp: 8200
+    ready_exec: vault status -address=http://127.0.0.1:8200
+    ready_timeout: 60
+validation:
+  functional: true
+  security: false
+  persistence_after_reboot: false

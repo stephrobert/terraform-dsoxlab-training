@@ -1,0 +1,6 @@
+id: state-partial-apply-recovery
+title: Reprendre un apply partiellement échoué
+description: Après un apply arrêté en cours de route, vous lisez ensemble le code
+  de sortie, le state et les objets réels, puis vous terminez le changement par
+  un nouveau plan relu, sans recréer ce qui a réussi et sans vider le state.
+  Objectifs Professional 1c (apply) et 1e (state et import).

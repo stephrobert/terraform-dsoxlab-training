@@ -136,6 +136,7 @@ sections:
       - state/backup-restore-state
       - state/diagnose-state
       - state/import-moved-drift
+      - state/partial-apply-recovery
       - state/tf-challenge-reprendre-un-state-sans-rien-recreer
 
   # ─────────────────────────────────────────────────────────────────────────
