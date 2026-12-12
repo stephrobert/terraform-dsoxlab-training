@@ -93,6 +93,10 @@ resource "vault_policy" "catalogue_ecriture" {
 }
 ```
 
+`type = "kv-v2"` is a shortcut: Vault records the mount with `"type":"kv"`
+and `"options":{"version":"2"}`, which the `curl` answer of step 1 shows. Both
+forms designate the same secrets engine.
+
 Initialize:
 
 ```bash

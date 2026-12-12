@@ -94,6 +94,10 @@ resource "vault_policy" "catalogue_ecriture" {
 }
 ```
 
+`type = "kv-v2"` est un raccourci : Vault enregistre le montage avec
+`"type":"kv"` et `"options":{"version":"2"}`, ce que montre la réponse de
+`curl` à l'étape 1. Les deux écritures désignent le même moteur de secrets.
+
 Initialisez :
 
 ```bash

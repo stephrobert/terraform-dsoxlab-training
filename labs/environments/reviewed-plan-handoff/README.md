@@ -343,13 +343,26 @@ git switch main
 
 Each protection answers a different question. None answers all three.
 
-**The state lock: two writes at the same time?** Prepare a plan, then run two
-applies together. `&` runs the first command in the background, the second
-starts right away:
+**The state lock: two writes at the same time?** Prepare a plan:
 
 ```bash
 terraform plan -var-file=../../../secrets/alpha.tfvars -var message=double -out=alpha.tfplan
-terraform apply alpha.tfplan & terraform apply alpha.tfplan
+```
+
+Open a second terminal on your computer, and move to the same directory,
+`challenge/work/cours/depot/envs/alpha`. In the **first** terminal, run an
+apply without a saved plan, which stops to ask for confirmation. Do not answer
+yet:
+
+```bash
+terraform apply -var-file=../../../secrets/alpha.tfvars -var message=autre
+```
+
+While it waits, it holds the state lock. In the **second** terminal, apply the
+saved plan:
+
+```bash
+terraform apply alpha.tfplan
 ```
 
 Excerpt:
@@ -360,31 +373,25 @@ Error: Error acquiring the state lock
 Error message: resource temporarily unavailable
 ```
 
-```text
-Apply complete! Resources: 1 added, 0 changed, 1 destroyed.
-```
-
-One writes, the other is refused. Depending on the order of arrival, the
-second may also fail on `Saved plan is stale`, if it starts after the first
-one ends. Either way, the plan is applied only once.
-
-**Job exclusion: two steps on the same environment?** A CI queues the jobs of
-an environment, so that only one runs. `flock` does the same on a computer:
-`-n` refuses instead of waiting if the lock is taken. Hold it for 30 seconds
-in the background, then try a second step:
-
-```bash
-flock -n ../../verrou-alpha sleep 30 &
-flock -n ../../verrou-alpha terraform plan -var-file=../../../secrets/alpha.tfvars
-echo $?
-```
+Refused: another command holds the state. In the first terminal, answer `no`:
 
 ```text
-1
+Apply cancelled.
 ```
 
-The second step does not even start: Terraform is not run. The state lock
-only comes into play once Terraform runs, and only to write.
+Run `terraform apply alpha.tfplan` again in the second terminal: this time, it
+applies. The lock prevents two writes at the same time, and nothing more.
+
+**Job exclusion: two steps on the same environment?** This setting does not
+live on the computer, but in the forge that runs the jobs. GitHub Actions calls
+it `concurrency`, GitLab CI `resource_group`: jobs of the same environment run
+one after the other, and the second one only starts when the first one ends.
+Question: how is it different from the state lock?
+
+**Answer:** the lock only comes into play once Terraform runs, and only to
+write: two jobs can each prepare a plan on the same state, and the second
+apply will fail on `Saved plan is stale`. Exclusion prevents the second job
+from starting before the first one ends.
 
 **Approval: did someone say yes to this very plan?** The reviewer writes down
 the checksum of the plan they approve, and the apply step requires that note.

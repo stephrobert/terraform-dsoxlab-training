@@ -125,9 +125,15 @@
             type = string
           }
 
+          variable "proprietaire" {
+            type        = string
+            description = "Équipe propriétaire, affichée dans la description du montage."
+          }
+
           resource "vault_mount" "this" {
-            path = var.chemin
-            type = "kv-v2"
+            path        = var.chemin
+            type        = "kv-v2"
+            description = "Montage de ${var.proprietaire}"
           }
 
           resource "vault_policy" "lecture" {
@@ -139,7 +145,7 @@
             EOT
           }
 
-          output "politique" {
+          output "nom_politique" {
             value = vault_policy.lecture.name
           }
     versions_module: |

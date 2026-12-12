@@ -345,13 +345,26 @@ git switch main
 
 Chaque protection répond à une question différente. Aucune ne répond aux trois.
 
-**Le verrou du state : deux écritures en même temps ?** Préparez un plan, puis
-lancez deux applys ensemble. `&` lance la première commande en arrière-plan,
-la seconde part aussitôt :
+**Le verrou du state : deux écritures en même temps ?** Préparez un plan :
 
 ```bash
 terraform plan -var-file=../../../secrets/alpha.tfvars -var message=double -out=alpha.tfplan
-terraform apply alpha.tfplan & terraform apply alpha.tfplan
+```
+
+Ouvrez un second terminal sur votre poste, et placez-vous dans le même dossier,
+`challenge/work/cours/depot/envs/alpha`. Dans le **premier** terminal, lancez
+un apply sans plan enregistré, qui s'arrête pour demander confirmation.
+Ne répondez pas encore :
+
+```bash
+terraform apply -var-file=../../../secrets/alpha.tfvars -var message=autre
+```
+
+Pendant qu'il attend, il tient le verrou du state. Dans le **second**
+terminal, appliquez le plan enregistré :
+
+```bash
+terraform apply alpha.tfplan
 ```
 
 Extrait :
@@ -362,32 +375,26 @@ Error: Error acquiring the state lock
 Error message: resource temporarily unavailable
 ```
 
-```text
-Apply complete! Resources: 1 added, 0 changed, 1 destroyed.
-```
-
-L'un écrit, l'autre est refusé. Selon l'ordre d'arrivée, le second peut aussi
-échouer sur `Saved plan is stale`, s'il démarre après la fin du premier. Dans
-les deux cas, le plan ne s'applique qu'une fois.
-
-**L'exclusion des jobs : deux étapes sur le même environnement ?** Une CI
-range les jobs d'un environnement dans une file, pour qu'un seul tourne. `flock`
-fait la même chose sur un poste : `-n` refuse au lieu d'attendre si le verrou
-est pris. Occupez-le 30 secondes en arrière-plan, puis tentez une seconde
-étape :
-
-```bash
-flock -n ../../verrou-alpha sleep 30 &
-flock -n ../../verrou-alpha terraform plan -var-file=../../../secrets/alpha.tfvars
-echo $?
-```
+Refusé : une autre commande tient le state. Dans le premier terminal, répondez
+`no` :
 
 ```text
-1
+Apply cancelled.
 ```
 
-La seconde étape ne démarre même pas : Terraform n'est pas lancé. Le verrou du
-state, lui, ne joue qu'une fois Terraform lancé, et seulement pour écrire.
+Relancez `terraform apply alpha.tfplan` dans le second terminal : cette fois,
+il s'applique. Le verrou empêche deux écritures en même temps, et rien de plus.
+
+**L'exclusion des jobs : deux étapes sur le même environnement ?** Ce réglage
+ne vit pas sur le poste, mais dans la forge qui lance les jobs. GitHub Actions
+l'appelle `concurrency`, GitLab CI `resource_group` : les jobs d'un même
+environnement passent l'un après l'autre, et le second ne démarre qu'à la fin
+du premier. Question : en quoi est-ce différent du verrou du state ?
+
+**Réponse :** le verrou ne joue qu'une fois Terraform lancé, et seulement pour
+écrire : deux jobs peuvent préparer chacun un plan sur le même state, et le
+second apply échouera sur `Saved plan is stale`. L'exclusion empêche le second
+job de démarrer avant la fin du premier.
 
 **L'approbation : quelqu'un a-t-il dit oui à ce plan-là ?** Le relecteur note
 l'empreinte du plan qu'il approuve, et l'étape d'apply exige cette note.

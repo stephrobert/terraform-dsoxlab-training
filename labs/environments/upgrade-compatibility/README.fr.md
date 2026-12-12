@@ -165,7 +165,8 @@ provider "registry.terraform.io/hashicorp/vault" {
 
 Les deux. `-upgrade` reprend **tous** les providers et prend pour chacun la
 version la plus récente que sa contrainte accepte. `~> 3.8` accepte 3.9.1 :
-random est monté alors que vous ne le visiez pas. Deux changements à la fois,
+random est monté alors que vous ne le visiez pas. La version obtenue dépend du
+jour de l'essai : c'est la plus récente publiée ce jour-là. Deux changements à la fois,
 c'est deux causes possibles au premier problème.
 
 À vous : faites revenir random à 3.8.1 en ne changeant que `versions.tf`, puis
@@ -322,19 +323,60 @@ Extrait :
    type = string
  }
 
++variable "proprietaire" {
++  type        = string
++  description = "Équipe propriétaire, affichée dans la description du montage."
++}
++
  resource "vault_mount" "this" {
 -  path = var.nom
-+  path = var.chemin
+-  type = "kv-v2"
++  path        = var.chemin
++  type        = "kv-v2"
++  description = "Montage de ${var.proprietaire}"
+ }
 ```
 
-À vous : corrigez l'appel du module dans `main.tf`, relancez `terraform init`,
+```text
+-output "politique" {
++output "nom_politique" {
+   value = vault_policy.lecture.name
+ }
+```
+
+Question : quels changements de l'appel ce tag impose-t-il ?
+
+**Réponse :** trois. L'argument `nom` devient `chemin`. Un argument obligatoire
+apparaît, `proprietaire`, sans valeur par défaut. La sortie `politique` devient
+`nom_politique`, et `main.tf` la lit pour le jeton.
+
+À vous : dans l'appel du module, remplacez `nom` par `chemin`, avec la même
+valeur, et ajoutez `proprietaire = "equipe-cours"`. Relancez `terraform init`,
 puis vérifiez dans `.terraform/modules/modules.json` le tag installé.
 
-**Réponse :** l'argument `nom` devient `chemin`, avec la même valeur,
-`"cours-qualif"`. `init` se termine sans erreur, et `modules.json` porte
-`?ref=v2.0.0`.
+**Réponse :** `init` se termine sans erreur, et `modules.json` porte
+`?ref=v2.0.0`. Lancez maintenant un plan :
 
-Prédisez : le montage va-t-il être recréé ?
+```bash
+terraform plan
+```
+
+```text
+Error: Unsupported attribute
+
+  on main.tf line 13, in resource "vault_token" "lecture":
+  13:   policies     = [module.montage.politique]
+    ├────────────────
+    │ module.montage is object with 1 attribute "nom_politique"
+
+This object does not have an attribute named "politique".
+```
+
+`init` ne lit que l'appel du module. Le plan, lui, lit aussi ce qui utilise ses
+sorties. À vous : corrigez la référence à la sortie dans `main.tf`.
+
+**Réponse :** `module.montage.nom_politique`. Prédisez ensuite : le plan va-t-il
+recréer le montage ?
 
 ```bash
 terraform plan
@@ -342,13 +384,34 @@ terraform plan
 
 **Réponse :**
 
+Extrait :
+
 ```text
-No changes. Your infrastructure matches the configuration.
+  # module.montage.vault_mount.this will be updated in-place
+  ~ resource "vault_mount" "this" {
+      + description                  = "Montage de equipe-cours"
+        id                           = "cours-qualif"
+
+Plan: 0 to add, 1 to change, 0 to destroy.
 ```
 
-Non. Le chemin du montage est le même, seul le nom de la variable a changé.
-Un tag qui change l'interface n'impose pas de recréer les objets, à condition
-de passer les mêmes valeurs.
+Non : une mise à jour en place. Le chemin du montage est le même, seule sa
+description change, et Vault sait la changer sans recréer le montage.
+Appliquez, en répondant `yes`, puis relisez le montage :
+
+```bash
+terraform apply
+terraform state show module.montage.vault_mount.this
+```
+
+Extrait :
+
+```text
+Apply complete! Resources: 0 added, 1 changed, 0 destroyed.
+```
+
+L'`accessor` est celui que vous avez noté à l'étape 2 : le montage n'a pas été
+recréé.
 
 ## 📚 5. Photographier avant de muter
 
@@ -405,8 +468,10 @@ Extrait :
 À vous : montez le module de `prod` au tag `v2.0.0`, comme à l'étape 4. Relisez
 le plan, puis appliquez, et comparez le début du state avec la photo.
 
-**Réponse :** dans `main.tf`, `?ref=v2.0.0` et `chemin = "cours-prod"`, puis
-`terraform init`, `terraform plan`, qui ne propose rien, et `terraform apply`.
+**Réponse :** dans `main.tf`, `?ref=v2.0.0`, `chemin = "cours-prod"`,
+`proprietaire = "equipe-cours"` et `module.montage.nom_politique`, puis
+`terraform init`, `terraform plan`, qui modifie la description en place, et
+`terraform apply`.
 
 ```bash
 head -5 terraform.tfstate
@@ -414,7 +479,7 @@ head -5 terraform.tfstate
 
 ```text
   "terraform_version": "1.17.3",
-  "serial": 6,
+  "serial": 7,
   "lineage": "72d5286d-290e-13de-7e40-87b7fe331342",
 ```
 
@@ -453,7 +518,7 @@ Extrait :
 
 ```text
   "terraform_version": "1.16.7",
-  "serial": 6,
+  "serial": 7,
   "lineage": "72d5286d-290e-13de-7e40-87b7fe331342",
 ```
 
@@ -474,13 +539,14 @@ l'ancien binaire :
 echo $?
 ```
 
-**Réponse :** par exemple `"~> 1.17.0"`, qui accepte toute version 1.17.
+**Réponse :** par exemple `">= 1.17.0"`, qui accepte 1.17.3 et toute version plus
+récente.
 
 ```text
 Error: Unsupported Terraform Core version
 
   on versions.tf line 2, in terraform:
-   2:   required_version = "~> 1.17.0"
+   2:   required_version = ">= 1.17.0"
 
 This configuration does not support Terraform version 1.16.7. To proceed,
 either choose another supported Terraform version or update this version
