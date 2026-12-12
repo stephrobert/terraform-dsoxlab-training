@@ -1,7 +1,7 @@
 {
-  "genere_le": "2026-12-09 08:39:06",
+  "genere_le": "2026-12-12 19:05:23",
   "terraform": "Terraform v1.17.3",
-  "dsoxlab": "dsoxlab 0.11.7",
+  "dsoxlab": "dsoxlab 0.13.2",
   "labs": {
     "aws-backend-s3-remote-state": {
       "id": "aws-backend-s3-remote-state",
@@ -219,6 +219,18 @@
       "pourquoi": "",
       "horodatage": "2026-12-07T17:40:31+01:00"
     },
+    "environments-reviewed-plan-handoff": {
+      "id": "environments-reviewed-plan-handoff",
+      "chemin": "environments/reviewed-plan-handoff",
+      "verdict": "VALIDE",
+      "score_avant": 0,
+      "score_apres": 100,
+      "tests": "7/7",
+      "duree_s": 29.0,
+      "traces": [],
+      "pourquoi": "",
+      "horodatage": "2026-12-12T19:04:10+01:00"
+    },
     "environments-separate-environments": {
       "id": "environments-separate-environments",
       "chemin": "environments/separate-environments",
@@ -242,6 +254,18 @@
       "traces": [],
       "pourquoi": "",
       "horodatage": "2026-12-07T17:41:54+01:00"
+    },
+    "environments-upgrade-compatibility": {
+      "id": "environments-upgrade-compatibility",
+      "chemin": "environments/upgrade-compatibility",
+      "verdict": "VALIDE",
+      "score_avant": 0,
+      "score_apres": 100,
+      "tests": "14/14",
+      "duree_s": 48.1,
+      "traces": [],
+      "pourquoi": "",
+      "horodatage": "2026-12-12T19:05:23+01:00"
     },
     "environments-when-to-use-workspaces": {
       "id": "environments-when-to-use-workspaces",
@@ -746,6 +770,18 @@
       "traces": [],
       "pourquoi": "",
       "horodatage": "2026-12-07T18:00:41+01:00"
+    },
+    "state-partial-apply-recovery": {
+      "id": "state-partial-apply-recovery",
+      "chemin": "state/partial-apply-recovery",
+      "verdict": "VALIDE",
+      "score_avant": 0,
+      "score_apres": 100,
+      "tests": "6/6",
+      "duree_s": 14.8,
+      "traces": [],
+      "pourquoi": "",
+      "horodatage": "2026-12-12T19:04:34+01:00"
     },
     "state-removed-block": {
       "id": "state-removed-block",
