@@ -9,7 +9,7 @@ without recreating what succeeded and without touching the state by hand.
 The course works on the Vault mounts `catalogue`, `stock`, `promo` and
 `soldes`, in a separate directory. The challenge is about another deployment.
 
-Related page: [Recover from a partially failed apply](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/state/reprendre-apply-partiellement-echoue/).
+Related page: [Recover from a partially failed apply](https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/state/reprendre-apply-partiellement-echoue/).
 
 ## 🔧 Before you start
 

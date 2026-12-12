@@ -16,7 +16,7 @@ skills:
 - vault
 distros:
 - debian13
-doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/state/reprendre-apply-partiellement-echoue/
+doc_url: https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/state/reprendre-apply-partiellement-echoue/#mettre-en-pratique
 certification_tags:
 - tf-professional
 runtime:
