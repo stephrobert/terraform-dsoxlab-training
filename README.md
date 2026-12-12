@@ -224,7 +224,7 @@ to refresh it.
 | `state-backup-restore-state` | Restore an amputated state: pick the right backup, prove nothing was recreated | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/state/sauvegarder-restaurer-state/) |
 | `state-diagnose-state` | Diagnose a drift and adopt an orphan resource, without losing its value | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/state/diagnostiquer-state/) |
 | `state-import-moved-drift` | Adopt an infrastructure and refactor it without recreating it | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell + vault | [guide](https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/state/importer-et-refactorer-sans-recreer/) |
-| `state-partial-apply-recovery` | Recover from a partially failed apply | l2 | TF-PROFESSIONAL | shell + vault | [guide](https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/state/reprendre-apply-partiellement-echoue/#mettre-en-pratique) |
+| `state-partial-apply-recovery` | Recover from a partially failed apply | l2 | TF-PROFESSIONAL | shell + vault | [guide](https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/state/reprendre-apply-partiellement-echoue/#put-it-into-practice) |
 | `tf-challenge-reprendre-un-state-sans-rien-recreer` | Take over a state without recreating anything | l2 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/challenges/take-over-a-state-without-recreating-anything/) |
 
 ### Terraform Modules
@@ -251,10 +251,10 @@ to refresh it.
 | `environments-workspace` | One directory, three states that never see each other | l3 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/environnements/workspace/) |
 | `environments-when-to-use-workspaces` | Workspaces or separate configurations, and what the split costs | l3 | TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/environnements/quand-utiliser-workspaces/) |
 | `environments-monorepo-vs-repo-per-stack` | Split a monorepo into two stacks that talk to each other | l3 | TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/environnements/monorepo-vs-repo-par-stack/) |
-| `environments-upgrade-compatibility` | Upgrade Terraform, a provider and a module step by step | l2 | TF-PROFESSIONAL | shell + vault | [guide](https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/environnements/monter-versions-par-etapes/#mettre-en-pratique) |
+| `environments-upgrade-compatibility` | Upgrade Terraform, a provider and a module step by step | l2 | TF-PROFESSIONAL | shell + vault | [guide](https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/environnements/monter-versions-par-etapes/#put-it-into-practice) |
 | `tf-challenge-separer-dev-et-prod` | Separate dev and prod | l2 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/challenges/separate-dev-and-prod/) |
 | `environments-terraform-in-automation` | Run Terraform in automation (CI/CD) | l3 | TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/environnements/terraform-en-automation/) |
-| `environments-reviewed-plan-handoff` | Hand a reviewed plan over to an authorised apply | l2 | TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/environnements/acheminer-plan-revu-jusqu-a-apply/#mettre-en-pratique) |
+| `environments-reviewed-plan-handoff` | Hand a reviewed plan over to an authorised apply | l2 | TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/environnements/acheminer-plan-revu-jusqu-a-apply/#put-it-into-practice) |
 
 ### Terraform on AWS (via Floci)
 

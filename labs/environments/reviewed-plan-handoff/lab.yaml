@@ -16,7 +16,7 @@ skills:
 - automation
 distros:
 - debian13
-doc_url: https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/environnements/acheminer-plan-revu-jusqu-a-apply/#mettre-en-pratique
+doc_url: https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/environnements/acheminer-plan-revu-jusqu-a-apply/#put-it-into-practice
 certification_tags:
 - tf-professional
 runtime:

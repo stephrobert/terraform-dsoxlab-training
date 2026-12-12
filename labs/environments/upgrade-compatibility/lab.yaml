@@ -17,7 +17,7 @@ skills:
 - vault
 distros:
 - debian13
-doc_url: https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/environnements/monter-versions-par-etapes/#mettre-en-pratique
+doc_url: https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terraform/environnements/monter-versions-par-etapes/#put-it-into-practice
 certification_tags:
 - tf-professional
 runtime:
