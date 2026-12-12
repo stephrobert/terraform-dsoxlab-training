@@ -258,6 +258,7 @@ est générée à partir des vrais `lab.yaml` : lancez
 | `environments-upgrade-compatibility` | Monter Terraform, un provider et un module par étapes | l2 | TF-PROFESSIONAL | shell + vault | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/environnements/monter-versions-par-etapes/#mettre-en-pratique) |
 | `tf-challenge-separer-dev-et-prod` | Séparer dev et prod | l2 | TF-ASSOCIATE | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/separer-dev-et-prod/) |
 | `environments-terraform-in-automation` | Exécuter Terraform en automation (CI/CD) | l3 | TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/environnements/terraform-en-automation/) |
+| `environments-reviewed-plan-handoff` | Acheminer un plan relu jusqu'à un apply autorisé | l2 | TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/environnements/acheminer-plan-revu-jusqu-a-apply/#mettre-en-pratique) |
 
 ### Terraform on AWS (via Floci)
 
@@ -310,7 +311,7 @@ est générée à partir des vrais `lab.yaml` : lancez
 | `level-exams-operate-state` | Épreuve de niveau B : reprendre l'exploitation d'une plateforme | l3 | - | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/epreuves/reprendre-l-exploitation-d-une-plateforme/) |
 | `level-exams-modularize` | Épreuve de niveau C : faire d'un copier-coller un module versionné | l3 | - | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/modulariser-et-publier-un-module/) |
 
-_103 labs, table générée par `scripts/gen_catalog.py`._
+_104 labs, table générée par `scripts/gen_catalog.py`._
 <!-- LABS:END -->
 
 ## Contribuer et licence

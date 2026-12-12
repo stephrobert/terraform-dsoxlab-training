@@ -169,6 +169,7 @@ sections:
       - environments/tf-challenge-separer-dev-et-prod
       # AJOUT (gap Pro obj 3c) : exécuter le workflow Terraform en CI/CD.
       - environments/terraform-in-automation
+      - environments/reviewed-plan-handoff
 
   # ─────────────────────────────────────────────────────────────────────────
   # ORDRE CHALLENGÉ : `aws` REMONTE avant `hcp-terraform`. On maîtrise d'abord

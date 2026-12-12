@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Étape « appliquer » de la chaîne : applique ce que la revue a validé pour un
+# environnement.
+#
+# Usage, depuis la racine du dépôt : chaine/appliquer <environnement>
+set -eu
+
+env=$1
+sortie=artefacts/$env
+
+cd "envs/$env"
+terraform init -input=false -no-color > /dev/null
+terraform apply -auto-approve -input=false -no-color -var-file="../../../secrets/$env.tfvars"
