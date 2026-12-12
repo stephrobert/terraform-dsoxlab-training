@@ -1,103 +1,450 @@
-# Produire un inventaire Ansible depuis le state
+# Terraform appelle Ansible pour de vrai
 
-Terraform provisionne, Ansible configure, et l'inventaire est leur **seul point
-de contact**. Tout ce qui se perd entre les deux se perd là.
+Terraform crée la machine, Ansible la configure. Entre les deux, un seul point
+de contact : le state. Le provider `ansible/ansible` y inscrit l'hôte et son
+groupe, sans rien créer sur la machine. Côté Ansible, le plugin d'inventaire
+`cloud.terraform.terraform_provider` lit ce state et en tire l'inventaire. Le
+playbook part ensuite de cet inventaire.
 
-La question de ce lab n'est pas « comment écrire un fichier depuis Terraform »,
-elle est : **cet inventaire est-il encore vrai demain ?**
+Le cours crée une VM `relais` à l'adresse `192.168.122.236`, la range dans un
+groupe `ateliers` et y pose un fichier témoin. Le challenge vous demandera une
+autre VM, un autre groupe et un service.
 
-## Un provisioner produit un fichier juste une fois
+Page associée : [Provisionner avec Ansible depuis Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/premieres-infras/ansible/).
 
-La tentation est d'écrire l'inventaire avec un `local-exec` en fin d'apply. Cela
-marche le jour même, et la documentation officielle range pourtant ces
-provisioners au rang de **dernier recours**. Trois raisons, toutes vérifiables :
+## 🔧 Avant de commencer
 
-- Terraform **ne sait pas modéliser** leur comportement : rien de ce qu'ils font
-  n'entre dans le plan ;
-- ils ne laissent **aucune ressource** à inspecter dans le state ;
-- ils ne rejouent qu'à la **création** ou à la **destruction** de leur porteuse.
+Ce lab crée une vraie machine virtuelle sur votre poste. Il lui faut :
 
-Conséquence concrète : supprimez le fichier, le plan reste à zéro changement.
-Changez une adresse dans le parc, le plan reste à zéro changement. L'inventaire
-est juste le jour de l'apply, faux le lendemain, et **rien ne le signale**.
+- libvirt joignable en `qemu:///system`, avec le pool `default` et le réseau
+  `default` ;
+- l'image cloud Ubuntu 24.04 dans `/var/tmp/dsoxlab-images/` ;
+- ansible-core 2.20 et la collection `cloud.terraform` 4.0.0.
 
-Un inventaire doit être une **ressource gérée** :
+Vérifiez chaque point :
 
-```hcl
-resource "local_file" "inventaire" {
-  filename = "${path.module}/inventaire.json"
-  content  = jsonencode(local.inventaire)
-}
+```bash
+virsh -c qemu:///system net-list
+ls /var/tmp/dsoxlab-images/
+ansible --version
+ansible-galaxy collection list cloud.terraform
 ```
 
-Supprimez le fichier, le plan annonce sa recréation. Changez une valeur, il
-annonce sa mise à jour. Détruisez, il disparaît avec le parc.
+Si l'image manque, téléchargez-la :
 
-## Un type explicite refuse au plan
-
-```hcl
-variable "parc" {
-  type = map(object({
-    role  = string
-    index = number
-  }))
-}
+```bash
+mkdir -p /var/tmp/dsoxlab-images
+curl -fsSL -o /var/tmp/dsoxlab-images/noble-server-cloudimg-amd64.img https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img
 ```
 
-Une entrée sans `index` est rejetée **avant tout appel de provider**. Avec
-`any`, la même faute passe le plan et casse plus loin, sur un message qui ne
-nomme ni la variable ni l'entrée fautive.
+Si ansible-core ou la collection manquent, installez-les :
 
-C'est la différence entre une erreur qui dit quoi corriger et une erreur qui
-demande une enquête.
-
-## Une adresse se calcule, elle ne se recopie pas
-
-```hcl
-adresse = cidrhost(var.cidr_de_base, serveur.index)
+```bash
+pipx install ansible-core==2.20.1
+ansible-galaxy collection install cloud.terraform:==4.0.0
 ```
 
-`cidrhost` suit le réseau. Une adresse recopiée à la main est juste aujourd'hui
-et fausse au premier changement de plage, **sans que rien ne le signale** : le
-fichier est toujours du JSON valide, Ansible s'y connecte toujours, et il tombe
-sur une machine qui n'est pas celle qu'on croit.
+Restez en 2.20 : avec ansible-core 2.22, le plugin d'inventaire échoue sur
+`get_bin_path() got an unexpected keyword argument 'required'`.
 
-## `jsonencode` plutôt qu'une concaténation
-
-Une chaîne construite à la main produit du JSON *presque* valide. Une virgule en
-trop, un guillemet oublié dans un nom d'hôte, et Ansible rend une erreur de
-parsing qui ne dit pas où.
-
-`jsonencode` échappe ce qu'il faut, ferme ce qu'il ouvre, et rend un document
-valide quel que soit le contenu. La règle générale : **on ne sérialise pas un
-format à la main quand une fonction le fait**.
-
-## Un fichier géré disparaît avec le parc
-
-Un inventaire qui survit à la destruction pointe vers des machines qui
-n'existent plus. Ansible s'y connectera, échouera, et le message parlera de
-réseau : on cherchera une panne pendant que le vrai défaut est un fichier qui
-aurait dû être supprimé.
-
-C'est la moitié la moins spectaculaire du sujet, et c'est celle qui coûte le
-plus de temps le jour où elle tombe.
-
-## À vous de jouer
+Lancez ensuite le lab depuis votre poste, s'il ne l'est pas déjà dans l'espace
+de formation (TUI) :
 
 ```bash
 dsoxlab run first-infra-ansible
-dsoxlab check first-infra-ansible
-dsoxlab hint first-infra-ansible
 ```
 
-**Aucun cloud, aucun hyperviseur** : le parc est simulé par des ressources dont
-certains attributs ne sont connus qu'après création, comme une adresse allouée
-par un ordonnanceur. C'est délibéré, une valeur devinable ne prouverait rien.
+## 📚 1. Préparer un dossier de travail pour le cours
 
-Sept tests. Les adresses ne sont pas comparées à une liste écrite dans le test :
-elles sont **recalculées** depuis le CIDR, deux calculs indépendants valant
-mieux qu'une constante.
+Le cours travaille à part, pour ne pas toucher au challenge. Le dossier du lab
+contient les fichiers de départ : la VM y est déjà décrite. Copiez-les dans un
+dossier à vous :
 
-Sous-objectif d'examen visé : **2e**, avec appui sur **1e**.
+```bash
+mkdir ~/cours-relais
+cp versions.tf variables.tf cloud-init.cfg network-config.cfg main.tf ~/cours-relais/
+cd ~/cours-relais
+```
 
-Référence : [Terraform et Ansible](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/premieres-infras/ansible/)
+Ouvrez `main.tf` : il se termine par une ligne `???`, la place du challenge.
+Supprimez cette ligne et le commentaire qui la précède. Créez ensuite
+`terraform.tfvars`, qui donne à ce dossier ses propres valeurs :
+
+```text
+nom_de_la_vm = "relais"
+adresse_ip   = "192.168.122.236"
+cle_publique = "cle_relais.pub"
+cle_privee   = "cle_relais"
+```
+
+Générez enfin la paire de clés SSH du cours. `-t ed25519` choisit le type de
+clé, `-f` le nom du fichier, `-N ""` une phrase de passe vide, `-q` le silence :
+
+```bash
+ssh-keygen -t ed25519 -f cle_relais -N "" -q
+ls
+```
+
+```text
+cle_relais
+cle_relais.pub
+cloud-init.cfg
+main.tf
+network-config.cfg
+terraform.tfvars
+variables.tf
+versions.tf
+```
+
+## 📚 2. Les deux providers
+
+Lisez `versions.tf`. Il déclare deux providers : `dmacvicar/libvirt`, qui crée
+la VM, et `ansible/ansible`, qui écrit l'inventaire dans le state. Installez-les :
+
+```bash
+terraform init
+terraform providers
+```
+
+```text
+Providers required by configuration:
+.
+├── provider[registry.terraform.io/dmacvicar/libvirt] 0.9.9
+└── provider[registry.terraform.io/ansible/ansible] 1.5.2
+```
+
+Question : `versions.tf` épingle `version = "0.9.9"`, pas `~> 0.9`. Pourquoi ?
+
+**Réponse :**
+
+`~> 0.9` accepterait n'importe quelle 0.9.x, et une série dont le schéma change
+casserait `main.tf` sans prévenir. Une version exacte rend le lab rejouable à
+l'identique.
+
+## 📚 3. Créer la VM
+
+Prédisez : combien de ressources `terraform apply` va-t-il créer ?
+
+```bash
+terraform apply
+```
+
+Répondez `yes` à la question.
+
+**Réponse :**
+
+```text
+Plan: 3 to add, 0 to change, 0 to destroy.
+libvirt_cloudinit_disk.init: Creation complete after 0s [id=22c1f30a99ac50ed]
+libvirt_volume.disque: Creation complete after 0s [id=/srv/vm-labs/images/relais.qcow2]
+libvirt_domain.vm: Creation complete after 1s [name=relais]
+Apply complete! Resources: 3 added, 0 changed, 0 destroyed.
+```
+
+Trois : le disque de cloud-init, le disque de la VM, et la VM. Le chemin du
+disque dépend de la configuration de votre pool `default`.
+
+L'état `running` ne prouve pas que la machine a démarré. La preuve, c'est une
+connexion SSH avec la clé du cours : elle ne réussit que si le système a
+démarré et que cloud-init a posé la clé et l'adresse. Comptez une quinzaine de
+secondes après l'apply, puis :
+
+```bash
+ssh -i cle_relais -o StrictHostKeyChecking=no operateur@192.168.122.236 hostname
+```
+
+```text
+Warning: Permanently added '192.168.122.236' (ED25519) to the list of known hosts.
+relais
+```
+
+`-o StrictHostKeyChecking=no` accepte l'empreinte d'une VM qu'on recrée à chaque
+essai. Si la connexion est refusée, attendez quelques secondes et relancez.
+
+## 📚 4. Déclarer l'hôte et son groupe dans le state
+
+À la fin de `main.tf`, ajoutez ces deux ressources, en complétant les trous :
+
+```hcl
+resource "ansible_group" "ateliers" {
+  name = "________"
+}
+
+resource "ansible_host" "relais" {
+  name   = var.nom_de_la_vm
+  groups = [ansible_group.ateliers.____]
+  variables = {
+    ansible_host                 = var.__________
+    ansible_user                 = "operateur"
+    ansible_ssh_private_key_file = var.cle_privee
+    ansible_ssh_common_args      = "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+  }
+}
+```
+
+`ansible_host` est l'adresse où Ansible se connecte. Elle vient de la même
+variable que celle que cloud-init pose sur la VM : jamais recopiée à la main.
+
+**Réponse :**
+
+`ateliers`, `name` et `adresse_ip`. Appliquez :
+
+```bash
+terraform apply
+terraform state show ansible_host.relais
+```
+
+```text
+Plan: 2 to add, 0 to change, 0 to destroy.
+Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
+```
+
+```text
+resource "ansible_host" "relais" {
+    groups    = [
+        "ateliers",
+    ]
+    id        = "relais"
+    name      = "relais"
+    variables = {
+        ansible_host                 = "192.168.122.236"
+        ansible_ssh_common_args      = "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+        ansible_ssh_private_key_file = "cle_relais"
+        ansible_user                 = "operateur"
+    }
+}
+```
+
+Question : ces deux ressources ont-elles changé quelque chose sur la VM ?
+
+**Réponse :**
+
+Non. Elles n'existent que dans le state. C'est tout leur rôle : décrire la
+machine pour Ansible.
+
+## 📚 5. Lire l'inventaire depuis le state
+
+Créez `inventory.yml`, d'une seule ligne, qui désigne le plugin :
+
+```text
+plugin: cloud.terraform.terraform_provider
+```
+
+Prédisez ce que montre le graphe de l'inventaire :
+
+```bash
+ansible-inventory -i inventory.yml --graph
+```
+
+**Réponse :**
+
+```text
+[WARNING]: Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+[DEPRECATION WARNING]: The `required` parameter in `get_bin_path` API is deprecated. This feature will be removed from ansible-core version 2.21.
+@all:
+  |--@ungrouped:
+  |--@ateliers:
+  |  |--relais
+```
+
+Le groupe et l'hôte viennent du state. Les deux lignes d'avertissement
+reviennent à chaque commande Ansible de ce lab : la collection emploie une
+fonction qu'ansible-core annonce en fin de vie. Elles ne gênent rien, et la
+suite du cours ne les recopie plus.
+
+À vous : affichez les variables de l'hôte `relais`, avec l'option `--host`.
+
+**Réponse :**
+
+```bash
+ansible-inventory -i inventory.yml --host relais
+```
+
+```text
+{
+    "ansible_host": "192.168.122.236",
+    "ansible_ssh_common_args": "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
+    "ansible_ssh_private_key_file": "cle_relais",
+    "ansible_user": "operateur"
+}
+```
+
+## 📚 6. Le chemin de clé relatif, lancé d'ailleurs
+
+Le plugin lit le state du dossier courant. Pour lancer Ansible depuis un autre
+dossier, `inventory.yml` doit désigner le projet Terraform. Ajoutez-lui une
+seconde ligne, avec le chemin complet de `~/cours-relais` :
+
+```text
+project_path: /home/<vous>/cours-relais
+```
+
+Lancez maintenant Ansible depuis un sous-dossier. Le module `ping` vérifie
+qu'Ansible se connecte à l'hôte :
+
+```bash
+mkdir ailleurs
+cd ailleurs
+ansible -i ../inventory.yml ateliers -m ansible.builtin.ping
+```
+
+Prédisez : la connexion réussit-elle ?
+
+**Réponse :**
+
+```text
+no such identity: cle_relais: No such file or directory
+operateur@192.168.122.236: Permission denied (publickey).
+relais | UNREACHABLE! => {
+```
+
+Non. L'inventaire trouve bien `relais`, mais le chemin `cle_relais` est relatif :
+SSH le cherche dans le dossier courant, `ailleurs`, où la clé n'est pas.
+
+À vous : corrigez `main.tf` pour que le state porte le chemin absolu de la clé.
+La fonction Terraform `abspath()` transforme un chemin relatif en chemin
+absolu. Revenez dans `~/cours-relais` pour appliquer.
+
+**Réponse :**
+
+```text
+ansible_ssh_private_key_file = abspath(var.cle_privee)
+```
+
+```bash
+cd ~/cours-relais
+terraform apply
+cd ailleurs
+ansible -i ../inventory.yml ateliers -m ansible.builtin.ping
+```
+
+```text
+Plan: 0 to add, 1 to change, 0 to destroy.
+```
+
+```text
+relais | SUCCESS => {
+    "ansible_facts": {
+        "discovered_interpreter_python": "/usr/bin/python3.12"
+    },
+    "changed": false,
+    "ping": "pong"
+}
+```
+
+Le plan ne modifie que l'hôte Ansible, en place : la VM ne bouge pas. Revenez
+dans `~/cours-relais` avec `cd ..`.
+
+## 📚 7. Jouer le playbook
+
+Créez `playbook.yml`. Il cible le groupe `ateliers` et pose un fichier témoin
+sur la machine :
+
+```yaml
+- name: Preparer l'atelier
+  hosts: ateliers
+  become: true
+  tasks:
+    - name: Poser le fichier temoin
+      ansible.builtin.copy:
+        dest: /etc/atelier.txt
+        content: "atelier configure par Ansible\n"
+        mode: "0644"
+```
+
+`become: true` passe en root sur la VM, où `operateur` a le droit `sudo`.
+Jouez-le :
+
+```bash
+ansible-playbook -i inventory.yml playbook.yml
+```
+
+```text
+PLAY [Preparer l'atelier] ******************************************************
+
+TASK [Gathering Facts] *********************************************************
+ok: [relais]
+
+TASK [Poser le fichier temoin] *************************************************
+changed: [relais]
+
+PLAY RECAP *********************************************************************
+relais                     : ok=2    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+```
+
+Prédisez : que dira un second passage ?
+
+**Réponse :**
+
+`changed=0` : le fichier existe déjà avec ce contenu, et Ansible ne refait
+rien. Un playbook qui ne change plus rien au second passage est idempotent.
+Vérifiez sur la VM :
+
+```bash
+ssh -i cle_relais -o StrictHostKeyChecking=no operateur@192.168.122.236 cat /etc/atelier.txt
+```
+
+```text
+atelier configure par Ansible
+```
+
+## 📚 8. Détruire, et l'inventaire avec
+
+Prédisez : combien de ressources la destruction va-t-elle retirer, et que
+restera-t-il dans l'inventaire ?
+
+```bash
+terraform destroy
+```
+
+Répondez `yes`.
+
+**Réponse :**
+
+```text
+Plan: 0 to add, 0 to change, 5 to destroy.
+Destroy complete! Resources: 5 destroyed.
+```
+
+Cinq : les trois ressources de la VM et les deux de l'inventaire. Relisez
+l'inventaire, puis la liste des VM :
+
+```bash
+ansible-inventory -i inventory.yml --graph
+virsh -c qemu:///system list --all --name
+```
+
+```text
+@all:
+  |--@ungrouped:
+```
+
+Le groupe et l'hôte ont disparu avec le state, et `relais` n'est plus dans la
+liste des VM. L'inventaire ne peut pas mentir sur une machine qui n'existe plus.
+
+## 📚 9. Nettoyer
+
+Retirez le dossier du cours :
+
+```bash
+cd
+rm -r ~/cours-relais
+```
+
+Le challenge n'a pas bougé : vous le retrouvez dans le dossier du lab.
+
+## 🎯 Le challenge
+
+Retournez dans le dossier du lab et suivez l'énoncé (`dsoxlab challenge`).
+Quand vous avez fini, lancez `dsoxlab check first-infra-ansible`.
+
+## Dépannage
+
+| Symptôme | Cause | Que faire |
+|---|---|---|
+| `Volume Creation Failed ... exists already` | un volume de ce nom existe déjà dans le pool | changez `nom_de_la_vm` |
+| `ssh: connect to host ... No route to host` | la VM n'a pas fini de démarrer | attendez quelques secondes, puis relancez |
+| `get_bin_path() got an unexpected keyword argument 'required'` | ansible-core trop récent pour la collection | `pipx install ansible-core==2.20.1` |
+| `Could not match supplied host pattern` | le plugin ne trouve aucun state dans le dossier courant | lancez Ansible dans le dossier Terraform, ou posez `project_path` |
+| `no such identity` | chemin de clé relatif, Ansible lancé d'ailleurs | `abspath()` sur le chemin de la clé |
+| `changed=1` à chaque passage | la tâche ne décrit pas un état stable | un module qui compare l'état, comme `copy` |

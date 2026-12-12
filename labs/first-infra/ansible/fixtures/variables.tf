@@ -1,31 +1,31 @@
-variable "cidr_de_base" {
-  description = "Reseau dont derivent toutes les adresses du parc."
+# Fourni, complet.
+
+variable "nom_de_la_vm" {
+  description = "Nom de la VM, repris comme nom d'hôte dans l'inventaire."
   type        = string
-  default     = "10.20.0.0/16"
+  default     = "vitrine"
 }
 
-# A completer : le type du parc.
-#
-# Chaque serveur porte un nom logique, un role et un index reseau. Un `any`
-# accepterait n'importe quoi et ne prouverait rien : le type doit dire
-# EXACTEMENT ce que chaque entree contient, et refuser le reste AU PLAN.
-variable "parc" {
-  description = "Les serveurs a decrire, par nom logique."
+variable "adresse_ip" {
+  description = "Adresse fixe de la VM sur le réseau libvirt default."
+  type        = string
+  default     = "192.168.122.233"
+}
 
-  type = ???
+variable "image_de_base" {
+  description = "Image cloud Ubuntu, jamais modifiée : le disque de la VM en est un dérivé."
+  type        = string
+  default     = "/var/tmp/dsoxlab-images/noble-server-cloudimg-amd64.img"
+}
 
-  default = {
-    web1 = {
-      role  = "web"
-      index = 11
-    }
-    web2 = {
-      role  = "web"
-      index = 12
-    }
-    bdd1 = {
-      role  = "bdd"
-      index = 21
-    }
-  }
+variable "cle_publique" {
+  description = "Clé publique SSH que cloud-init autorise sur la VM."
+  type        = string
+  default     = "cle_lab.pub"
+}
+
+variable "cle_privee" {
+  description = "Clé privée SSH qu'Ansible utilise pour se connecter."
+  type        = string
+  default     = "cle_lab"
 }

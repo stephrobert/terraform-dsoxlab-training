@@ -1,18 +1,21 @@
-# Fourni, complet. Aucun cloud, aucun hyperviseur : le parc est SIMULE par des
-# ressources dont certains attributs ne sont connus qu'apres creation, comme
-# une adresse allouee par un ordonnanceur.
+# Fourni, complet. Les deux providers sont épinglés sur les versions mesurées
+# pour ce lab : un `~>` laisserait passer une série dont le schéma a changé.
 
 terraform {
   required_version = ">= 1.11.0"
 
   required_providers {
-    local = {
-      source  = "hashicorp/local"
-      version = "~> 2.5"
+    libvirt = {
+      source  = "dmacvicar/libvirt"
+      version = "0.9.9"
     }
-    random = {
-      source  = "hashicorp/random"
-      version = "~> 3.6"
+    ansible = {
+      source  = "ansible/ansible"
+      version = "1.5.2"
     }
   }
+}
+
+provider "libvirt" {
+  uri = "qemu:///system"
 }

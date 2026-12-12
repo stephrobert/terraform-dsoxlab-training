@@ -1,117 +1,51 @@
-# The Ansible inventory is a resource, not a side effect
+# Challenge: run a playbook on the VM Terraform creates
 
-## The situation
+**Exam objective: 1e (read the state to know what is really managed), supported by 2e (consume configuration values).**
 
-**Exam objective targeted: 2e (declare and consume variables and outputs in complex types), supported by 1e (read state to prove what is actually managed).**
+## The starting point
 
-Terraform provisions, Ansible configures, and the inventory is their only point
-of contact. The lab imposes the one way of building it that survives the next
-plan: a managed resource, derived from state, rather than a file dropped along
-the way.
+`challenge/work` holds a virtual machine that is already described, but that Ansible does not know yet.
 
-## Capability targeted
+Complete files, do not edit them: `versions.tf`, `variables.tf`, `cloud-init.cfg` and `network-config.cfg`.
 
-Produce, from Terraform, an inventory consumable by a configuration tool, each
-value of which derives from state, then demonstrate that this artefact is
-tracked: recreated if it disappears, updated if a value changes, deleted on
-`destroy`.
+In `main.tf`, the disk, the cloud-init and the VM are provided. The end of the file holds a `???`: that is where you declare the inventory. `inventory.yml` and `playbook.yml` do not exist, you write them.
 
-That is where the trap lies. The official documentation ranks the `local-exec`
-and `remote-exec` provisioners as a last resort: Terraform cannot model their
-behaviour, they leave no resource to inspect in state, and they only replay when
-their carrier is created or destroyed. The inventory they produce is right on
-the day of the apply, wrong the day after.
+The lab's SSH key pair does not exist either. Generate it in `challenge/work` under the name `cle_lab` (the public file will be called `cle_lab.pub`).
 
-## Where the learner starts
+## The objective
 
-`challenge/work` holds an incomplete configuration, with no cloud and no
-hypervisor: the fleet is simulated by resources whose attributes are only known
-after creation, like an address allocated by a scheduler. A complex-typed
-variable describes the servers (logical name, role, network index), a base CIDR
-is supplied, and no address is hard-coded: a guessable value would prove
-nothing. The `???` cover the variable's type, computing addresses with an HCL
-function, the `local` provider resource that writes the inventory, and the
-output exposing it. The inventory file itself is absent to begin with.
+Have Terraform create a VM, make it known to Ansible through the state, then run a playbook on it that publishes a web page.
 
-## The state to reach
+## The requirements
 
-1. The fleet variable is declared with an explicit structured type, never `any`.
-2. Addresses are computed from the base CIDR and each server's index, by an HCL
-   function, never copied.
-3. A managed resource of the `local` provider writes the inventory Ansible
-   expects, groups and host variables included, serialised by a function rather
-   than by concatenation.
-4. An output exposes the same inventory in structured form.
-5. Every value in the generated file is identical to the one in state, including
-   a computed attribute impossible to write from memory.
-6. Right after the apply, a new plan announces no change.
-7. With the file deleted by hand, the next plan announces its recreation; with a
-   fleet value changed, it announces an update.
-8. After the `destroy`, the inventory file is gone from disk.
+1. A VM named `vitrine` is running, created by `terraform apply`, and answers over SSH with the lab key.
+2. The state holds an inventory group `pages` and a host `vitrine` that belongs to that group.
+3. The host declares the VM address (the one cloud-init sets on it, never copied), the user `operateur`, the **absolute** path of the private key and the SSH options that skip the host key check.
+4. The inventory plugin `cloud.terraform.terraform_provider`, configured in `inventory.yml`, lists the VM in the group `pages`.
+5. A playbook `playbook.yml`, targeting the group `pages`, runs on the VM without failure.
+6. After the playbook, a systemd service named `vitrine-page` is running on the VM and starts at boot.
+7. That service serves, on port 8080, a page that contains the host name as the inventory names it.
+8. A second run of the playbook changes nothing.
+9. After `terraform destroy`, the state is empty, libvirt no longer knows the VM and the inventory no longer lists the host.
 
-## How it is proven
+## The heart of the matter
 
-Everything is read from structured state and from the produced artefact, never
-from the `.tf`:
+Terraform and Ansible only talk through the state. What matters is what each tool knows about the other.
 
-- `terraform output -json` returns the inventory as an object, compared value by
-  value with the generated file after deserialisation: any discrepancy signs
-  manual entry.
-- `terraform show -json` exposes the simulated servers' computed attributes;
-  those carried by the file must be those in state, which rules out an invented
-  value.
-- `terraform state list` contains the resource producing the inventory, where a
-  provisioner would leave no address to list.
-- `terraform plan -detailed-exitcode` exits 0 right after the apply, 2 after the
-  file is deleted, 2 after the fleet is changed: a provisioner would stay at 0 in
-  both cases.
-- After `terraform destroy`, the file is no longer on disk and state is empty.
+| | Terraform | Ansible |
+| --- | --- | --- |
+| It knows | the VM, its address, its disk | the inventory hosts and their variables |
+| It ignores | what the playbook does | how the VM was created |
+| The link | `ansible_host` in the state | the plugin that reads that state |
 
-## 🎯 Challenge: produce an Ansible inventory from the state
+Two traps decide the result. An address copied by hand into the host is right today and wrong the day the variable changes. A relative key path works from Terraform's directory and fails as soon as Ansible is started from elsewhere.
 
-### Starting point
-
-`challenge/work` holds an incomplete configuration. **No cloud, no hypervisor**:
-the fleet is simulated by resources whose attributes are only known **after
-creation**, like an address allocated by a scheduler.
-
-That is deliberate: a guessable value would prove nothing.
-
-### ✅ Objective
-
-1. **The fleet type**, as an explicit structure. Never `any`.
-2. **The addresses**, computed from the base CIDR and each server index, **by an
-   HCL function**.
-3. **The resource** from the `local` provider writing `inventaire.json`,
-   serialised **by a function**.
-4. **The output**, exposing the inventory as a **structure**.
-
-### 🧭 Four choices separating a reliable bridge from one that merely stands
-
-**An explicit type refuses at plan time.** `map(object({ role = string, index =
-number }))` rejects an entry without `index` **before any provider call**. With
-`any`, the same mistake passes the plan and breaks further on, with a message
-naming neither the variable nor the offending entry.
-
-**An address is computed.** `cidrhost(var.cidr_de_base, serveur.index)` follows
-the network. Copied by hand, it is right today and wrong at the first change,
-**with nothing to flag it**.
-
-**`jsonencode` rather than concatenation.** A hand-built string produces
-*almost* valid JSON: one comma too many, a quote forgotten in a name, and
-Ansible returns a parsing error that does not say where.
-
-**A managed file disappears with the fleet.** An inventory surviving the
-destruction points at machines that no longer exist. Ansible will connect, fail,
-and the message will talk about the network.
-
-### 🔍 Validation
+## Validation
 
 ```bash
 dsoxlab check first-infra-ansible
 ```
 
-Seven tests. Addresses are not compared to a list written in the test: they are
-**recomputed** from the CIDR, two independent computations being worth more than
-a constant. And the file must carry the identifiers **drawn at creation**:
-addresses can be guessed, those cannot.
+The test creates the VM, waits for it to answer, then reads the structured state (`terraform show -json`), the inventory (`ansible-inventory --list`) and the VM itself (service, page). It replays the playbook to check it no longer changes anything, then destroys the VM. Allow about a minute.
+
+Prerequisites: libvirt reachable at `qemu:///system`, the `default` pool and network, the cloud image `/var/tmp/dsoxlab-images/noble-server-cloudimg-amd64.img`, ansible-core 2.20 and the `cloud.terraform` 4.0.0 collection. The lab course gives the commands.

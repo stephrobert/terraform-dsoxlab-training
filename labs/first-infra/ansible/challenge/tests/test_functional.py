@@ -1,22 +1,43 @@
-"""Tests fonctionnels du lab « produire un inventaire Ansible depuis le state ».
+"""Tests fonctionnels du lab « Terraform appelle Ansible pour de vrai ».
 
-Terraform sait ce qu'il a cree ; Ansible doit le savoir aussi. Le lab produit le
-pont entre les deux, et il porte sur ce qui rend ce pont FIABLE plutot que
-seulement fonctionnel.
+Terraform crée une VM, déclare dans son state l'hôte et le groupe qu'Ansible doit
+connaître, puis un playbook joué sur cette VM la configure. Le lab prouve la
+chaîne entière sur une VRAIE machine : rien n'est simulé.
 
-Aucun cloud, aucun hyperviseur : le parc est simule par des ressources dont
-certains attributs ne sont connus qu'apres creation. C'est deliberé : une valeur
-devinable ne prouverait rien. Un inventaire recopie a la main donnerait le meme
-fichier aujourd'hui, et mentirait demain.
+Aucun test ne relit les `.tf` ni le playbook de l'apprenant. Tout se lit dans
+l'état structuré (`terraform show -json`), dans l'inventaire que le plugin
+produit (`ansible-inventory --list`) et sur la VM elle-même (SSH, HTTP).
 
-Aucun test ne relit les `.tf` de l'apprenant. Tout se lit dans l'etat structure
-et dans l'artefact produit.
+Versions MESURÉES le 2026-12-09 avant d'écrire une assertion : Terraform 1.17.3,
+dmacvicar/libvirt 0.9.9, ansible/ansible 1.5.2, ansible-core 2.20.1,
+cloud.terraform 4.0.0. Avec ansible-core 2.22 le plugin d'inventaire échoue sur
+`get_bin_path() got an unexpected keyword argument 'required'` : le test
+`_exiger_outils` le dit avant de lancer quoi que ce soit.
+
+## Comment on prouve que la VM a démarré
+
+L'état `running` ne prouve rien : une machine sans disque bootable l'est aussi.
+La preuve est une connexion SSH avec la clé du lab, qui ne réussit que si le
+système a démarré ET que cloud-init a posé la clé et l'adresse.
+
+## Pourquoi un service systemd et non un paquet
+
+Le playbook de référence n'installe aucun paquet : il pose un fichier, un
+service et une page. Un `apt` coûterait deux minutes de réseau à chaque
+validation et la rendrait dépendante des miroirs, sans rien prouver de plus sur
+le geste enseigné (Ansible agit sur la VM que Terraform a créée).
 """
 
 from __future__ import annotations
 
 import json
+import os
+import re
+import shutil
 import subprocess
+import time
+import urllib.error
+import urllib.request
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -27,15 +48,21 @@ from conftest import EtapeEnEchec, exiger_workdir, message, workdir_lab
 WORKDIR = workdir_lab(__file__)
 LAB_ID = "first-infra-ansible"
 
-INVENTAIRE = "inventaire.json"
-CIDR_DE_BASE = "10.20.0.0/16"
+URI = "qemu:///system"
+POOL = "default"
+NOM_DE_LA_VM = "vitrine"
+ADRESSE = "192.168.122.233"
+UTILISATEUR = "operateur"
+GROUPE = "pages"
+SERVICE = "vitrine-page"
+PORT = 8080
+CLE = "cle_lab"
+# `/var/tmp` : lisible par qemu, qui tourne sous un autre utilisateur, et pas
+# vidé au redémarrage comme `/tmp` (voir le lab first-infra-vm-libvirt).
+IMAGE_DE_BASE = "/var/tmp/dsoxlab-images/noble-server-cloudimg-amd64.img"  # noqa: S108
 
-# Le parc par defaut, tel que les fixtures le declarent.
-PARC = {
-    "web1": {"role": "web", "index": 11},
-    "web2": {"role": "web", "index": 12},
-    "bdd1": {"role": "bdd", "index": 21},
-}
+ATTENTE_SSH = 150
+MINEURE_ANSIBLE_MAXIMUM = (2, 20)
 
 
 def _tf(*args: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
@@ -45,34 +72,179 @@ def _tf(*args: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]
     )
 
 
-# Une étape refusée par Terraform est RENVOYÉE, pas levée : les tests qui en
-# dépendent échouent alors avec ce message, au lieu de sortir « non évalués »
-# (voir EtapeEnEchec dans le conftest.py du dépôt).
-@pytest.fixture(scope="module")
-def applique() -> Iterator[None]:
-    exiger_workdir(WORKDIR, LAB_ID)
-
-    init = _tf("init", "-input=false", "-no-color")
-    if init.returncode != 0:
-        yield EtapeEnEchec(message(
-            en=f"`terraform init` failed.\n{init.stderr[-1200:]}",
-            fr=f"`terraform init` a échoué.\n{init.stderr[-1200:]}",
-        ))
-        return
-
-    app = _tf("apply", "-auto-approve", "-input=false", "-no-color")
-    if app.returncode != 0:
-        yield EtapeEnEchec(message(
-            en="`terraform apply` failed. Are there leftover `???`?\n"
-            f"{(app.stderr or app.stdout)[-1800:]}",
-            fr="`terraform apply` a échoué. Des `???` subsistent-ils ?\n"
-            f"{(app.stderr or app.stdout)[-1800:]}",
-        ))
-        return
+def _virsh(*args: str) -> subprocess.CompletedProcess[str]:
     try:
-        yield
-    finally:
-        _tf("destroy", "-auto-approve", "-input=false", "-no-color")
+        return subprocess.run(
+            ["virsh", "-c", URI, *args], capture_output=True, text=True, check=False
+        )
+    except FileNotFoundError:
+        return subprocess.CompletedProcess(
+            ["virsh", *args], 127, "", "virsh: command not found / commande introuvable"
+        )
+
+
+def _env_ansible() -> dict[str, str]:
+    return {
+        **os.environ,
+        "ANSIBLE_NOCOLOR": "1",
+        "ANSIBLE_FORCE_COLOR": "0",
+        "ANSIBLE_HOST_KEY_CHECKING": "False",
+        "ANSIBLE_DEPRECATION_WARNINGS": "False",
+        "ANSIBLE_INTERPRETER_PYTHON": "auto_silent",
+        "ANSIBLE_RETRY_FILES_ENABLED": "False",
+    }
+
+
+def _ansible(*commande: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        list(commande), cwd=WORKDIR, capture_output=True, text=True, check=False,
+        env=_env_ansible(), timeout=600,
+    )
+
+
+def _ssh(*commande: str, delai: int = 5) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [
+            "ssh", "-i", str(WORKDIR / CLE), "-o", "BatchMode=yes",
+            "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
+            "-o", f"ConnectTimeout={delai}", f"{UTILISATEUR}@{ADRESSE}", *commande,
+        ],
+        capture_output=True, text=True, check=False, timeout=delai + 30,
+    )
+
+
+def _echec_de_prerequis(explication: str) -> None:
+    """Skippe pour l'apprenant, échoue quand un appelant a matérialisé le lab."""
+    if os.environ.get("LAB_WORKDIR"):
+        raise EtapeEnEchec(explication)
+    pytest.skip(explication)
+
+
+def _exiger_outils() -> None:
+    manques: list[str] = []
+    if _virsh("pool-info", POOL).returncode != 0:
+        manques.append(f"libvirt `{URI}` ou le pool `{POOL}` n'est pas utilisable")
+    if _virsh("net-info", "default").returncode != 0:
+        manques.append("le réseau libvirt `default` n'est pas défini")
+    if not Path(IMAGE_DE_BASE).is_file():
+        manques.append(
+            f"l'image cloud `{IMAGE_DE_BASE}` est absente (voir le cours du lab)"
+        )
+    for binaire in ("terraform", "ssh", "ssh-keygen", "ansible", "ansible-playbook",
+                    "ansible-inventory", "ansible-galaxy"):
+        if shutil.which(binaire) is None:
+            manques.append(f"`{binaire}` est absent du PATH")
+
+    if shutil.which("ansible-galaxy"):
+        collections = subprocess.run(
+            ["ansible-galaxy", "collection", "list", "cloud.terraform", "--format", "json"],
+            capture_output=True, text=True, check=False,
+        )
+        if "cloud.terraform" not in collections.stdout:
+            manques.append(
+                "la collection `cloud.terraform` n'est pas installée "
+                "(`ansible-galaxy collection install cloud.terraform:4.0.0`)"
+            )
+    if shutil.which("ansible"):
+        version = subprocess.run(
+            ["ansible", "--version"], capture_output=True, text=True, check=False
+        ).stdout
+        trouve = re.search(r"\[core (\d+)\.(\d+)", version)
+        if trouve and (int(trouve[1]), int(trouve[2])) > MINEURE_ANSIBLE_MAXIMUM:
+            manques.append(
+                f"ansible-core {trouve[1]}.{trouve[2]} : le plugin d'inventaire "
+                "`cloud.terraform` 4.0.0 échoue au-delà de la 2.20 "
+                "(`pipx install ansible-core==2.20.1`)"
+            )
+    if not manques:
+        return
+    _echec_de_prerequis(message(
+        en="This lab provisions a REAL virtual machine and runs Ansible on it. "
+        "Something is missing:\n  - " + "\n  - ".join(manques),
+        fr="Ce lab provisionne une VRAIE machine virtuelle et y joue Ansible. Il "
+        "manque de quoi le faire :\n  - " + "\n  - ".join(manques),
+    ))
+
+
+def _attendre_ssh() -> bool:
+    fin = time.monotonic() + ATTENTE_SSH
+    while time.monotonic() < fin:
+        reponse = _ssh("hostname")
+        if reponse.returncode == 0 and reponse.stdout.strip() == NOM_DE_LA_VM:
+            return True
+        time.sleep(3)
+    return False
+
+
+@pytest.fixture(scope="module")
+def applique() -> Iterator[object]:
+    try:
+        exiger_workdir(WORKDIR, LAB_ID)
+        _exiger_outils()
+        if not (WORKDIR / CLE).is_file() or not (WORKDIR / f"{CLE}.pub").is_file():
+            yield EtapeEnEchec(message(
+                en=f"The SSH key pair `{CLE}` is missing from the working directory. "
+                f"Generate it: ssh-keygen -t ed25519 -N '' -f {CLE}",
+                fr=f"La paire de clés SSH `{CLE}` est absente du répertoire de travail. "
+                f"Génère-la : ssh-keygen -t ed25519 -N '' -f {CLE}",
+            ))
+            return
+
+        init = _tf("init", "-input=false", "-no-color")
+        if init.returncode != 0:
+            yield EtapeEnEchec(message(
+                en=f"`terraform init` failed.\n{init.stderr[-1500:]}",
+                fr=f"`terraform init` a échoué.\n{init.stderr[-1500:]}",
+            ))
+            return
+
+        app = _tf("apply", "-auto-approve", "-input=false", "-no-color")
+        if app.returncode != 0:
+            yield EtapeEnEchec(message(
+                en="`terraform apply` failed. Are there leftover `???`?\n"
+                f"{(app.stderr or app.stdout)[-1800:]}",
+                fr="`terraform apply` a échoué. Des `???` subsistent-ils ?\n"
+                f"{(app.stderr or app.stdout)[-1800:]}",
+            ))
+            return
+        try:
+            yield
+        finally:
+            # Une VM laissée derrière soi occupe de la mémoire et du disque.
+            _tf("destroy", "-auto-approve", "-input=false", "-no-color")
+    except EtapeEnEchec as echec:
+        yield echec
+        return
+
+
+@pytest.fixture(scope="module")
+def vm_prete(applique: object) -> object:
+    """La VM répond en SSH : le système a démarré et cloud-init a fini."""
+    if isinstance(applique, EtapeEnEchec):
+        return applique
+    if not _attendre_ssh():
+        return EtapeEnEchec(message(
+            en=f"The VM `{NOM_DE_LA_VM}` does not answer over SSH at {ADRESSE} "
+            f"after {ATTENTE_SSH} s. Is the key `{CLE}` the one cloud-init authorises, "
+            "and the address the one network-config sets?",
+            fr=f"La VM `{NOM_DE_LA_VM}` ne répond pas en SSH sur {ADRESSE} après "
+            f"{ATTENTE_SSH} s. La clé `{CLE}` est-elle celle que cloud-init autorise, "
+            "et l'adresse celle que network-config pose ?",
+        ))
+    return True
+
+
+@pytest.fixture(scope="module")
+def playbook_joue(vm_prete: object) -> object:
+    """Le premier passage du playbook de l'apprenant, sur la VM."""
+    if isinstance(vm_prete, EtapeEnEchec):
+        return vm_prete
+    if not (WORKDIR / "playbook.yml").is_file():
+        return EtapeEnEchec(message(
+            en="`playbook.yml` is missing from the working directory.",
+            fr="`playbook.yml` est absent du répertoire de travail.",
+        ))
+    return _ansible("ansible-playbook", "-i", "inventory.yml", "playbook.yml")
 
 
 def _etat() -> dict:
@@ -81,293 +253,223 @@ def _etat() -> dict:
     return json.loads(proc.stdout)
 
 
-def _gerees() -> dict[str, dict]:
+def _ressources(type_: str) -> list[dict]:
     racine = _etat().get("values", {}).get("root_module", {})
-    return {
-        r["address"]: r for r in racine.get("resources", []) if r["mode"] == "managed"
-    }
+    return [
+        r for r in racine.get("resources", [])
+        if r["mode"] == "managed" and r["type"] == type_
+    ]
 
 
-def _sorties() -> dict:
-    proc = _tf("output", "-json")
-    proc.check_returncode()
-    return json.loads(proc.stdout or "{}")
-
-
-def _fichier() -> dict:
-    chemin = WORKDIR / INVENTAIRE
-    assert chemin.is_file(), message(
-        en=f"`{INVENTAIRE}` is missing. A resource of the `local` provider must "
-        "write it in the module's directory.",
-        fr=f"`{INVENTAIRE}` est absent. Une ressource du provider `local` doit "
-        "l'écrire dans le répertoire du module.",
+def _inventaire() -> dict:
+    proc = _ansible("ansible-inventory", "-i", "inventory.yml", "--list")
+    assert proc.returncode == 0, message(
+        en="`ansible-inventory -i inventory.yml --list` failed:\n"
+        f"{(proc.stderr or proc.stdout)[-1500:]}",
+        fr="`ansible-inventory -i inventory.yml --list` a échoué :\n"
+        f"{(proc.stderr or proc.stdout)[-1500:]}",
     )
-    brut = chemin.read_text(encoding="utf-8")
-    try:
-        return json.loads(brut)
-    except json.JSONDecodeError as erreur:
-        pytest.fail(
-            message(
-            en=f"`{INVENTAIRE}` is not valid JSON: {erreur}\n\nThat is the "
-            "signature of a string concatenation: it produces ALMOST valid "
-            "JSON, and the almost costs an hour. `jsonencode` escapes "
-            f"what it must and never gets a comma wrong.\n{brut[:300]}",
-            fr=f"`{INVENTAIRE}` n'est pas du JSON valide : {erreur}\n\nC'est la "
-            "signature d'une concaténation de chaînes : elle produit du JSON "
-            "PRESQUE valide, et le presque coûte une heure. `jsonencode` échappe "
-            f"ce qu'il faut et ne se trompe jamais de virgule.\n{brut[:300]}",
-        )
-        )
+    return json.loads(proc.stdout)
 
 
-def _identifiants_du_state() -> dict[str, str]:
-    """Les identifiants attribues a la creation, introuvables autrement."""
-    return {
-        adresse.split('"')[1]: ressource["values"]["hex"]
-        for adresse, ressource in _gerees().items()
-        if adresse.startswith("random_id.machine[")
-    }
+def _valeur(brut: object) -> object:
+    """Le plugin enveloppe les valeurs du state dans `__ansible_unsafe`."""
+    if isinstance(brut, dict) and "__ansible_unsafe" in brut:
+        return brut["__ansible_unsafe"]
+    return brut
 
 
-# --------------------------------------------------------------------------
-# 1. Le type du parc refuse ce qui n'a pas la bonne forme.
-# --------------------------------------------------------------------------
-def test_le_parc_est_type_et_refuse_une_entree_mal_formee(applique: None) -> None:
-    """`any` accepterait tout, et ne prouverait rien.
-
-    La difference se voit AU PLAN : une entree a laquelle il manque `index`, ou
-    dont le role serait un nombre, doit etre refusee avant tout appel de
-    provider. Avec `any`, la meme faute passe le plan et casse plus loin, sur un
-    message qui ne nomme ni la variable ni l'entree fautive.
-    """
-    refus = _tf(
-        "plan", "-input=false", "-no-color",
-        "-var", 'parc={"casse":{"role":"web"}}',
+def _recap(sortie: str) -> dict[str, int]:
+    trouve = re.search(
+        rf"^{NOM_DE_LA_VM}\s*:\s*(?P<champs>ok=.*)$", sortie, flags=re.MULTILINE
     )
-    assert refus.returncode != 0, message(
-        en="A fleet one of whose entries has NO `index` is accepted at plan time.\n\nThe "
-        "type is too broad: `any` or `map(any)` let any shape "
-        "through. A `map(object({…}))` refuses this one before any provider "
-        "call.",
-        fr="Un parc dont une entrée n'a PAS d'`index` est accepté au plan.\n\nLe "
-        "type est trop large : `any` ou `map(any)` laissent passer n'importe "
-        "quelle forme. Un `map(object({...}))` refuse celle-ci avant tout appel "
-        "de provider.",
+    if not trouve:
+        return {}
+    return {k: int(v) for k, v in re.findall(r"(\w+)=(\d+)", trouve["champs"])}
+
+
+def _page() -> str:
+    dernier = ""
+    for _ in range(10):
+        try:
+            with urllib.request.urlopen(f"http://{ADRESSE}:{PORT}/", timeout=5) as rep:
+                return rep.read().decode("utf-8", errors="replace")
+        except (urllib.error.URLError, OSError) as exc:
+            dernier = str(exc)
+            time.sleep(2)
+    return f"<injoignable : {dernier}>"
+
+
+# ── 1. La machine ────────────────────────────────────────────────────────────
+
+
+def test_terraform_a_cree_une_vm_qui_a_demarre(vm_prete: object) -> None:
+    """Un domaine géré, en marche, et un système qui répond en SSH."""
+    domaines = _ressources("libvirt_domain")
+    assert len(domaines) == 1, message(
+        en=f"Expected one managed `libvirt_domain` in the state, found {len(domaines)}.",
+        fr=f"Un `libvirt_domain` géré était attendu dans le state, {len(domaines)} trouvé(s).",
     )
-
-    accepte = _tf(
-        "plan", "-input=false", "-no-color",
-        "-var", 'parc={"valide":{"role":"web","index":5}}',
+    assert domaines[0]["values"]["name"] == NOM_DE_LA_VM
+    etat = _virsh("domstate", NOM_DE_LA_VM)
+    assert etat.stdout.strip() == "running", message(
+        en=f"libvirt says the domain is `{etat.stdout.strip() or etat.stderr.strip()}`.",
+        fr=f"libvirt dit que le domaine est `{etat.stdout.strip() or etat.stderr.strip()}`.",
     )
-    assert accepte.returncode in (0, 2), message(
-        en="A WELL-formed fleet is refused at plan time: the type is too strict.\n"
-        f"{(accepte.stderr or accepte.stdout)[-1000:]}",
-        fr="Un parc BIEN formé est refusé au plan : le type est trop strict.\n"
-        f"{(accepte.stderr or accepte.stdout)[-1000:]}",
+    # La connexion SSH est faite par `vm_prete` : elle ne réussit que si
+    # cloud-init a posé la clé du lab et l'adresse attendue.
+    assert vm_prete is True
+
+
+# ── 2. L'inventaire dans le state ────────────────────────────────────────────
+
+
+def test_le_state_declare_le_groupe_et_l_hote(vm_prete: object) -> None:
+    """`ansible_group` et `ansible_host` sont des ressources gérées, dont les
+    valeurs viennent de la configuration et non d'un fichier posé à côté."""
+    groupes = _ressources("ansible_group")
+    assert [g["values"]["name"] for g in groupes] == [GROUPE], message(
+        en=f"The state must hold exactly one `ansible_group`, named `{GROUPE}`.",
+        fr=f"Le state doit porter exactement un `ansible_group`, nommé `{GROUPE}`.",
     )
-
-
-# --------------------------------------------------------------------------
-# 2. Les adresses sont CALCULEES depuis le CIDR.
-# --------------------------------------------------------------------------
-def test_les_adresses_derivent_du_cidr_de_base(applique: None) -> None:
-    """Une adresse recopiee serait juste aujourd'hui et fausse demain.
-
-    On ne compare pas a une liste ecrite dans le test : on recalcule depuis le
-    CIDR et l'index, exactement comme la configuration aurait du le faire. Deux
-    calculs independants qui tombent d'accord valent mieux qu'une constante.
-    """
-    import ipaddress
-
-    reseau = ipaddress.ip_network(CIDR_DE_BASE)
-    inventaire = _fichier()
-
-    for nom, serveur in PARC.items():
-        attendue = str(reseau[serveur["index"]])
-        groupe = inventaire.get(serveur["role"], {}).get("hosts", {})
-        assert nom in groupe, message(
-            en=f"`{nom}` does not appear in the group `{serveur['role']}`. "
-            f"Groups found: {sorted(inventaire)}.",
-            fr=f"`{nom}` n'apparaît pas dans le groupe `{serveur['role']}`. "
-            f"Groupes trouvés : {sorted(inventaire)}.",
-        )
-        obtenue = groupe[nom].get("ansible_host")
-        assert obtenue == attendue, message(
-            en=f"`{nom}` carries the address {obtenue!r}, expected {attendue!r}.\n\n"
-            f"It is computed from `{CIDR_DE_BASE}` and the index "
-            f"{serveur['index']}, through an HCL function. Copied by hand, it "
-            "would be wrong at the first network change, with nothing reporting "
-            "it.",
-            fr=f"`{nom}` porte l'adresse {obtenue!r}, attendu {attendue!r}.\n\n"
-            f"Elle se calcule depuis `{CIDR_DE_BASE}` et l'index "
-            f"{serveur['index']}, par une fonction HCL. Recopiée à la main, elle "
-            "serait fausse au premier changement de réseau, sans que rien ne le "
-            "signale.",
-        )
-
-
-# --------------------------------------------------------------------------
-# 3. Le fichier porte une valeur IMPOSSIBLE a ecrire de tete.
-# --------------------------------------------------------------------------
-def test_le_fichier_porte_les_identifiants_attribues_a_la_creation(
-    applique: None,
-) -> None:
-    """La preuve que l'inventaire vient du STATE et non d'une saisie.
-
-    Les adresses, on pourrait les deviner : elles suivent une regle. Les
-    identifiants, non : ils sont tires a la creation. S'ils sont justes, le
-    fichier a ete genere depuis ce que Terraform a reellement cree.
-    """
-    identifiants = _identifiants_du_state()
-    assert identifiants, message(
-        en="No `random_id.machine[…]` in the state: the simulated fleet was not "
-        "created.",
-        fr="Aucun `random_id.machine[...]` dans le state : le parc simulé n'a pas "
-        "été créé.",
+    hotes = _ressources("ansible_host")
+    assert len(hotes) == 1, message(
+        en=f"The state must hold one `ansible_host`, found {len(hotes)}.",
+        fr=f"Le state doit porter un `ansible_host`, {len(hotes)} trouvé(s).",
     )
-
-    inventaire = _fichier()
-    for nom, attendu in identifiants.items():
-        role = PARC[nom]["role"]
-        hote = inventaire.get(role, {}).get("hosts", {}).get(nom, {})
-        assert hote.get("machine_id") == attendu, message(
-            en=f"`{nom}` carries the identifier {hote.get('machine_id')!r} in "
-            f"the inventory, and {attendu!r} in the state.\n\nThat value is "
-            "drawn at creation: it cannot be guessed, and that is "
-            "why it proves the file comes from the state.",
-            fr=f"`{nom}` porte l'identifiant {hote.get('machine_id')!r} dans "
-            f"l'inventaire, et {attendu!r} dans le state.\n\nCette valeur est "
-            "tirée à la création : elle ne peut pas être devinée, et c'est "
-            "pourquoi elle prouve que le fichier vient du state.",
-        )
-
-
-# --------------------------------------------------------------------------
-# 4. L'output expose la STRUCTURE, pas la chaine.
-# --------------------------------------------------------------------------
-def test_l_output_expose_la_structure_et_non_le_texte(applique: None) -> None:
-    sorties = _sorties()
-    assert "inventaire" in sorties, message(
-        en=f"The `inventaire` output is not declared. Present: {sorted(sorties)}.",
-        fr=f"L'output `inventaire` n'est pas déclaré. Présents : {sorted(sorties)}.",
+    valeurs = hotes[0]["values"]
+    assert valeurs["name"] == NOM_DE_LA_VM, message(
+        en=f"The host must be named after the VM (`{NOM_DE_LA_VM}`).",
+        fr=f"L'hôte doit porter le nom de la VM (`{NOM_DE_LA_VM}`).",
     )
-    valeur = sorties["inventaire"]["value"]
-    assert isinstance(valeur, dict), message(
-        en=f"The output is of type {type(valeur).__name__}.\n\nA string would force "
-        "every consumer to decode it again, whereas `terraform output -json` "
-        "can already return a structure. Expose `local.inventaire`, not the "
-        "file's content.",
-        fr=f"L'output est de type {type(valeur).__name__}.\n\nUne chaîne obligerait "
-        "tout consommateur à la redécoder, alors que `terraform output -json` "
-        "sait déjà rendre une structure. Exposez `local.inventaire`, pas le "
-        "contenu du fichier.",
+    assert GROUPE in (valeurs.get("groups") or []), message(
+        en=f"The host does not belong to the group `{GROUPE}`.",
+        fr=f"L'hôte n'appartient pas au groupe `{GROUPE}`.",
     )
-    assert valeur == _fichier(), message(
-        en="The output and the file do not describe the same inventory.\n\nThey "
-        "must come from the same source: two expressions written separately "
-        "will diverge the day one of them is modified.",
-        fr="L'output et le fichier ne décrivent pas le même inventaire.\n\nIls "
-        "doivent venir de la même source : deux expressions écrites séparément "
-        "divergeront le jour où l'une des deux sera modifiée.",
+    variables = valeurs.get("variables") or {}
+    assert variables.get("ansible_host") == ADRESSE, message(
+        en=f"`ansible_host` must be the VM address ({ADRESSE}), got "
+        f"{variables.get('ansible_host')!r}.",
+        fr=f"`ansible_host` doit être l'adresse de la VM ({ADRESSE}), reçu "
+        f"{variables.get('ansible_host')!r}.",
+    )
+    assert variables.get("ansible_user") == UTILISATEUR, message(
+        en=f"`ansible_user` must be `{UTILISATEUR}`, the account cloud-init creates.",
+        fr=f"`ansible_user` doit être `{UTILISATEUR}`, le compte que cloud-init crée.",
+    )
+    cle = variables.get("ansible_ssh_private_key_file", "")
+    assert Path(cle).is_absolute() and Path(cle).resolve() == (WORKDIR / CLE).resolve(), message(
+        en="`ansible_ssh_private_key_file` must be the ABSOLUTE path of the lab key: "
+        "Ansible runs from another directory than Terraform's.",
+        fr="`ansible_ssh_private_key_file` doit être le chemin ABSOLU de la clé du "
+        "lab : Ansible ne s'exécute pas toujours depuis le répertoire de Terraform.",
     )
 
 
-# --------------------------------------------------------------------------
-# 5. Juste apres l'apply, rien n'est en attente.
-# --------------------------------------------------------------------------
-def test_aucun_changement_juste_apres_l_apply(applique: None) -> None:
-    plan = _tf("plan", "-detailed-exitcode", "-input=false", "-no-color")
-    assert plan.returncode == 0, message(
-        en=f"`plan -detailed-exitcode` returns {plan.returncode}, expected 0.\n"
-        f"{plan.stdout[-1200:]}",
-        fr=f"`plan -detailed-exitcode` rend {plan.returncode}, attendu 0.\n"
-        f"{plan.stdout[-1200:]}",
+# ── 3. Le plugin d'inventaire ────────────────────────────────────────────────
+
+
+def test_le_plugin_d_inventaire_lit_le_state(vm_prete: object) -> None:
+    """L'inventaire dynamique, produit par le plugin, contient la VM dans son
+    groupe, avec l'adresse déclarée dans le state."""
+    inventaire = _inventaire()
+    assert NOM_DE_LA_VM in inventaire.get(GROUPE, {}).get("hosts", []), message(
+        en=f"`ansible-inventory --list` does not list `{NOM_DE_LA_VM}` in the group `{GROUPE}`.",
+        fr=f"`ansible-inventory --list` ne liste pas `{NOM_DE_LA_VM}` dans le groupe `{GROUPE}`.",
+    )
+    variables = inventaire["_meta"]["hostvars"][NOM_DE_LA_VM]
+    assert _valeur(variables.get("ansible_host")) == ADRESSE
+
+
+# ── 4. Le playbook, sur la VM ────────────────────────────────────────────────
+
+
+def test_le_playbook_se_joue_sans_echec(playbook_joue: object) -> None:
+    assert not isinstance(playbook_joue, str)
+    proc = playbook_joue
+    assert isinstance(proc, subprocess.CompletedProcess)
+    recap = _recap(proc.stdout)
+    assert proc.returncode == 0 and recap.get("failed") == 0 and recap.get("unreachable") == 0, message(
+        en="`ansible-playbook -i inventory.yml playbook.yml` failed:\n"
+        f"{(proc.stdout + proc.stderr)[-1800:]}",
+        fr="`ansible-playbook -i inventory.yml playbook.yml` a échoué :\n"
+        f"{(proc.stdout + proc.stderr)[-1800:]}",
+    )
+    assert recap.get("changed", 0) > 0, message(
+        en="The playbook changed nothing on a fresh VM: it does not act on the host.",
+        fr="Le playbook n'a rien changé sur une VM neuve : il n'agit pas sur l'hôte.",
     )
 
 
-# --------------------------------------------------------------------------
-# 6. Le fichier est GERE : il se recree, et il suit le parc.
-# --------------------------------------------------------------------------
-def test_le_fichier_est_gere_et_suit_les_changements_du_parc(
-    applique: None,
-) -> None:
-    """Deux moities, et la seconde est celle qui compte.
-
-    Qu'un fichier supprime soit recree prouve qu'il est gere. Mais un fichier
-    ECRIT UNE FOIS et jamais relie au parc passerait aussi ce controle : il
-    serait recree a l'identique, perime, et personne ne le saurait.
-
-    La seconde moitie ferme cela : changer une valeur du parc doit faire bouger
-    le plan. Si rien ne bouge, l'inventaire ne depend pas de ce qu'il decrit.
-    """
-    chemin = WORKDIR / INVENTAIRE
-    chemin.unlink()
-    manquant = _tf("plan", "-detailed-exitcode", "-input=false", "-no-color")
-    assert manquant.returncode == 2, message(
-        en=f"With the file deleted, `plan -detailed-exitcode` returns "
-        f"{manquant.returncode}, expected 2.\n\nA file written outside "
-        "Terraform, by a provisioner for instance, would not be managed: its "
-        "disappearance would go unnoticed.",
-        fr=f"Le fichier supprimé, `plan -detailed-exitcode` rend "
-        f"{manquant.returncode}, attendu 2.\n\nUn fichier écrit hors de "
-        "Terraform, par un provisioner par exemple, ne serait pas géré : sa "
-        "disparition passerait inaperçue.",
+def test_le_service_tourne_et_demarre_au_boot(playbook_joue: object) -> None:
+    """Un état observable SUR la VM, lu depuis la VM, pas un code de sortie."""
+    assert isinstance(playbook_joue, subprocess.CompletedProcess)
+    actif = _ssh("systemctl", "is-active", SERVICE)
+    assert actif.stdout.strip() == "active", message(
+        en=f"The service `{SERVICE}` is `{actif.stdout.strip() or actif.stderr.strip()}` on the VM.",
+        fr=f"Le service `{SERVICE}` est `{actif.stdout.strip() or actif.stderr.strip()}` sur la VM.",
     )
-    remise = _tf("apply", "-auto-approve", "-input=false", "-no-color")
-    assert remise.returncode == 0, message(
-        en=f"Recreating it failed.\n{remise.stderr[-1000:]}",
-        fr=f"La recréation a échoué.\n{remise.stderr[-1000:]}",
-    )
-    assert chemin.is_file(), message(
-        en="The file was not recreated.",
-        fr="Le fichier n'a pas été recréé.",
-    )
-
-    modifie = _tf(
-        "plan", "-detailed-exitcode", "-input=false", "-no-color",
-        "-var", 'parc={"web1":{"role":"web","index":99}}',
-    )
-    assert modifie.returncode == 2, message(
-        en=f"With the fleet modified, `plan -detailed-exitcode` returns {modifie.returncode}, "
-        "expected 2.\n\nThe inventory therefore does not depend on what it describes: it was "
-        "written once, and it will go stale without anyone seeing it.",
-        fr=f"Le parc modifié, `plan -detailed-exitcode` rend {modifie.returncode}, "
-        "attendu 2.\n\nL'inventaire ne dépend donc pas de ce qu'il décrit : il a "
-        "été écrit une fois, et il périmera sans que personne ne le voie.",
+    active = _ssh("systemctl", "is-enabled", SERVICE)
+    assert active.stdout.strip() == "enabled", message(
+        en=f"The service `{SERVICE}` is not enabled at boot (it is "
+        f"`{active.stdout.strip()}`): it would not survive a reboot.",
+        fr=f"Le service `{SERVICE}` n'est pas activé au démarrage (il est "
+        f"`{active.stdout.strip()}`) : il ne survivrait pas à un redémarrage.",
     )
 
 
-# --------------------------------------------------------------------------
-# 7. Les deux cotes : ce que le destroy emporte.
-# --------------------------------------------------------------------------
-def test_le_destroy_emporte_le_fichier_d_inventaire(applique: None) -> None:
-    """Un artefact GERE disparait avec ce qui le decrivait.
-
-    C'est la contrepartie du test precedent, et elle a un sens pratique : un
-    inventaire qui survit a la destruction du parc pointe vers des machines qui
-    n'existent plus. Ansible s'y connectera, echouera, et le message parlera de
-    reseau.
-    """
-    chemin = WORKDIR / INVENTAIRE
-    assert chemin.is_file(), message(
-        en="The file should exist before the `destroy`.",
-        fr="Le fichier devrait exister avant le `destroy`.",
+def test_la_page_est_servie_et_nomme_l_hote(playbook_joue: object) -> None:
+    """La page répond sur le port 8080 et porte le nom de l'hôte tel que
+    l'inventaire le nomme : elle est écrite PAR le playbook, pour cet hôte."""
+    assert isinstance(playbook_joue, subprocess.CompletedProcess)
+    contenu = _page()
+    assert NOM_DE_LA_VM in contenu, message(
+        en=f"http://{ADRESSE}:{PORT}/ must answer with a page naming the host "
+        f"`{NOM_DE_LA_VM}`, got: {contenu[:200]!r}",
+        fr=f"http://{ADRESSE}:{PORT}/ doit répondre par une page qui nomme l'hôte "
+        f"`{NOM_DE_LA_VM}`, reçu : {contenu[:200]!r}",
     )
 
+
+def test_le_playbook_est_idempotent(playbook_joue: object) -> None:
+    """Un second passage ne change rien : c'est la propriété d'Ansible."""
+    assert isinstance(playbook_joue, subprocess.CompletedProcess)
+    second = _ansible("ansible-playbook", "-i", "inventory.yml", "playbook.yml")
+    recap = _recap(second.stdout)
+    assert second.returncode == 0 and recap.get("changed") == 0, message(
+        en=f"A second run must change nothing, got changed={recap.get('changed')}:\n"
+        f"{second.stdout[-1500:]}",
+        fr=f"Un second passage ne doit rien changer, reçu changed={recap.get('changed')} :\n"
+        f"{second.stdout[-1500:]}",
+    )
+
+
+# ── 5. Le destroy ────────────────────────────────────────────────────────────
+
+
+def test_apres_destroy_il_ne_reste_ni_vm_ni_inventaire(playbook_joue: object) -> None:
+    """La VM disparaît, et l'inventaire avec elle : il n'y avait rien d'autre à
+    nettoyer, parce que tout vivait dans le state."""
+    assert isinstance(playbook_joue, subprocess.CompletedProcess)
     detruit = _tf("destroy", "-auto-approve", "-input=false", "-no-color")
     assert detruit.returncode == 0, message(
-        en=f"`terraform destroy` failed.\n{(detruit.stderr or detruit.stdout)[-1200:]}",
-        fr=f"`terraform destroy` a échoué.\n{(detruit.stderr or detruit.stdout)[-1200:]}",
+        en=f"`terraform destroy` failed:\n{(detruit.stderr or detruit.stdout)[-1500:]}",
+        fr=f"`terraform destroy` a échoué :\n{(detruit.stderr or detruit.stdout)[-1500:]}",
     )
-    assert not chemin.exists(), message(
-        en=f"`{INVENTAIRE}` survived the `destroy`.\n\nAn inventory outliving the "
-        "fleet it describes points at machines that no longer exist. Ansible "
-        "will connect to it, fail, and the message will talk about the network.",
-        fr=f"`{INVENTAIRE}` a survécu au `destroy`.\n\nUn inventaire qui survit au "
-        "parc qu'il décrit pointe vers des machines qui n'existent plus. Ansible "
-        "s'y connectera, échouera, et le message parlera de réseau.",
+    restant = _tf("state", "list").stdout.split()
+    assert restant == [], message(
+        en=f"The state still holds {restant} after the destroy.",
+        fr=f"Le state porte encore {restant} après le destroy.",
     )
-    assert not _gerees(), message(
-        en=f"The state still carries {sorted(_gerees())} after the `destroy`.",
-        fr=f"Le state porte encore {sorted(_gerees())} après le `destroy`.",
+    assert _virsh("dominfo", NOM_DE_LA_VM).returncode != 0, message(
+        en=f"libvirt still knows a domain `{NOM_DE_LA_VM}`.",
+        fr=f"libvirt connaît encore un domaine `{NOM_DE_LA_VM}`.",
+    )
+    inventaire = _ansible("ansible-inventory", "-i", "inventory.yml", "--list")
+    hotes = []
+    if inventaire.returncode == 0:
+        hotes = json.loads(inventaire.stdout).get(GROUPE, {}).get("hosts", [])
+    assert NOM_DE_LA_VM not in hotes, message(
+        en="The dynamic inventory still lists the VM after the destroy.",
+        fr="L'inventaire dynamique liste encore la VM après le destroy.",
     )
