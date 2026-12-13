@@ -1,7 +1,7 @@
 {
-  "genere_le": "2026-12-13 08:27:21",
+  "genere_le": "2026-12-13 19:45:01",
   "terraform": "Terraform v1.17.3",
-  "dsoxlab": "dsoxlab 0.13.2",
+  "dsoxlab": "dsoxlab 0.13.6",
   "labs": {
     "aws-backend-s3-remote-state": {
       "id": "aws-backend-s3-remote-state",
@@ -442,10 +442,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 10.3,
+      "duree_s": 8.0,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-07T17:47:23+01:00"
+      "horodatage": "2026-12-13T19:45:01+01:00"
     },
     "getting-started-terraform-project-structure": {
       "id": "getting-started-terraform-project-structure",
