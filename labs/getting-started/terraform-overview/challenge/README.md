@@ -14,7 +14,7 @@
   to be completed as well.
 - `outputs.tf`: **full of holes**. Three outputs, one of which must be declared
   sensitive.
-- `inventaire.txt`: a hand-written file **nobody declared**.
+- `inventaire.txt`: a hand-written file **no resource manages**.
 
 Nothing is initialised: no `.terraform/`, no lock, no state.
 
@@ -39,8 +39,9 @@ After `apply`, a second `terraform plan` must propose nothing.
   `required_providers` is enough to have it installed and locked.
 - **The state holds three entries, but only two managed resources.** The third
   is in `data` mode: Terraform will neither create nor destroy it.
-- **`inventaire.txt` stays invisible.** It exists on disk, no resource claims
-  it, and Terraform never cares about it once.
+- **`inventaire.txt` is read, never managed.** The data source reads it again
+  on every plan, and its content goes into the state. But no managed resource
+  claims it: Terraform will never create, change or delete it.
 - **Delete the report, then plan**: a single create is announced, and the
   `random_pet` stays `no-op`. Its identity survived the drift.
 - **The sensitive output is hidden on screen and in the clear in

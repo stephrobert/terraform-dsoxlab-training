@@ -76,7 +76,13 @@ resource "local_file" "serveurs" {
 }
 ```
 
-Installez le provider. Le `grep` garde seulement les lignes utiles :
+`${path.module}` désigne le répertoire qui contient `main.tf`, ici
+`~/essai-memoire`. Le fichier sera donc créé à côté de votre configuration.
+
+Installez le provider. `terraform init` affiche beaucoup de lignes. Le
+`grep -E` ne garde que celles qui contiennent l'un des mots séparés par `|` :
+`Installing`, `Installed` ou `successfully`. Vous retrouverez ce filtre tout au
+long du cours, avec d'autres mots.
 
 ```bash
 terraform init -input=false | grep -E "Installing|Installed|successfully"
@@ -89,7 +95,8 @@ Terraform has been successfully initialized!
 ```
 
 Vous allez lancer `terraform apply -auto-approve` deux fois de suite.
-L'option `-auto-approve` évite la question de confirmation. **Avant de lancer,
+L'option `-auto-approve` évite la question de confirmation. `| tail -1` ne
+garde que la dernière ligne de la sortie, celle du bilan. **Avant de lancer,
 prédisez** le nombre de ressources ajoutées au premier, puis au second
 lancement, et le nombre de lignes du fichier à la fin.
 
@@ -107,7 +114,8 @@ Apply complete! Resources: 0 added, 0 changed, 0 destroyed.
 
 Le premier `apply` crée le fichier (`1 added`). Le second ne fait rien
 (`0 added`) : Terraform sait que le fichier existe déjà, et qu'il est
-conforme. C'est l'idempotence dont parle la leçon.
+conforme. Relancer ne change rien quand rien n'a changé : c'est
+l'idempotence.
 
 ## 📚 Exercice 2 : retirer la mémoire
 
@@ -148,10 +156,9 @@ une donnée précieuse.
 
 La leçon montre qu'une ressource peut lire l'attribut d'une autre. Vous allez
 ajouter une étiquette aléatoire et l'écrire dans le fichier. Le provider
-`random` fournit la ressource `random_id`, qui tire une valeur au hasard et
-l'expose dans l'attribut `hex`.
+`random` fournit la ressource `random_id`, qui tire une valeur au hasard.
 
-Modifiez `main.tf` en trois endroits :
+Modifiez `main.tf` en deux endroits :
 
 1. dans `required_providers`, ajoutez `random`, sur le modèle de `local` :
    source `hashicorp/random`, version `~> 3.6` ;
@@ -162,15 +169,6 @@ Modifiez `main.tf` en trois endroits :
      byte_length = 4
    }
    ```
-
-3. remplacez le `content` du `local_file` par une ligne à compléter :
-
-   ```hcl
-   content  = "serveur web ${???}\n"
-   ```
-
-   Le `???` désigne l'attribut `hex` de la ressource `random_id` nommée
-   `etiquette`. Une référence s'écrit `TYPE.NOM.ATTRIBUT`.
 
 Lancez un plan sans rien faire d'autre :
 
@@ -203,9 +201,49 @@ relancez la commande d'installation de l'exercice 1.
 Terraform has been successfully initialized!
 ```
 
-Si le plan échoue encore avec `Reference to undeclared resource`, la
-référence est mal écrite : comparez-la au nom de la ressource. **Prédisez**
-maintenant ce que le plan annonce pour chacune des deux ressources :
+Appliquez pour créer l'étiquette :
+
+```bash
+terraform apply -auto-approve | tail -1
+```
+
+```text
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+```
+
+Quels attributs cette ressource expose-t-elle ? Le state le sait.
+`terraform state show` affiche tout ce que Terraform a retenu d'une ressource :
+
+```bash
+terraform state show random_id.etiquette
+```
+
+```text
+# random_id.etiquette:
+resource "random_id" "etiquette" {
+    b64_std     = "xpbrVg=="
+    b64_url     = "xpbrVg"
+    byte_length = 4
+    dec         = "3331779414"
+    hex         = "c696eb56"
+    id          = "xpbrVg"
+}
+```
+
+Chez vous, les valeurs sont autres, puisqu'elles sont tirées au hasard. La
+même valeur est écrite sous plusieurs formes. Repérez l'attribut qui la donne
+en hexadécimal : c'est lui que vous allez écrire dans le fichier.
+
+Remplacez le `content` du `local_file` par une ligne à compléter :
+
+```hcl
+  content  = "serveur web ${???}\n"
+```
+
+Le `???` désigne cet attribut de la ressource `random_id` nommée `etiquette`.
+Une référence s'écrit `TYPE.NOM.ATTRIBUT`. Si le plan échoue avec
+`Reference to undeclared resource`, la référence est mal écrite : comparez-la
+au nom de la ressource. **Prédisez** ce que le plan annonce pour le fichier :
 
 ```bash
 terraform plan | grep -E "will be|must be|Plan:"
@@ -213,13 +251,12 @@ terraform plan | grep -E "will be|must be|Plan:"
 
 ```text
   # local_file.serveurs must be replaced
-  # random_id.etiquette will be created
-Plan: 2 to add, 0 to change, 1 to destroy.
+Plan: 1 to add, 0 to change, 1 to destroy.
 ```
 
-`random_id` est créé. Le `local_file` est **remplacé**, pas modifié : chez ce
-provider, changer le contenu d'un fichier le détruit puis le recrée. Appliquez,
-en gardant les lignes qui contiennent `complete` :
+Le `local_file` est **remplacé**, pas modifié : chez ce provider, changer le
+contenu d'un fichier le détruit puis le recrée. Appliquez, en gardant les
+lignes qui contiennent `complete` :
 
 ```bash
 terraform apply -auto-approve | grep complete
@@ -228,16 +265,14 @@ cat serveurs-tf.txt
 
 ```text
 local_file.serveurs: Destruction complete after 0s
-random_id.etiquette: Creation complete after 0s [id=cjLJVg]
-local_file.serveurs: Creation complete after 0s [id=cebcbe8341bbca856f9516f535bee2531cd9201a]
-Apply complete! Resources: 2 added, 0 changed, 1 destroyed.
-serveur web 7232c956
+local_file.serveurs: Creation complete after 0s [id=c122ed86537b1ca944893405497f82b08fc96e44]
+Apply complete! Resources: 1 added, 0 changed, 1 destroyed.
+serveur web c696eb56
 ```
 
-Chez vous, l'étiquette a une autre valeur, puisqu'elle est tirée au hasard.
-Regardez l'ordre : `random_id` est créé **avant** le nouveau fichier. Vous
-n'avez écrit aucun ordre. Terraform l'a déduit de la référence : le fichier a
-besoin de l'étiquette, donc l'étiquette passe d'abord.
+Le fichier porte maintenant l'étiquette. La référence a aussi créé un lien :
+le fichier dépend de l'étiquette. Vous allez voir ce lien à l'œuvre dans
+l'exercice suivant.
 
 ## 📚 Exercice 4 : une dérive ne fait pas perdre l'identité
 
@@ -255,8 +290,8 @@ terraform plan | grep -E "Refreshing|will be|must be|Plan:"
 ```
 
 ```text
-random_id.etiquette: Refreshing state... [id=cjLJVg]
-local_file.serveurs: Refreshing state... [id=cebcbe8341bbca856f9516f535bee2531cd9201a]
+random_id.etiquette: Refreshing state... [id=xpbrVg]
+local_file.serveurs: Refreshing state... [id=c122ed86537b1ca944893405497f82b08fc96e44]
   # local_file.serveurs will be created
 Plan: 1 to add, 0 to change, 0 to destroy.
 ```
@@ -274,7 +309,7 @@ cat serveurs-tf.txt
 
 ```text
 Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
-serveur web 7232c956
+serveur web c696eb56
 ```
 
 La ligne ajoutée à la main a disparu, et l'étiquette est la même qu'avant la
@@ -288,23 +323,26 @@ option, et le même `grep` que plus haut. **Prédisez** d'abord : combien de
 ressources seront remplacées ?
 
 ```text
+random_id.etiquette: Refreshing state... [id=xpbrVg]
+local_file.serveurs: Refreshing state... [id=c122ed86537b1ca944893405497f82b08fc96e44]
   # local_file.serveurs must be replaced
   # random_id.etiquette will be replaced, as requested
 Plan: 2 to add, 0 to change, 2 to destroy.
 ```
 
 La commande était `terraform plan -replace=random_id.etiquette`, suivie du
-même `grep`. Deux remplacements pour une seule demande : le fichier dépend de l'étiquette,
-donc une nouvelle étiquette entraîne un nouveau fichier. Vous n'avez rien
-appliqué, l'étiquette reste celle du state.
+même `grep`. Deux remplacements pour une seule demande : c'est le lien créé à
+l'exercice 3. Le fichier dépend de l'étiquette, donc une nouvelle étiquette
+entraîne un nouveau fichier. Vous n'avez rien appliqué, l'étiquette reste
+celle du state.
 
 ## 📚 Exercice 5 : lire un fichier sans le gérer
 
 Une data source lit une donnée qui existe déjà, sans la créer ni la gérer.
-Écrivez une consigne d'équipe dans un fichier :
+Écrivez le nom de votre équipe dans un fichier :
 
 ```bash
-echo "pas de mise en production le vendredi" > consignes.txt
+echo "plateforme" > equipe.txt
 ```
 
 Ajoutez à la fin de `main.tf` une data source qui lit ce fichier, et une
@@ -312,12 +350,12 @@ sortie qui affiche son contenu. Complétez le `???` avec le chemin du fichier,
 écrit comme le `filename` du `local_file` :
 
 ```hcl
-data "local_file" "consignes" {
+data "local_file" "equipe" {
   filename = ???
 }
 
-output "consigne" {
-  value = chomp(data.local_file.consignes.content)
+output "equipe" {
+  value = chomp(data.local_file.equipe.content)
 }
 ```
 
@@ -326,65 +364,47 @@ Appliquez et lisez la sortie :
 
 ```bash
 terraform apply -auto-approve | grep -E "Reading|Read complete|Apply complete"
-terraform output consigne
+terraform output equipe
 ```
 
 ```text
-data.local_file.consignes: Reading...
-data.local_file.consignes: Read complete after 0s [id=3d9f549fecee47bc924b09da4d1a67560c1749f3]
+data.local_file.equipe: Reading...
+data.local_file.equipe: Read complete after 0s [id=3ba270f891d5d198184111729e547e13df376d97]
 Apply complete! Resources: 0 added, 0 changed, 0 destroyed.
-"pas de mise en production le vendredi"
+"plateforme"
 ```
 
-`0 added` : lire une data source ne compte pas comme une création. Listez
-maintenant ce que le state contient :
+`0 added` : lire une data source ne compte pas comme une création. Terraform
+relit le fichier à chaque plan et à chaque `apply`, et garde son contenu dans
+le state. Listez maintenant ce que le state contient :
 
 ```bash
 terraform state list
 ```
 
 ```text
-data.local_file.consignes
+data.local_file.equipe
 local_file.serveurs
 random_id.etiquette
 ```
 
 Trois entrées. Laquelle Terraform ne créera ni ne détruira jamais ? Le préfixe
-`data.` répond : c'est une donnée lue, pas une ressource gérée.
+`data.` répond : c'est une donnée lue, pas une ressource gérée. `equipe.txt`
+est lu, jamais géré : aucune ressource gérée ne le revendique.
 
-Une data source exige que la donnée existe. Renommez le fichier, puis
-demandez un plan :
+Comparez avec les fichiers texte du répertoire :
 
 ```bash
-mv consignes.txt consignes.old
-terraform plan
+ls *.txt
 ```
 
 ```text
-data.local_file.consignes: Reading...
-random_id.etiquette: Refreshing state... [id=cjLJVg]
-local_file.serveurs: Refreshing state... [id=cebcbe8341bbca856f9516f535bee2531cd9201a]
-
-Planning failed. Terraform encountered an error while generating this plan.
-
-╷
-│ Error: Read local file data source error
-│
-│   with data.local_file.consignes,
-│   on main.tf line 23, in data "local_file" "consignes":
-│   23: data "local_file" "consignes" {
-│
-│ The file at given path cannot be read.
-│
-│ +Original Error: open ./consignes.txt: no such file or directory
-╵
+equipe.txt  serveurs-tf.txt  serveurs.txt
 ```
 
-Une ressource absente serait recréée. Une data source absente fait échouer le
-plan : Terraform ne sait pas fabriquer ce qu'il se contente de lire. Le
-message nomme le bloc fautif et le fichier introuvable. Remettez le fichier à
-sa place, puis vérifiez avec `terraform plan` qu'il ne reste aucune
-différence.
+**Question** : quel fichier, créé par vous, n'apparaît nulle part dans le
+state ? C'est `serveurs.txt`, celui de l'exercice 1. Aucun bloc ne le déclare,
+ni `resource` ni `data` : Terraform ignore qu'il existe.
 
 ## 📚 Exercice 6 : une sortie sensible reste en clair dans le state
 
@@ -398,16 +418,25 @@ output "jeton" {
 }
 ```
 
-Appliquez, puis listez les sorties :
+Appliquez. Après un `apply`, Terraform affiche les sorties, et `tail -1`
+garde la dernière :
 
 ```bash
 terraform apply -auto-approve | tail -1
-terraform output
 ```
 
 ```text
 jeton = <sensitive>
-consigne = "pas de mise en production le vendredi"
+```
+
+Listez maintenant toutes les sorties :
+
+```bash
+terraform output
+```
+
+```text
+equipe = "plateforme"
 jeton = <sensitive>
 ```
 
@@ -422,7 +451,7 @@ grep -c "jeton-" terraform.tfstate
 ```
 
 ```text
-"jeton-7232c956"
+"jeton-c696eb56"
 1
 ```
 
@@ -433,22 +462,25 @@ pour ne jamais le committer.
 
 ## 🧹 Nettoyage
 
-Tout ce que vous avez créé vit dans le répertoire d'essai. Supprimez-le. La
-dernière commande compte les répertoires d'essai qui restent :
+Tout ce que vous avez créé vit dans le répertoire d'essai : des fichiers
+locaux et leur state. Supprimer le répertoire suffit donc. Avec un vrai
+provider (un cloud, un hyperviseur), on lance d'abord `terraform destroy` :
+supprimer le state laisserait les machines tourner, sans plus rien pour les
+retrouver.
 
 ```bash
 cd ~
 rm -rf ~/essai-memoire
-ls -d ~/essai-* 2>/dev/null | wc -l
+ls essai-memoire
 ```
 
 ```text
-0
+ls: cannot access 'essai-memoire': No such file or directory
 ```
 
-Quittez ensuite la session du lab et remettez le lab à zéro. `dsoxlab reset`
-recopie les fichiers de départ du challenge dans `challenge/work`. Il vous
-demande de confirmer : répondez `y`.
+Le répertoire n'existe plus. Quittez ensuite la session du lab et remettez le
+lab à zéro. `dsoxlab reset` recopie les fichiers de départ du challenge dans
+`challenge/work`. Il vous demande de confirmer : répondez `y`.
 
 ```bash
 exit

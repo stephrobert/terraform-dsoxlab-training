@@ -6,8 +6,8 @@ description: |
   infrastructure on every command, the state being an accessory cache. Take that
   idea apart on a purely local configuration: prove a second apply changes
   nothing, that drift caused outside Terraform is detected without losing the
-  identity of the untouched resources, that data merely read is not a managed
-  resource, and that an object nobody declared stays invisible.
+  identity of the untouched resources, and that a file read by a data source
+  is not managed for all that: no resource claims it.
 section: getting-started
 level: l1
 difficulty: beginner
