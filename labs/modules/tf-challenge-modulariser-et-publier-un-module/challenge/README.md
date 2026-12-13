@@ -10,9 +10,9 @@ The technical leadership decides: a single configuration, published as a
 versioned module. The data team wants to be able to freeze what it deploys;
 the web team, in production, wants the fixes without rewriting anything, and
 above all without losing its machines. There are no lessons and no hints in
-this exam: it measures what you already know how to do.
+this challenge: it measures what you already know how to do.
 
-## Level C exam: turn copy-pasted code into a versioned module
+## Modularize and publish a versioned module
 
 Two teams copy-pasted the same libvirt machine configuration, and the two
 copies drifted apart. `equipe-web/` is **in service**: its two machines are
@@ -58,10 +58,10 @@ Results, checked on the real state, never on the shape of your code:
 `dsoxlab check` shows the score, the verdict against the 70 % threshold
 of the grading scale, and the name of each unmet check. That name starts
 with the skill it grades: `modularize`, `reuse`. No help message is shown,
-not even with `-v`: this is an exam.
+not even with `-v`: this is a challenge.
 
 One check is blocking: `modularize le projet en service garde ses machines`.
-Recreating the machines in service cannot be undone: if it fails, the exam is
+Recreating the machines in service cannot be undone: if it fails, the challenge is
 refused whatever the score.
 
 To get graded: `dsoxlab check`.

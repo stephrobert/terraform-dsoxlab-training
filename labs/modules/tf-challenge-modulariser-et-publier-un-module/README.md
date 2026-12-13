@@ -1,7 +1,7 @@
-# Level C exam: modularize
+# Challenge: modularize and publish a versioned module
 
-This exam closes level C of the Terraform course. It is not a lesson: it
-measures, on a new scenario, two skills practiced in the Modules module.
+This challenge closes the Modules module of the Terraform course. It is not
+a lesson: it measures, on a new scenario, two skills practiced in the module.
 
 | Skill | What is checked |
 | --- | --- |
@@ -12,7 +12,7 @@ Workstation prerequisites: Terraform 1.17, Git and libvirt (`qemu:///system`),
 as for the First infrastructures labs. The setup downloads the cloud image
 the first time, with its checksum verified.
 
-This exam also requires a `dsoxlab` that plays the `setup.yaml` of a
+This challenge also requires a `dsoxlab` that plays the `setup.yaml` of a
 `shell` lab: that is what builds the ground (dsoxlab issue #298). With an
 earlier version, `dsoxlab run` leaves an empty working directory, and
 nothing says why.

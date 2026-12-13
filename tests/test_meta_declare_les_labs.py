@@ -114,8 +114,8 @@ def test_aucun_lab_n_est_declare_deux_fois() -> None:
 SANS_INDICE = {
     "environments/tf-challenge-separer-dev-et-prod",
     "first-infra/tf-challenge-reparer-et-livrer-une-premiere-infra",
+    "modules/tf-challenge-modulariser-et-publier-un-module",
     "getting-started/tf-challenge-premier-cycle-terraform",
-    "level-exams/modularize",
     "level-exams/operate-state",
     "level-exams/write-provision",
     "state/tf-challenge-reprendre-un-state-sans-rien-recreer",

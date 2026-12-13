@@ -1,8 +1,8 @@
-# Épreuve de niveau C : modulariser
+# Challenge : modulariser et publier un module versionné
 
-Cette épreuve clôt le niveau C de la formation Terraform. Ce n'est pas un
-cours : elle mesure, sur un scénario neuf, deux compétences travaillées dans
-le module Modules.
+Ce challenge clôt le module Modules de la formation Terraform. Ce n'est pas
+un cours : il mesure, sur un scénario neuf, deux compétences travaillées dans
+le module.
 
 | Compétence | Ce qui est vérifié |
 | --- | --- |
@@ -13,7 +13,7 @@ Prérequis du poste : Terraform 1.17, Git et libvirt (`qemu:///system`), comme
 pour les labs de Premières infras. La préparation télécharge l'image cloud la
 première fois, empreinte vérifiée.
 
-Cette épreuve exige en outre une version de `dsoxlab` qui joue le
+Ce challenge exige en outre une version de `dsoxlab` qui joue le
 `setup.yaml` d'un lab `shell` : c'est lui qui monte le terrain (issue
 dsoxlab #298). Avec une version antérieure, `dsoxlab run` rend un
 répertoire de travail vide, et rien ne dit pourquoi.
