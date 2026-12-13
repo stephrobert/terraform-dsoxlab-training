@@ -13,7 +13,7 @@
   `filename` du `local_file`, sont en `???`. Une source de données `local_file`
   est également à compléter.
 - `outputs.tf` : **troué**. Trois sorties, dont une à déclarer sensible.
-- `inventaire.txt` : un fichier écrit à la main, que **personne n'a déclaré**.
+- `inventaire.txt` : un fichier écrit à la main, qu'**aucune ressource ne gère**.
 
 Rien n'est initialisé : ni `.terraform/`, ni verrou, ni state.
 
@@ -37,8 +37,10 @@ Après `apply`, un second `terraform plan` ne doit plus rien proposer.
   `required_providers` suffit à le faire installer et verrouiller.
 - **Le state porte trois entrées, mais seulement deux ressources gérées.** La
   troisième est en mode `data` : Terraform ne la créera ni ne la détruira.
-- **`inventaire.txt` reste invisible.** Il existe sur le disque, aucune ressource
-  ne le revendique, et Terraform ne s'en préoccupe pas une seule fois.
+- **`inventaire.txt` est lu, jamais géré.** La source de données le relit à
+  chaque plan, et son contenu entre dans le state. Mais aucune ressource gérée
+  ne le revendique : Terraform ne le créera, ne le modifiera et ne le
+  supprimera jamais.
 - **Supprimez le rapport, puis planifiez** : une seule création est annoncée, et
   le `random_pet` reste en `no-op`. Son identité a survécu à la dérive.
 - **La sortie sensible est masquée à l'écran et en clair dans

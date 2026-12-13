@@ -368,9 +368,9 @@ def test_le_state_reflete_le_disque_et_ignore_ce_que_personne_n_a_declare(
         fr="Le `content` mémorisé diffère du contenu réel du fichier.",
     )
 
-    # L'autre côté : un objet que personne n'a déclaré reste invisible. Le
-    # témoin existe bel et bien sur le disque, et aucune ressource gérée ne le
-    # revendique.
+    # L'autre côté : un fichier lu n'est pas géré pour autant. Le témoin est
+    # relu par la source de données à chaque plan, mais aucune ressource gérée
+    # ne le revendique.
     temoin = applied / TEMOIN
     assert temoin.is_file(), message(
         en=f"{TEMOIN} has disappeared from the working directory. It serves as a witness: it "
