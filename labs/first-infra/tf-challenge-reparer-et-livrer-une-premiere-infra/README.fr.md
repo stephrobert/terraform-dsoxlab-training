@@ -7,7 +7,7 @@ contrôles, seuil 70, aucun indice.
 
 | | |
 |---|---|
-| Poste | Terraform 1.17 et libvirt (`qemu:///system`), comme pour les labs du module ; `ansible-playbook` sur le PATH |
+| Poste | Terraform 1.17 et libvirt (`qemu:///system`), comme pour les labs du module |
 | Ressources | une VM de 768 Mio et un réseau isolé, préfixés au hasard |
 | Durée | environ 45 minutes |
 | Page associée | [Challenge : réparer et livrer une première infra](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/reparer-et-livrer-une-premiere-infra/#mettre-en-pratique) |

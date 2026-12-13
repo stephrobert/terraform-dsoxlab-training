@@ -15,8 +15,8 @@ description: |
   A colleague's apply failed halfway: partial state, a draft volume left
   behind, a provider constraint that lets another series through. Finish the
   job on the local libvirt host: an isolated network with its DHCP range, one
-  machine on it with the memory set by a values file, an Ansible inventory
-  produced by Terraform, and a playbook run on the machine.
+  machine on it with the memory set by a values file, and an Ansible
+  inventory produced by Terraform, with the machine's real address.
 section: first-infra
 level: l1
 difficulty: intermediate
@@ -41,8 +41,6 @@ runtime:
   - versions.tf
   - variables.tf
   - main.tf
-  - temoin.yml
-  - ansible.cfg
 validation:
   functional: true
   security: false
