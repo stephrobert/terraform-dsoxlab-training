@@ -1,5 +1,5 @@
 {
-  "genere_le": "2026-12-13 19:00:01",
+  "genere_le": "2026-12-13 22:41:47",
   "terraform": "Terraform v1.17.3",
   "dsoxlab": "dsoxlab 0.13.6",
   "labs": {
@@ -370,10 +370,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "7/7",
-      "duree_s": 63.9,
+      "duree_s": 55.5,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-07T17:46:09+01:00"
+      "horodatage": "2026-12-13T22:41:47+01:00"
     },
     "getting-started-cli-terraform": {
       "id": "getting-started-cli-terraform",
@@ -442,10 +442,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 10.3,
+      "duree_s": 7.7,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-07T17:47:23+01:00"
+      "horodatage": "2026-12-13T22:40:51+01:00"
     },
     "getting-started-terraform-project-structure": {
       "id": "getting-started-terraform-project-structure",
@@ -874,10 +874,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 10.5,
+      "duree_s": 10.2,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-13T19:00:01+01:00"
+      "horodatage": "2026-12-13T22:40:43+01:00"
     },
     "tf-challenge-calculer-des-valeurs": {
       "id": "tf-challenge-calculer-des-valeurs",
