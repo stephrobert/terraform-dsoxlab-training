@@ -378,8 +378,27 @@ def test_l_identifiant_survit_a_une_mise_a_jour_et_pas_a_un_remplacement(
     Une machine modifiee en place garde le sien. Une machine remplacee en
     recoit un autre. C'est la difference entre « on a change un reglage » et
     « on a jete la machine », et sur un vrai systeme elle se paie en donnees.
+
+    L'identifiant doit etre l'UUID. Mesure sur dmacvicar/libvirt 0.9.9 :
+    `libvirt_domain.id` est le numero d'execution (domid), qui change a chaque
+    demarrage, et le state garde la valeur lue avant le redemarrage. Comparer
+    `.id` ferait passer ce test pour une mauvaise raison : on exige donc que la
+    sortie soit l'UUID que libvirt donne lui-meme.
     """
-    avant = _sorties()["identifiant_du_domaine"]["value"]
+    sorties = _sorties()
+    avant = sorties["identifiant_du_domaine"]["value"]
+    nom = sorties["nom_du_domaine"]["value"]
+    uuid_libvirt = _virsh("domuuid", nom).stdout.strip()
+    assert avant == uuid_libvirt, message(
+        en=f"The `identifiant_du_domaine` output is {avant!r}, while libvirt gives "
+        f"{uuid_libvirt!r} as the UUID of `{nom}`.\n\nThe output must hold the "
+        "domain's UUID: it is set at creation and never changes. The domain `id` "
+        "is a run number that changes at every boot.",
+        fr=f"La sortie `identifiant_du_domaine` vaut {avant!r}, alors que libvirt "
+        f"donne {uuid_libvirt!r} comme UUID de `{nom}`.\n\nLa sortie doit porter "
+        "l'UUID du domaine : il est fixé à la création et ne change plus. L'`id` du "
+        "domaine est un numéro d'exécution, qui change à chaque démarrage.",
+    )
 
     majeure = _tf("apply", "-auto-approve", "-input=false", "-no-color",
                   "-var", "memoire_mio=1024")
