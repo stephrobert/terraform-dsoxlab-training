@@ -1,103 +1,581 @@
 # Update in place or replacement: read it in the plan
 
-Changing a virtual machine is not one operation, it is two. Depending on the
-attribute you touch, Terraform redefines the machine without interrupting it, or
-destroys it to build another one. The difference is visible **before** the
-apply, if you know where to look, and it is expensive on the day you learn it in
-production.
+Changing a value in the code does not always have the same effect on a VM.
+Terraform can modify it, or destroy a resource and build it again. The plan says
+which before the apply. This course teaches you to read it as JSON, to check
+afterwards what really happened, and to drop a file into the VM with cloud-init.
 
-## The plan carries a verb, not a colour
+The course creates a VM named `carnet`, which receives a small `bonjour` script
+at boot. The challenge will ask you for another VM, without cloud-init, and for
+other changes.
 
-Human output uses `~` and `-/+` markers that people skim past. The saved plan,
-read back as JSON, carries a field nobody skims:
+Related page: [Create a VM with libvirt](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/premieres-infras/vm-libvirt/).
 
-```console
-$ terraform plan -out=tfplan
-$ terraform show -json tfplan | jq '.resource_changes[].change.actions'
-["update"]
+## 🔧 Before you start
+
+This lab creates a real virtual machine on your workstation. It needs:
+
+- libvirt reachable at `qemu:///system`, with the `default` pool and the
+  `default` network;
+- the Ubuntu 24.04 cloud image in `/var/tmp/dsoxlab-images/`;
+- Terraform 1.17 and `jq`, which reads JSON on the command line.
+
+Check each point:
+
+```bash
+virsh -c qemu:///system net-list
+ls /var/tmp/dsoxlab-images/
+terraform version
+jq --version
 ```
 
-Three values say everything:
+If the image is missing, download it:
 
-| `change.actions` | What is about to happen |
-| --- | --- |
-| `["update"]` | in-place update, the machine survives |
-| `["delete", "create"]` | replacement, the machine is rebuilt |
-| `["create", "delete"]` | replacement too, but the new one first (`create_before_destroy`) |
-
-When it is a replacement, the plan also says **which attribute** forced it, in
-the same place:
-
-```json
-"actions": ["delete", "create"],
-"replace_paths": [["name"]]
+```bash
+mkdir -p /var/tmp/dsoxlab-images
+curl -fsSL -o /var/tmp/dsoxlab-images/noble-server-cloudimg-amd64.img https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img
 ```
 
-Measured on this lab: `replace_paths` is `null` for a memory or vCPU update, and
-`[["name"]]` for a name change. That is the answer to "what in my change forced
-this", and it lives in the plan, not in the documentation.
-
-## What updates, and what rebuilds
-
-On a libvirt domain the line is sharp, and this lab has you observe it from both
-sides:
-
-- **memory and vCPUs update in place.** libvirt can redefine a domain without
-  destroying it;
-- **the name forces a replacement.** It *is* the domain's identity: changing it
-  does not modify the machine, it builds another one.
-
-The general rule behind that particular case: an attribute that takes part in an
-object's **identity** at the provider cannot be updated. The provider marks it
-`ForceNew`, and the plan turns that into `delete` + `create`.
-
-## The id settles it afterwards
-
-A prediction stays a prediction. What proves which operation actually happened
-is the id libvirt assigns **at creation**:
-
-```console
-$ terraform show -json | jq -r '.values.root_module.resources[]
-    | select(.type=="libvirt_domain") | .values.id'
-```
-
-An updated machine keeps its own. A replaced machine receives a different one.
-The lab records both and compares them: that is the only way to know whether the
-tool kept the promise the plan made.
-
-## `running` does not prove a VM booted
-
-Measured while writing this lab, and it holds beyond libvirt: a machine with no
-bootable disk is `running` as well. The "running" state says a process exists,
-not that a system started.
-
-What tells them apart is **CPU time consumed**: around 0.3 seconds for a machine
-vainly looking for a disk, several seconds for one that actually boots.
-
-Which is why the disk is a **copy-on-write derivative** of the cloud image
-rather than a blank volume: the image is never modified, the VM's disk only
-carries the blocks that change, and rebuilding a machine costs one second
-instead of copying 600 MiB.
-
-## Over to you
+Then start the lab from your workstation, unless it is already running in the
+training workspace (TUI):
 
 ```bash
 dsoxlab run first-infra-vm-libvirt
-dsoxlab check first-infra-vm-libvirt
-dsoxlab hint first-infra-vm-libvirt
 ```
 
-**Prerequisites**: `libvirt` reachable at `qemu:///system`, the `default` pool
-and `default` network usable, and the cloud image present:
+## 📚 1. Prepare a working directory
+
+The course works on its own, so it does not touch the challenge:
 
 ```bash
-mkdir -p /var/tmp/dsoxlab-images && curl -fsSL \
-  -o /var/tmp/dsoxlab-images/noble-server-cloudimg-amd64.img \
-  https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img
+mkdir ~/cours-carnet
+cd ~/cours-carnet
+ssh-keygen -t ed25519 -f cle_carnet -N "" -q
 ```
 
-The VM and its disk are destroyed on exit, whatever happens.
+`ssh-keygen` creates the course key pair: `cle_carnet`, the private key, and
+`cle_carnet.pub`, which cloud-init will install in the VM.
 
-Exam objective targeted: **1b**.
+Create `versions.tf`. It declares the libvirt provider and the libvirt address:
 
-Reference: [creating a VM with libvirt](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/premieres-infras/vm-libvirt/) (in French)
+```hcl
+terraform {
+  required_version = ">= 1.11.0"
+
+  required_providers {
+    libvirt = {
+      source  = "dmacvicar/libvirt"
+      version = "~> 0.9.0"
+    }
+  }
+}
+
+provider "libvirt" {
+  uri = "qemu:///system"
+}
+```
+
+Create `cloud-init.yaml`. The first part creates the `operateur` account with
+your key. The second part, `write_files`, drops a script into the VM. Fill in the
+blanks: the script must belong to `root` (user and group), everyone must be able
+to read and run it, and only `root` can modify it.
+
+```yaml
+#cloud-config
+users:
+  - name: operateur
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    groups: sudo
+    shell: /bin/bash
+    ssh_authorized_keys:
+      - ${cle}
+write_files:
+  - path: /usr/local/bin/bonjour
+    content: |
+      #!/bin/sh
+      echo "Bonjour depuis carnet"
+    owner: ____:____
+    permissions: '____'
+```
+
+**Answer:**
+
+`owner: root:root` and `permissions: '0755'`. Keep the quotes around the mode:
+exercise 8 shows why. `${cle}` is not YAML: Terraform will replace it with the
+content of the public key.
+
+Finally, create `main.tf`. It describes three resources: the VM disk, the ISO
+image that carries the cloud-init configuration, and the VM itself. Fill in the
+three blanks:
+
+```hcl
+resource "libvirt_volume" "disque" {
+  name          = "carnet.qcow2"
+  pool          = "default"
+  capacity      = 4
+  capacity_unit = "GiB"
+
+  target = {
+    format = { type = "qcow2" }
+  }
+
+  backing_store = {
+    path   = "/var/tmp/dsoxlab-images/noble-server-cloudimg-amd64.img"
+    format = { type = "qcow2" }
+  }
+}
+
+resource "libvirt_cloudinit_disk" "init" {
+  name = "carnet-init.iso"
+
+  user_data = templatefile("_______________", {
+    cle = trimspace(file("cle_carnet.pub"))
+  })
+  meta_data = yamlencode({
+    instance-id    = "carnet"
+    local-hostname = "carnet"
+  })
+}
+
+resource "libvirt_domain" "vm" {
+  name        = "carnet"
+  type        = "kvm"
+  memory      = 1024
+  memory_unit = "MiB"
+  vcpu        = 1
+  running     = true
+
+  os = {
+    type         = "hvm"
+    type_arch    = "x86_64"
+    type_machine = "q35"
+  }
+
+  devices = {
+    disks = [
+      {
+        driver = { name = "qemu", type = "qcow2" }
+        source = { file = { file = libvirt_volume.disque.____ } }
+        target = { dev = "vda", bus = "virtio" }
+      },
+      {
+        device    = "cdrom"
+        driver    = { name = "qemu", type = "raw" }
+        source    = { file = { file = libvirt_cloudinit_disk.init.____ } }
+        target    = { dev = "sda", bus = "sata" }
+        read_only = true
+      },
+    ]
+    interfaces = [{
+      model  = { type = "virtio" }
+      mac    = { address = "52:54:00:ca:7e:01" }
+      source = { network = { network = "default" } }
+    }]
+  }
+}
+
+output "uuid" {
+  value = libvirt_domain.vm.uuid
+}
+```
+
+**Answer:**
+
+`cloud-init.yaml`, then `path` twice. `templatefile()` reads the file and
+replaces `${cle}`. Both disks are attached by the path of their file.
+
+`backing_store` makes the disk a copy of the cloud image that only stores the
+differences: the image is never modified, and recreating a disk takes one
+second.
+
+Question: why set the MAC address of the network card instead of letting libvirt
+pick one?
+
+**Answer:**
+
+At first boot, Ubuntu writes its network configuration for **this** MAC address.
+Without a fixed address, the provider draws a new one at every change of the
+domain, even a plain memory change. The VM then restarts without a network: no
+address, no SSH. Setting the MAC avoids that trap.
+
+## 📚 2. Create the VM
+
+Initialise the directory:
+
+```bash
+terraform init
+```
+
+Predict: how many resources will `terraform apply` create?
+
+```bash
+terraform apply
+```
+
+Answer `yes` to the question.
+
+**Answer:**
+
+```text
+Plan: 3 to add, 0 to change, 0 to destroy.
+libvirt_cloudinit_disk.init: Creation complete after 0s [id=9e3e5b21b351d181]
+libvirt_volume.disque: Creation complete after 0s [id=/srv/vm-labs/images/carnet.qcow2]
+libvirt_domain.vm: Creation complete after 1s [name=carnet]
+Apply complete! Resources: 3 added, 0 changed, 0 destroyed.
+```
+
+Three: the cloud-init ISO, the disk and the VM. The ISO `id`, the disk path and
+the `uuid` value differ on your machine.
+
+## 📚 3. `running` does not prove the VM booted
+
+Look at the VM state twice, about twenty seconds apart:
+
+```bash
+virsh -c qemu:///system dominfo carnet
+```
+
+```text
+State:          running
+CPU time:       4.2s
+```
+
+```text
+State:          running
+CPU time:       17.4s
+```
+
+Only these two lines matter here. `running` says a process exists for the VM, not
+that a system has booted: a VM whose disk cannot boot is `running` too. What
+tells them apart is CPU time. A VM that boots uses several seconds. A VM that
+looks for a disk in vain stays around 0.3 s.
+
+The real proof is a connection. Look up the address the `default` network gave
+the VM:
+
+```bash
+virsh -c qemu:///system domifaddr carnet --source lease
+```
+
+```text
+ Name       MAC address          Protocol     Address
+-------------------------------------------------------------------------------
+ vnet288    52:54:00:ca:7e:01    ipv4         192.168.122.97/24
+```
+
+If the command prints nothing, wait a few seconds and run it again. Create
+`ssh.cfg` with your address, without the `/24`:
+
+```text
+Host carnet
+  HostName 192.168.122.97
+  User operateur
+  IdentityFile cle_carnet
+  StrictHostKeyChecking no
+  UserKnownHostsFile /dev/null
+  LogLevel ERROR
+```
+
+The last three lines avoid recording the fingerprint of a VM the course is about
+to rebuild. `-F` tells `ssh` to use this file:
+
+```bash
+ssh -F ssh.cfg carnet hostname
+ssh -F ssh.cfg carnet bonjour
+```
+
+```text
+carnet
+Bonjour depuis carnet
+```
+
+Your turn: check the mode, owner and group of the script with `stat`. The
+`%a %U %G` format prints them in that order.
+
+**Answer:**
+
+```bash
+ssh -F ssh.cfg carnet "stat -c '%a %U %G' /usr/local/bin/bonjour"
+```
+
+```text
+755 root root
+```
+
+## 📚 4. A plan with no change
+
+Right after an apply, the code and the VM say the same thing. The
+`-detailed-exitcode` option turns the result of the plan into an exit code,
+which `echo $?` prints:
+
+```bash
+terraform plan -detailed-exitcode
+echo $?
+```
+
+```text
+No changes. Your infrastructure matches the configuration.
+0
+```
+
+`0`: nothing to do. `2` would mean a change is pending, `1` that the plan failed.
+A script can test this code without reading the output.
+
+## 📚 5. Read the plan as JSON
+
+In `cloud-init.yaml`, change the message to `Bonjour depuis carnet, v2`. Save
+the plan to a file with `-out`, then convert it to JSON:
+
+```bash
+terraform plan -detailed-exitcode -out=tfplan
+echo $?
+terraform show -json tfplan > plan.json
+```
+
+The code is `2`: a change is pending. The JSON lists every resource under
+`resource_changes`. Print their addresses, then the planned action for each:
+
+```bash
+jq '.resource_changes[].address' plan.json
+jq '.resource_changes[].change.actions' plan.json
+```
+
+Predict the three actions before reading the answer.
+
+**Answer:**
+
+```text
+"libvirt_cloudinit_disk.init"
+"libvirt_domain.vm"
+"libvirt_volume.disque"
+```
+
+```text
+[
+  "delete",
+  "create"
+]
+[
+  "update"
+]
+[
+  "no-op"
+]
+```
+
+Both lists come in the same order. The ISO is **replaced**: destroyed then
+created again. The VM is **updated in place**, because the path of the new ISO
+changes. The disk is **not touched**.
+
+Your turn: when a resource is replaced, the `replace_paths` field names the
+attribute that forced it. Print it for the three resources.
+
+**Answer:**
+
+```bash
+jq '.resource_changes[].change.replace_paths' plan.json
+```
+
+```text
+[
+  [
+    "user_data"
+  ]
+]
+null
+null
+```
+
+`user_data` forces the ISO replacement. The other two resources are not
+replaced, so their field is `null`.
+
+## 📚 6. What the update really did
+
+Before applying, note the number and the UUID of the VM:
+
+```bash
+virsh -c qemu:///system domid carnet
+virsh -c qemu:///system domuuid carnet
+```
+
+Apply the saved plan. A saved plan applies without a question:
+
+```bash
+terraform apply tfplan
+```
+
+```text
+Apply complete! Resources: 1 added, 1 changed, 1 destroyed.
+```
+
+Run both `virsh` commands again. Predict: what has changed?
+
+**Answer:**
+
+The number changed, the UUID did not. The number (`domid`) is given at every
+start: the update restarted the VM. The UUID is the identity of the VM, and an
+update in place keeps it. The UUID is what you compare to know whether a machine
+was replaced.
+
+Wait about thirty seconds for the VM to restart. Predict: which message does
+`bonjour` print now?
+
+```bash
+ssh -F ssh.cfg carnet bonjour
+```
+
+**Answer:**
+
+```text
+Bonjour depuis carnet
+```
+
+The old message. The new ISO is attached, but cloud-init does not replay
+`write_files` on a machine where it already ran it. Its log says so:
+
+```bash
+ssh -F ssh.cfg carnet "sudo grep -o 'config-write_files already ran.*' /var/log/cloud-init.log"
+```
+
+```text
+config-write_files already ran (freq=once-per-instance)
+```
+
+`-o` prints only the part of the line that matches the pattern.
+
+`once-per-instance`: once per machine. The plan told the truth, the VM was
+indeed modified, but that is not enough to apply the new configuration.
+
+## 📚 7. Start again from a fresh disk
+
+cloud-init records what it did **on the disk**. To make it replay everything,
+you need a fresh disk. The `-replace` option asks Terraform to replace a resource
+even though its code has not changed:
+
+```bash
+terraform apply -replace=libvirt_volume.disque
+```
+
+Read the plan before answering `yes`.
+
+**Answer:**
+
+```text
+  # libvirt_domain.vm will be updated in-place
+  # libvirt_volume.disque will be replaced, as requested
+Plan: 1 to add, 1 to change, 1 to destroy.
+```
+
+The disk is replaced on request (`as requested`). The VM is only modified: it
+restarts on the new disk. Wait about thirty seconds, then:
+
+```bash
+ssh -F ssh.cfg carnet bonjour
+virsh -c qemu:///system domuuid carnet
+```
+
+```text
+Bonjour depuis carnet, v2
+```
+
+The new message is there, and the UUID has not changed: the VM is the same, only
+its disk is new. Everything that was on the old disk is lost.
+
+## 📚 8. Provoked error: a mode without quotes
+
+In `cloud-init.yaml`, write the mode without a leading zero and without quotes:
+
+```yaml
+    permissions: 755
+```
+
+Start again from a fresh disk so that cloud-init applies it, then run the script:
+
+```bash
+terraform apply -replace=libvirt_volume.disque
+ssh -F ssh.cfg carnet bonjour
+```
+
+Predict: does the script run?
+
+**Answer:**
+
+```text
+/bin/sh: 0: cannot open /usr/local/bin/bonjour: Permission denied
+```
+
+No. Look at the mode it received:
+
+```bash
+ssh -F ssh.cfg carnet "stat -c '%a %A' /usr/local/bin/bonjour"
+```
+
+```text
+1363 --wxrw--wt
+```
+
+Without a leading zero, YAML reads `755` as a decimal number. cloud-init takes it
+as a mode, and 755 in decimal is 1363 in octal: nobody may read the script any
+more. A mode written `0755`, with the zero, is read as octal and arrives right.
+Quotes remove any doubt.
+
+Your turn: fix the mode, start again from a fresh disk, and check that `stat`
+prints `755` again.
+
+**Answer:**
+
+```yaml
+    permissions: '0755'
+```
+
+```bash
+terraform apply -replace=libvirt_volume.disque
+ssh -F ssh.cfg carnet "stat -c '%a %A' /usr/local/bin/bonjour"
+```
+
+```text
+755 -rwxr-xr-x
+```
+
+## 🧹 9. Clean up
+
+Destroy the course VM. Predict how many resources are destroyed:
+
+```bash
+terraform destroy
+```
+
+Answer `yes`.
+
+**Answer:**
+
+```text
+Destroy complete! Resources: 3 destroyed.
+```
+
+Check that no `carnet` VM or disk is left, then remove the directory:
+
+```bash
+virsh -c qemu:///system list --all --name
+virsh -c qemu:///system vol-list default
+cd
+rm -r ~/cours-carnet
+```
+
+`carnet` must appear in neither list. The challenge has not moved: you will find
+it in the lab directory.
+
+## 🎯 The challenge
+
+Go back to the lab directory and follow the brief (`dsoxlab challenge`). When you
+are done, run `dsoxlab check first-infra-vm-libvirt`.
+
+## Troubleshooting
+
+| Symptom | Cause | What to do |
+|---|---|---|
+| `Volume Creation Failed ... exists already` | a volume with that name already exists in the pool | change the disk name, or remove the old volume |
+| `domifaddr` prints nothing | the VM is still booting, or it lost its network | wait; if nothing comes, check that the MAC is set |
+| `No route to host` after a change | the MAC changed, the VM has no network | set the MAC in `interfaces`, then start again from a fresh disk |
+| `bonjour` keeps the old message | cloud-init does not replay `write_files` | `terraform apply -replace=libvirt_volume.disque` |
+| `Permission denied` on the script | mode written without a zero or quotes | `permissions: '0755'` |
