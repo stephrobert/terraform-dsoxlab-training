@@ -50,9 +50,6 @@ VIRSH = ["virsh", "-c", "qemu:///system"]
 LIBVIRT = "registry.terraform.io/dmacvicar/libvirt"
 VERSION_LIBVIRT = "0.9.9"
 INVENTAIRE = "inventaire.ini"
-CLE = "acces/id_ed25519"
-COMPTE = "deploiement"
-TEMOIN = "/etc/atelier-temoin"
 
 
 # ── Ce que la préparation a retenu ───────────────────────────────────────────
@@ -279,7 +276,9 @@ def test_le_volume_de_brouillon_a_disparu(terrain: dict) -> None:
 # --------------------------------------------------------------------------
 # 6. L'inventaire porte l'adresse réelle, et le playbook a posé son témoin.
 # --------------------------------------------------------------------------
-def test_l_inventaire_porte_l_adresse_reelle_et_le_playbook_a_tourne(terrain: dict) -> None:
+def test_l_inventaire_porte_l_adresse_reelle(terrain: dict) -> None:
+    # D-TF-22 : le contrôle garde l'inventaire et l'adresse réelle, sans lancer Ansible.
+    # Le geste « jouer un playbook » relève de la leçon Provider Ansible, facultative.
     fichier = WORKDIR / INVENTAIRE
     produits = [r for r in _ressources_etat() if r["type"] == "local_file"
                 and Path(r["values"].get("filename", "")).name == INVENTAIRE]
@@ -295,16 +294,4 @@ def test_l_inventaire_porte_l_adresse_reelle_et_le_playbook_a_tourne(terrain: di
     assert re.search(r"(?<![\d.])" + re.escape(adresse) + r"(?![\d.])", fichier.read_text()), message(
         en=f"`{INVENTAIRE}` does not hold {adresse}, the address the DHCP gave the machine.",
         fr=f"`{INVENTAIRE}` ne porte pas {adresse}, l'adresse que le DHCP a donnée à la machine.",
-    )
-    ssh = subprocess.run(
-        ["ssh", "-i", str(WORKDIR / CLE), "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
-         "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
-         "-o", "LogLevel=ERROR", f"{COMPTE}@{adresse}", "cat", TEMOIN],
-        capture_output=True, text=True, timeout=60, check=False,
-    )
-    assert ssh.returncode == 0 and "configuré par Ansible" in ssh.stdout, message(
-        en=f"`{TEMOIN}` is missing on the machine: run the `temoin.yml` playbook "
-        f"with the inventory.\n{ssh.stderr[-400:]}",
-        fr=f"`{TEMOIN}` est absent de la machine : jouez le playbook `temoin.yml` "
-        f"avec l'inventaire.\n{ssh.stderr[-400:]}",
     )

@@ -5,8 +5,8 @@
 Une collègue préparait la machine de l'atelier sur l'hôte libvirt du poste.
 Son `terraform apply` a échoué au milieu, puis elle a été appelée ailleurs.
 Le répertoire de travail est resté tel quel : sa configuration, le state
-qu'elle a laissé, ses entrées dans `entrees.auto.tfvars.json`, la clé du
-compte `deploiement` dans `acces/`, et le playbook de l'atelier, `temoin.yml`.
+qu'elle a laissé, ses entrées dans `entrees.auto.tfvars.json`, et la clé du
+compte `deploiement` dans `acces/`.
 
 Lancez `terraform plan` et lisez le state avant de toucher à quoi que ce
 soit : une partie de l'infrastructure existe déjà, une autre non.
@@ -26,9 +26,7 @@ soit : une partie de l'infrastructure existe déjà, une autre non.
    ressource de sa configuration. Il porte l'adresse que le DHCP a réellement
    donnée à la machine, avec le compte `deploiement` et la clé
    `acces/id_ed25519`, dans le groupe `atelier`.
-6. Le playbook `temoin.yml`, que vous ne modifiez pas, a été **joué** sur la
-   machine avec cet inventaire.
-7. Une fois tout livré, un **second plan n'annonce plus rien**, et rien de ce
+6. Une fois tout livré, un **second plan n'annonce plus rien**, et rien de ce
    qui porte le préfixe n'existe sur l'hôte en dehors du state.
 
 Ne modifiez pas `entrees.auto.tfvars.json` : le correcteur s'appuie sur ses

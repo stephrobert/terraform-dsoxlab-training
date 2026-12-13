@@ -5,8 +5,8 @@
 A colleague was preparing the workshop machine on the libvirt host of the
 workstation. Her `terraform apply` failed halfway, then she was called
 elsewhere. The working directory stayed as it was: her configuration, the
-state she left, her inputs in `entrees.auto.tfvars.json`, the key of the
-`deploiement` account in `acces/`, and the workshop playbook, `temoin.yml`.
+state she left, her inputs in `entrees.auto.tfvars.json`, and the key of the
+`deploiement` account in `acces/`.
 
 Run `terraform plan` and read the state before touching anything: part of the
 infrastructure already exists, part does not.
@@ -26,9 +26,7 @@ infrastructure already exists, part does not.
    resource of its configuration. It holds the address the DHCP actually gave
    the machine, with the `deploiement` account and the `acces/id_ed25519` key,
    in the `atelier` group.
-6. The `temoin.yml` playbook, which you do not modify, has been **run** on the
-   machine with that inventory.
-7. Once everything is delivered, a **second plan announces nothing**, and
+6. Once everything is delivered, a **second plan announces nothing**, and
    nothing that carries the prefix exists on the host outside the state.
 
 Do not modify `entrees.auto.tfvars.json`: the grader relies on its values.
