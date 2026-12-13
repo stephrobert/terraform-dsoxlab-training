@@ -609,7 +609,10 @@ dsoxlab check first-infra-vm-libvirt
 ```
 
 ```text
-PANEL TO CAPTURE
+╭─ Result: first-infra-vm-libvirt ──╮
+│  0 / 100 pts                      │
+│  ░░░░░░░░░░░░░░░░░░░░  0/7 tests  │
+╰───────────────────────────────────╯
 ```
 
 0 out of 7: that is the expected result. The challenge is waiting for you,

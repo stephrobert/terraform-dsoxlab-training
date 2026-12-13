@@ -613,7 +613,10 @@ dsoxlab check first-infra-vm-libvirt
 ```
 
 ```text
-PANNEAU A RELEVER
+╭─ Résultat : first-infra-vm-libvirt ─╮
+│  0 / 100 pts                        │
+│  ░░░░░░░░░░░░░░░░░░░░  0/7 tests    │
+╰─────────────────────────────────────╯
 ```
 
 0 sur 7 : c'est le résultat attendu. Le challenge vous attend, intact.
