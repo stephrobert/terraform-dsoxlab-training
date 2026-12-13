@@ -17,7 +17,7 @@ Page associée : [Créer une VM avec libvirt](https://www.stephane-robert.info/d
 Ce lab crée une vraie machine virtuelle sur votre poste. Il lui faut :
 
 - libvirt joignable en `qemu:///system`, avec le pool `default` et le réseau
-  `default` ;
+  `default` (`192.168.122.0/24`) ;
 - l'image cloud Ubuntu 24.04 dans `/var/tmp/dsoxlab-images/` ;
 - Terraform 1.17 et `jq`, qui lit du JSON en ligne de commande.
 
@@ -44,13 +44,16 @@ de formation (TUI) :
 dsoxlab run first-infra-vm-libvirt
 ```
 
-## 📚 1. Préparer un dossier de travail
+Vous êtes dans `challenge/work`, le répertoire du challenge. N'y touchez pas
+pendant le cours.
 
-Le cours travaille à part, pour ne pas toucher au challenge :
+## 📚 Exercice 1 : écrire la VM et son cloud-init
+
+Le cours travaille dans un répertoire à part :
 
 ```bash
-mkdir ~/cours-carnet
-cd ~/cours-carnet
+mkdir ~/essai-carnet
+cd ~/essai-carnet
 ssh-keygen -t ed25519 -f cle_carnet -N "" -q
 ```
 
@@ -75,6 +78,27 @@ provider "libvirt" {
   uri = "qemu:///system"
 }
 ```
+
+Créez `network-config.yaml`. cloud-init y lit l'adresse fixe de la VM,
+`192.168.122.237`, sa passerelle et son serveur DNS :
+
+```yaml
+version: 2
+ethernets:
+  enp1s0:
+    addresses:
+      - 192.168.122.237/24
+    routes:
+      - to: default
+        via: 192.168.122.1
+    nameservers:
+      addresses:
+        - 192.168.122.1
+```
+
+Le cours va recréer la VM plusieurs fois. Avec une adresse fixe, vous la
+joignez toujours au même endroit. En DHCP, chaque disque neuf reçoit une
+nouvelle adresse.
 
 Créez `cloud-init.yaml`. La première partie crée le compte `operateur` avec votre
 clé. La seconde, `write_files`, dépose un script dans la VM. Complétez les
@@ -107,7 +131,7 @@ remplacera par le contenu de la clé publique.
 
 Créez enfin `main.tf`. Il décrit trois ressources : le disque de la VM, l'image
 ISO qui porte la configuration cloud-init, et la VM elle-même. Complétez les
-trois trous :
+quatre trous :
 
 ```hcl
 resource "libvirt_volume" "disque" {
@@ -132,6 +156,7 @@ resource "libvirt_cloudinit_disk" "init" {
   user_data = templatefile("_______________", {
     cle = trimspace(file("cle_carnet.pub"))
   })
+  network_config = file("___________________")
   meta_data = yamlencode({
     instance-id    = "carnet"
     local-hostname = "carnet"
@@ -169,7 +194,6 @@ resource "libvirt_domain" "vm" {
     ]
     interfaces = [{
       model  = { type = "virtio" }
-      mac    = { address = "52:54:00:ca:7e:01" }
       source = { network = { network = "default" } }
     }]
   }
@@ -182,26 +206,17 @@ output "uuid" {
 
 **Réponse :**
 
-`cloud-init.yaml`, puis `path` deux fois. `templatefile()` lit le fichier et
-remplace `${cle}`. Les deux disques sont branchés par le chemin de leur fichier.
+`cloud-init.yaml`, `network-config.yaml`, puis `path` deux fois.
+`templatefile()` lit le fichier et remplace `${cle}`, `file()` le lit tel quel.
+Les deux disques sont branchés par le chemin de leur fichier.
 
 `backing_store` fait du disque une copie de l'image cloud qui ne stocke que les
 différences : l'image n'est jamais modifiée, et recréer un disque prend une
 seconde.
 
-Question : pourquoi fixer l'adresse MAC de la carte réseau, au lieu de laisser
-libvirt la choisir ?
+## 📚 Exercice 2 : créer la VM
 
-**Réponse :**
-
-Au premier démarrage, Ubuntu écrit sa configuration réseau pour **cette** adresse
-MAC. Sans adresse fixée, le provider en tire une nouvelle à chaque modification
-du domaine, même pour un simple changement de mémoire. La VM redémarre alors
-sans réseau : plus d'adresse, plus de SSH. Fixer la MAC évite ce piège.
-
-## 📚 2. Créer la VM
-
-Initialisez le dossier :
+Initialisez le répertoire :
 
 ```bash
 terraform init
@@ -219,7 +234,7 @@ Répondez `yes` à la question.
 
 ```text
 Plan: 3 to add, 0 to change, 0 to destroy.
-libvirt_cloudinit_disk.init: Creation complete after 0s [id=9e3e5b21b351d181]
+libvirt_cloudinit_disk.init: Creation complete after 0s [id=cd929e4fafb18b9c]
 libvirt_volume.disque: Creation complete after 0s [id=/srv/vm-labs/images/carnet.qcow2]
 libvirt_domain.vm: Creation complete after 1s [name=carnet]
 Apply complete! Resources: 3 added, 0 changed, 0 destroyed.
@@ -228,7 +243,7 @@ Apply complete! Resources: 3 added, 0 changed, 0 destroyed.
 Trois : l'ISO cloud-init, le disque et la VM. L'`id` de l'ISO, le chemin du
 disque et la valeur de `uuid` diffèrent chez vous.
 
-## 📚 3. `running` ne prouve pas que la VM a démarré
+## 📚 Exercice 3 : prouver que la VM a démarré
 
 Regardez l'état de la VM, deux fois, à une vingtaine de secondes d'écart :
 
@@ -238,12 +253,12 @@ virsh -c qemu:///system dominfo carnet
 
 ```text
 State:          running
-CPU time:       4,2s
+CPU time:       0,5s
 ```
 
 ```text
 State:          running
-CPU time:       17,4s
+CPU time:       10,2s
 ```
 
 Seules ces deux lignes nous intéressent ici. `running` dit qu'un processus
@@ -252,25 +267,12 @@ amorçable est `running` elle aussi. Ce qui les distingue, c'est le temps CPU.
 Une VM qui démarre en consomme plusieurs secondes. Une VM qui cherche un disque
 en vain reste autour de 0,3 s.
 
-La vraie preuve est une connexion. Cherchez l'adresse que le réseau `default` a
-donnée à la VM :
-
-```bash
-virsh -c qemu:///system domifaddr carnet --source lease
-```
-
-```text
- Name       MAC address          Protocol     Address
--------------------------------------------------------------------------------
- vnet288    52:54:00:ca:7e:01    ipv4         192.168.122.97/24
-```
-
-Si la commande ne rend rien, attendez quelques secondes et relancez-la. Créez
-`ssh.cfg` avec votre adresse, sans le `/24` :
+La vraie preuve est une connexion. Créez `ssh.cfg`, qui regroupe les réglages
+de connexion à la VM :
 
 ```text
 Host carnet
-  HostName 192.168.122.97
+  HostName 192.168.122.237
   User operateur
   IdentityFile cle_carnet
   StrictHostKeyChecking no
@@ -291,6 +293,9 @@ carnet
 Bonjour depuis carnet
 ```
 
+Si la connexion est refusée, la VM démarre encore : attendez quelques secondes
+et relancez.
+
 À vous : vérifiez le mode, le propriétaire et le groupe du script avec `stat`.
 Le format `%a %U %G` les affiche dans cet ordre.
 
@@ -304,7 +309,7 @@ ssh -F ssh.cfg carnet "stat -c '%a %U %G' /usr/local/bin/bonjour"
 755 root root
 ```
 
-## 📚 4. Un plan sans changement
+## 📚 Exercice 4 : un plan sans changement
 
 Juste après un apply, le code et la VM disent la même chose. L'option
 `-detailed-exitcode` traduit le résultat du plan en code de retour, que
@@ -323,7 +328,7 @@ No changes. Your infrastructure matches the configuration.
 `0` : rien à faire. `2` voudrait dire qu'un changement attend, `1` que le plan a
 échoué. Un script peut tester ce code sans lire la sortie.
 
-## 📚 5. Lire le plan en JSON
+## 📚 Exercice 5 : lire le plan en JSON
 
 Dans `cloud-init.yaml`, changez le message : `Bonjour depuis carnet, v2`.
 Enregistrez le plan dans un fichier avec `-out`, puis convertissez-le en JSON :
@@ -391,7 +396,7 @@ null
 C'est `user_data` qui force le remplacement de l'ISO. Les deux autres ressources
 ne sont pas remplacées, donc leur champ vaut `null`.
 
-## 📚 6. Ce que la mise à jour a vraiment fait
+## 📚 Exercice 6 : vérifier ce que la mise à jour a fait
 
 Avant d'appliquer, relevez le numéro et l'UUID de la VM :
 
@@ -444,23 +449,22 @@ config-write_files already ran (freq=once-per-instance)
 ```
 
 `-o` n'affiche que la partie de la ligne qui correspond au motif.
-
 `once-per-instance` : une fois par machine. Le plan disait vrai, la VM a bien été
 modifiée, mais cela ne suffit pas à appliquer la nouvelle configuration.
 
-## 📚 7. Repartir d'un disque neuf
+## 📚 Exercice 7 : repartir d'une VM neuve
 
 cloud-init garde la trace de ce qu'il a fait **sur le disque**. Pour qu'il
 rejoue tout, il faut un disque neuf. L'option `-replace` demande à Terraform de
-remplacer une ressource même si son code n'a pas changé :
+remplacer une ressource même si son code n'a pas changé. Essayez d'abord sur le
+disque seul, et relevez le numéro de la VM avant et après :
 
 ```bash
+virsh -c qemu:///system domid carnet
 terraform apply -replace=libvirt_volume.disque
 ```
 
 Lisez le plan avant de répondre `yes`.
-
-**Réponse :**
 
 ```text
   # libvirt_domain.vm will be updated in-place
@@ -468,23 +472,51 @@ Lisez le plan avant de répondre `yes`.
 Plan: 1 to add, 1 to change, 1 to destroy.
 ```
 
-Le disque est remplacé « à la demande » (`as requested`). La VM est seulement
-modifiée : elle redémarre sur le nouveau disque. Attendez une trentaine de
-secondes, puis :
+Le disque est remplacé « à la demande » (`as requested`), et la VM doit être
+modifiée. Prédisez : la VM va-t-elle redémarrer sur le disque neuf ?
+
+**Réponse :**
+
+```text
+Apply complete! Resources: 1 added, 0 changed, 1 destroyed.
+```
+
+Non. Regardez le résumé : `0 changed`, alors que le plan annonçait une
+modification. Le disque neuf porte le même nom que l'ancien, donc le même
+chemin : au moment de l'appliquer, le provider ne trouve rien à changer dans la
+VM. `virsh domid carnet` rend le même numéro qu'avant, et `bonjour` affiche
+toujours l'ancien message. La VM tourne encore sur l'ancien disque, effacé mais
+toujours ouvert.
+
+Le plan est une prévision, le résumé de l'apply dit ce qui a été fait. Pour
+repartir vraiment de zéro, remplacez le disque **et** la VM :
+
+```bash
+terraform apply -replace=libvirt_volume.disque -replace=libvirt_domain.vm
+```
+
+```text
+  # libvirt_domain.vm will be replaced, as requested
+  # libvirt_volume.disque will be replaced, as requested
+Plan: 2 to add, 0 to change, 2 to destroy.
+Apply complete! Resources: 2 added, 0 changed, 2 destroyed.
+```
+
+Attendez une trentaine de secondes, puis :
 
 ```bash
 ssh -F ssh.cfg carnet bonjour
-virsh -c qemu:///system domuuid carnet
+terraform output uuid
 ```
 
 ```text
 Bonjour depuis carnet, v2
 ```
 
-Le nouveau message est là, et l'UUID n'a pas changé : la VM est la même, seul
-son disque est neuf. Tout ce qui était sur l'ancien disque est perdu.
+Le nouveau message est là, et l'UUID a changé : c'est une autre machine. Tout ce
+qui était sur l'ancienne est perdu.
 
-## 📚 8. Erreur provoquée : un mode sans guillemets
+## 📚 Exercice 8 : un mode écrit sans guillemets
 
 Dans `cloud-init.yaml`, écrivez le mode sans zéro et sans guillemets :
 
@@ -492,14 +524,15 @@ Dans `cloud-init.yaml`, écrivez le mode sans zéro et sans guillemets :
     permissions: 755
 ```
 
-Repartez d'un disque neuf pour que cloud-init l'applique, puis lancez le script :
+Repartez d'une VM neuve pour que cloud-init l'applique, puis lancez le script :
 
 ```bash
-terraform apply -replace=libvirt_volume.disque
+terraform apply -replace=libvirt_volume.disque -replace=libvirt_domain.vm
 ssh -F ssh.cfg carnet bonjour
 ```
 
-Prédisez : le script se lance-t-il ?
+Le plan remplace cette fois les trois ressources : l'ISO change aussi. Prédisez :
+le script se lance-t-il ?
 
 **Réponse :**
 
@@ -522,7 +555,7 @@ comme un mode, et 755 en décimal vaut 1363 en octal : plus personne n'a le droi
 de lire le script. Un mode écrit `0755`, avec le zéro, est lu en octal et arrive
 juste. Les guillemets lèvent toute ambiguïté.
 
-À vous : corrigez le mode, repartez d'un disque neuf, et vérifiez que `stat`
+À vous : corrigez le mode, repartez d'une VM neuve, et vérifiez que `stat`
 affiche de nouveau `755`.
 
 **Réponse :**
@@ -532,7 +565,7 @@ affiche de nouveau `755`.
 ```
 
 ```bash
-terraform apply -replace=libvirt_volume.disque
+terraform apply -replace=libvirt_volume.disque -replace=libvirt_domain.vm
 ssh -F ssh.cfg carnet "stat -c '%a %A' /usr/local/bin/bonjour"
 ```
 
@@ -540,7 +573,7 @@ ssh -F ssh.cfg carnet "stat -c '%a %A' /usr/local/bin/bonjour"
 755 -rwxr-xr-x
 ```
 
-## 🧹 9. Nettoyer
+## 🧹 Nettoyage
 
 Détruisez la VM du cours. Prédisez le nombre de ressources détruites :
 
@@ -556,29 +589,52 @@ Répondez `yes`.
 Destroy complete! Resources: 3 destroyed.
 ```
 
-Vérifiez qu'il ne reste ni VM ni disque `carnet`, puis retirez le dossier :
+Supprimez ensuite le répertoire d'essai. La dernière commande compte les
+répertoires d'essai qui restent :
 
 ```bash
-virsh -c qemu:///system list --all --name
-virsh -c qemu:///system vol-list default
-cd
-rm -r ~/cours-carnet
+cd ~
+rm -rf ~/essai-carnet
+ls -d ~/essai-* 2>/dev/null | wc -l
 ```
 
-`carnet` ne doit apparaître dans aucune des deux listes. Le challenge n'a pas
-bougé : vous le retrouvez dans le dossier du lab.
+```text
+0
+```
+
+Quittez la session du lab et remettez le lab à zéro. `dsoxlab reset` recopie
+les fichiers de départ du challenge dans `challenge/work`. Il vous demande de
+confirmer : répondez `y`.
+
+```bash
+exit
+dsoxlab reset first-infra-vm-libvirt
+dsoxlab check first-infra-vm-libvirt
+```
+
+```text
+PANNEAU A RELEVER
+```
+
+0 sur 7 : c'est le résultat attendu. Le challenge vous attend, intact.
 
 ## 🎯 Le challenge
 
-Retournez dans le dossier du lab et suivez l'énoncé (`dsoxlab challenge`).
-Quand vous avez fini, lancez `dsoxlab check first-infra-vm-libvirt`.
+À vous, seul cette fois : décrire une autre VM, puis prédire par le plan
+quelles modifications la gardent et lesquelles la remplacent.
+
+```bash
+dsoxlab run first-infra-vm-libvirt
+dsoxlab challenge first-infra-vm-libvirt
+```
 
 ## Dépannage
 
 | Symptôme | Cause | Que faire |
 |---|---|---|
 | `Volume Creation Failed ... exists already` | un volume de ce nom existe déjà dans le pool | changez le nom du disque, ou retirez l'ancien volume |
-| `domifaddr` ne rend rien | la VM démarre encore, ou elle a perdu son réseau | attendez ; si rien ne vient, vérifiez que la MAC est fixée |
-| `No route to host` après une modification | la MAC a changé, la VM n'a plus de réseau | fixez la MAC dans `interfaces`, puis repartez d'un disque neuf |
-| `bonjour` garde l'ancien message | cloud-init ne rejoue pas `write_files` | `terraform apply -replace=libvirt_volume.disque` |
+| `No route to host` juste après un apply | la VM démarre encore | attendez quelques secondes, puis relancez |
+| `No route to host` qui dure, VM en DHCP | une mise à jour du domaine a changé l'adresse MAC, et Ubuntu lie son réseau à la MAC du premier démarrage | une adresse fixe dans `network_config`, comme dans ce cours |
+| `bonjour` garde l'ancien message | cloud-init ne rejoue pas `write_files` | `-replace` sur le disque **et** la VM |
+| `0 changed` alors que le plan annonçait `1 to change` | le disque remplacé garde le même chemin | `-replace` sur le disque **et** la VM |
 | `Permission denied` sur le script | mode écrit sans zéro ni guillemets | `permissions: '0755'` |
