@@ -172,6 +172,14 @@ sections:
       - environments/terraform-in-automation
       - environments/reviewed-plan-handoff
 
+  # Terragrunt prolonge `environments` : la même configuration déployée dans
+  # plusieurs environnements, sans recopier la source ni les valeurs.
+  - id: terragrunt
+    title: "Terragrunt"
+    description: "Organize a Terragrunt live repo: units, a root.hcl, shared environment files, the environment deduced from the folder path."
+    labs:
+      - terragrunt/live-repo-root-env
+
   # ─────────────────────────────────────────────────────────────────────────
   # ORDRE CHALLENGÉ : `aws` REMONTE avant `hcp-terraform`. On maîtrise d'abord
   # le cœur (langage, état, modules) et on l'applique ensuite à un vrai provider

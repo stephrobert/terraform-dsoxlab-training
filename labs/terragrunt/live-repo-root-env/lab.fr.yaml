@@ -1,0 +1,6 @@
+id: terragrunt-live-repo-root-env
+title: Structurer un live repo Terragrunt sans rien recopier
+description: Vous remontez dans _env et root.hcl ce que plusieurs units
+  recopient, vous déduisez l'environnement du chemin, et vous prouvez par
+  terragrunt render et terragrunt plan d'où vient chaque valeur.
+doc_url: https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terragrunt/structurer-live-repo/#mettre-en-pratique

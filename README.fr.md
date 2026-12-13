@@ -261,6 +261,12 @@ est générée à partir des vrais `lab.yaml` : lancez
 | `environments-terraform-in-automation` | Exécuter Terraform en automation (CI/CD) | l3 | TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/environnements/terraform-en-automation/) |
 | `environments-reviewed-plan-handoff` | Acheminer un plan relu jusqu'à un apply autorisé | l2 | TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/environnements/acheminer-plan-revu-jusqu-a-apply/#mettre-en-pratique) |
 
+### Terragrunt
+
+| Lab (id) | Titre | Niveau | Certif | Runtime | Guide compagnon |
+|---|---|---|---|---|---|
+| `terragrunt-live-repo-root-env` | Structurer un live repo Terragrunt sans rien recopier | l2 | - | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terragrunt/structurer-live-repo/#mettre-en-pratique) |
+
 ### Terraform on AWS (via Floci)
 
 | Lab (id) | Titre | Niveau | Certif | Runtime | Guide compagnon |
@@ -311,7 +317,7 @@ est générée à partir des vrais `lab.yaml` : lancez
 | `level-exams-write-provision` | Épreuve de niveau A : écrire et provisionner un environnement de démonstration | l2 | - | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/epreuves/ecrire-et-provisionner-un-environnement/) |
 | `level-exams-operate-state` | Épreuve de niveau B : reprendre l'exploitation d'une plateforme | l3 | - | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/epreuves/reprendre-l-exploitation-d-une-plateforme/) |
 
-_104 labs, table générée par `scripts/gen_catalog.py`._
+_105 labs, table générée par `scripts/gen_catalog.py`._
 <!-- LABS:END -->
 
 ## Contribuer et licence

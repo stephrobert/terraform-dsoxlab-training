@@ -1,0 +1,67 @@
+---
+# Lab « structurer un live repo Terragrunt » : joué par `dsoxlab run` sur
+# localhost, APRÈS la copie des fixtures.
+#
+# Le point de départ est entièrement porté par les fixtures : un module local
+# et trois units qui recopient tous la même source, le même mot d'accueil et
+# leur environnement. Ce playbook ne fait qu'exiger les versions que le lab
+# épingle, et retirer ce qu'une partie précédente a laissé dans le workdir.
+
+- name: Préparer le lab « structurer un live repo Terragrunt »
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Lire la version de Terraform du poste
+      ansible.builtin.command: terraform version -json
+      register: terraform_du_poste
+      changed_when: false
+      failed_when: false
+
+    - name: Exiger Terraform 1.17.x, le moteur que ce lab épingle
+      vars:
+        trouvee: "{{ (terraform_du_poste.stdout | from_json).terraform_version if terraform_du_poste.rc == 0 else '' }}"
+      ansible.builtin.assert:
+        that:
+          - trouvee | length > 0
+          - trouvee is version('1.17.0', '>=')
+          - trouvee is version('1.18.0', '<')
+        fail_msg: >-
+          Ce lab exige Terraform 1.17.x, trouvé : {{ trouvee or 'aucun terraform dans le PATH' }}.
+          / This lab requires Terraform 1.17.x, found: {{ trouvee or 'no terraform in PATH' }}.
+        quiet: true
+
+    - name: Lire la version de Terragrunt du poste
+      ansible.builtin.command: terragrunt --version
+      register: terragrunt_du_poste
+      changed_when: false
+      failed_when: false
+
+    - name: Exiger Terragrunt 1.2.x, la version que ce lab épingle
+      vars:
+        trouvee: "{{ (terragrunt_du_poste.stdout | regex_search('v([0-9.]+)', '\\1') | first) if terragrunt_du_poste.rc == 0 else '' }}"
+      ansible.builtin.assert:
+        that:
+          - trouvee | length > 0
+          - trouvee is version('1.2.0', '>=')
+          - trouvee is version('1.3.0', '<')
+        fail_msg: >-
+          Ce lab exige Terragrunt 1.2.x, trouvé : {{ trouvee or 'aucun terragrunt dans le PATH' }}.
+          / This lab requires Terragrunt 1.2.x, found: {{ trouvee or 'no terragrunt in PATH' }}.
+        quiet: true
+
+    - name: Retirer les caches qu'une partie précédente a laissés
+      ansible.builtin.find:
+        paths: "{{ lab_workdir }}"
+        patterns: [".terragrunt-cache"]
+        file_type: directory
+        hidden: true
+        recurse: true
+      register: caches
+
+    - name: Supprimer ces caches
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ caches.files }}"
+      loop_control:
+        label: "{{ item.path }}"

@@ -1,7 +1,7 @@
 {
-  "genere_le": "2026-12-13 08:27:21",
+  "genere_le": "2026-12-13 19:00:01",
   "terraform": "Terraform v1.17.3",
-  "dsoxlab": "dsoxlab 0.13.2",
+  "dsoxlab": "dsoxlab 0.13.6",
   "labs": {
     "aws-backend-s3-remote-state": {
       "id": "aws-backend-s3-remote-state",
@@ -866,6 +866,18 @@
       "traces": [],
       "pourquoi": "",
       "horodatage": "2026-12-07T18:02:44+01:00"
+    },
+    "terragrunt-live-repo-root-env": {
+      "id": "terragrunt-live-repo-root-env",
+      "chemin": "terragrunt/live-repo-root-env",
+      "verdict": "VALIDE",
+      "score_avant": 0,
+      "score_apres": 100,
+      "tests": "4/4",
+      "duree_s": 10.5,
+      "traces": [],
+      "pourquoi": "",
+      "horodatage": "2026-12-13T19:00:01+01:00"
     },
     "tf-challenge-calculer-des-valeurs": {
       "id": "tf-challenge-calculer-des-valeurs",
