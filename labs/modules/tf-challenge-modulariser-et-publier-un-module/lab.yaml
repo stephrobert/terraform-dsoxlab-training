@@ -1,8 +1,8 @@
 ---
-id: level-exams-modularize
-title: 'Level C exam: turn copy-pasted code into a versioned module'
+id: tf-challenge-modulariser-et-publier-un-module
+title: Modularize and publish a versioned module
 description: Two teams copy-pasted the same machine configuration. Turn it into a tested module published in a local Git repository, release a minor then a major version, and have both teams consume it, one pinned to content, the other following releases, without recreating the machines already in service. Graded on the real state.
-section: level-exams
+section: modules
 level: l3
 difficulty: advanced
 # Challenge du module `modules` depuis la commande TF-LABS-2 (fiche 3.9,
@@ -12,7 +12,7 @@ lab_type: challenge
 estimated_time: 2h
 # Seuil commun aux challenges et aux épreuves du catalogue : 70 % du barème.
 exam_passing_score: 70
-# Recréer les machines en service invalide l'épreuve, quel que soit le score.
+# Recréer les machines en service invalide le challenge, quel que soit le score.
 exam_blocking_checks:
 - test_modularize_le_projet_en_service_garde_ses_machines
 skills:

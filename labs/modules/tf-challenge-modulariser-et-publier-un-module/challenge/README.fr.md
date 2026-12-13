@@ -10,10 +10,10 @@ deux copies fait foi.
 La direction technique tranche : une seule configuration, publiée comme un
 module versionné. L'équipe data veut pouvoir figer ce qu'elle déploie ;
 l'équipe web, en production, veut les correctifs sans rien réécrire, et
-surtout sans perdre ses machines. Il n'y a ni cours ni indice dans cette
-épreuve : elle mesure ce que vous savez déjà faire.
+surtout sans perdre ses machines. Il n'y a ni cours ni indice dans ce
+challenge : il mesure ce que vous savez déjà faire.
 
-## Épreuve de niveau C : faire d'un copier-coller un module versionné
+## Modulariser et publier un module versionné
 
 Deux équipes ont copié-collé la même configuration de machine libvirt, et les
 deux copies ont divergé. `equipe-web/` est **en service** : ses deux machines
@@ -59,10 +59,10 @@ Des résultats, vérifiés sur l'état réel, jamais sur la forme de votre code 
 `dsoxlab check` affiche le score, le verdict au regard du seuil de 70 %
 du barème, et le nom de chaque contrôle non satisfait. Ce nom commence
 par la compétence qu'il note : `modularize`, `reuse`. Aucun message d'aide ne
-s'affiche, même avec `-v` : c'est une épreuve.
+s'affiche, même avec `-v` : c'est un challenge.
 
 Un contrôle est bloquant : `modularize le projet en service garde ses machines`.
-Recréer les machines en service ne se rattrape pas : s'il échoue, l'épreuve est
-refusée quel que soit le score.
+Recréer les machines en service ne se rattrape pas : s'il échoue, le challenge est
+refusé quel que soit le score.
 
 Pour faire noter : `dsoxlab check`.

@@ -244,6 +244,7 @@ est générée à partir des vrais `lab.yaml` : lancez
 | `modules-test-module` | Prouver un module avec terraform test, mutations comprises | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/modules/tester-module/) |
 | `modules-module-best-practices` | Rendre un module composable, et le prouver depuis le JSON du plan | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/modules/bonnes-pratiques-modules/) |
 | `modules-module-anti-patterns` | Refactorer un projet copié-collé sans rien détruire | l2 | TF-ASSOCIATE · TF-PROFESSIONAL | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/modules/anti-patterns-modules/) |
+| `tf-challenge-modulariser-et-publier-un-module` | Modulariser et publier un module versionné | l3 | - | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/modulariser-et-publier-un-module/) |
 
 ### Environments
 
@@ -309,7 +310,6 @@ est générée à partir des vrais `lab.yaml` : lancez
 |---|---|---|---|---|---|
 | `level-exams-write-provision` | Épreuve de niveau A : écrire et provisionner un environnement de démonstration | l2 | - | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/epreuves/ecrire-et-provisionner-un-environnement/) |
 | `level-exams-operate-state` | Épreuve de niveau B : reprendre l'exploitation d'une plateforme | l3 | - | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/epreuves/reprendre-l-exploitation-d-une-plateforme/) |
-| `level-exams-modularize` | Épreuve de niveau C : faire d'un copier-coller un module versionné | l3 | - | shell | [guide](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/challenges/modulariser-et-publier-un-module/) |
 
 _104 labs, table générée par `scripts/gen_catalog.py`._
 <!-- LABS:END -->

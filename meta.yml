@@ -153,6 +153,7 @@ sections:
       - modules/test-module
       - modules/module-best-practices
       - modules/module-anti-patterns
+      - modules/tf-challenge-modulariser-et-publier-un-module
 
   # ─────────────────────────────────────────────────────────────────────────
   - id: environments
@@ -241,7 +242,6 @@ sections:
     labs:
       - level-exams/write-provision
       - level-exams/operate-state
-      - level-exams/modularize
 
 # Envoi des preuves vers le compte facultatif du site, par `dsoxlab login` puis
 # `dsoxlab push`. Rien ne part sans ces deux gestes de l'apprenant. Toutes ces

@@ -40,7 +40,7 @@ from conftest import exiger_workdir, message, workdir_lab
 pytestmark = pytest.mark.no_replay
 
 WORKDIR = workdir_lab(__file__)
-LAB_ID = "level-exams-modularize"
+LAB_ID = "tf-challenge-modulariser-et-publier-un-module"
 VIRSH = ["virsh", "-c", "qemu:///system"]
 SECONDES_CPU_MINIMUM = 2.0
 MEMOIRE_KIB = {"petite": 512 * 1024, "moyenne": 768 * 1024}
