@@ -30,6 +30,9 @@ sections:
   - id: environments
     title: "Environnements"
     description: "Organiser plusieurs environnements : structure du repo, séparation dev/staging/prod, variables par environnement, workspaces (et quand les utiliser), monorepo vs repo par stack."
+  - id: terragrunt
+    title: "Terragrunt"
+    description: "Organiser un live repo Terragrunt : units, un root.hcl, des fichiers d'environnement partagés, l'environnement déduit du chemin du dossier."
   - id: aws
     title: "Terraform sur AWS (via Floci)"
     description: "Appliquer Terraform à un vrai provider cloud émulé en local par Floci : première EC2, security group/subnet/instance, IAM, backend S3 remote state, launch template + autoscaling, import/moved/drift. Alimente les capstones du Professional (objectifs 1 et 5)."

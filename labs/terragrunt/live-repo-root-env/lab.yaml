@@ -1,0 +1,30 @@
+id: terragrunt-live-repo-root-env
+title: Structure a Terragrunt live repo without copying anything
+description: Move what several units copy into _env and root.hcl, derive the
+  environment from the path, and prove with terragrunt render and terragrunt
+  plan where each value comes from.
+section: terragrunt
+level: l2
+difficulty: intermediate
+lab_type: lab
+estimated_time: 35m
+skills:
+- terraform
+- terragrunt
+- environnements
+- modules
+distros:
+- debian13
+doc_url: https://www.stephane-robert.info/en/docs/infra-as-code/provisionnement/terragrunt/structurer-live-repo/#put-it-into-practice
+runtime:
+  type: shell
+  workdir: challenge/work
+  fixtures:
+  - modules/message/main.tf
+  - live/recette/catalogue/terragrunt.hcl
+  - live/recette/panier/terragrunt.hcl
+  - live/production/catalogue/terragrunt.hcl
+validation:
+  functional: true
+  security: false
+  persistence_after_reboot: false
