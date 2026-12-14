@@ -281,7 +281,21 @@ def test_modularize_les_tests_voient_une_regression(regression: str) -> None:
     )
 
 
+def _web_passe_par_un_module() -> bool:
+    etat = _terraform(WORKDIR / "equipe-web", "state", "list").stdout
+    return re.search(r"^module\..*libvirt_domain\.", etat, re.M) is not None
+
+
 def test_modularize_le_projet_en_service_garde_ses_machines() -> None:
+    """Le contrôle BLOQUANT : il ne note que ce qui ne se rattrape pas.
+
+    Une machine recréée ou arrêtée le fait échouer à tout moment, migration
+    faite ou non. Tant que equipe-web ne passe pas encore par un module, il
+    n'a rien gagné : il s'ignore (skip), ce qui ne rapporte aucun point et ne
+    bloque pas. Un check en cours de travail n'est donc plus annoncé « refusé ».
+    La migration elle-même est notée à part, sans blocage, par
+    test_modularize_le_projet_en_service_passe_au_module.
+    """
     e = _epreuve()
     for cote, uuid in e["uuid_web"].items():
         nom = f"{e['prefixe']}-web-{cote}"
@@ -294,8 +308,15 @@ def test_modularize_le_projet_en_service_garde_ses_machines() -> None:
             en=f"{nom} is no longer running.",
             fr=f"{nom} ne tourne plus.",
         )
-    etat = _terraform(WORKDIR / "equipe-web", "state", "list").stdout
-    assert re.search(r"^module\..*libvirt_domain\.", etat, re.M), message(
+    if not _web_passe_par_un_module():
+        pytest.skip(message(
+            en="equipe-web does not use the module yet: nothing to keep so far.",
+            fr="equipe-web ne passe pas encore par le module : rien à garder pour l'instant.",
+        ))
+
+
+def test_modularize_le_projet_en_service_passe_au_module() -> None:
+    assert _web_passe_par_un_module(), message(
         en="equipe-web does not manage its machines through a module.",
         fr="equipe-web ne gère pas ses machines par un module.",
     )

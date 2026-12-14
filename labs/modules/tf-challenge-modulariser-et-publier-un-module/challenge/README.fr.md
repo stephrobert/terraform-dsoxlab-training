@@ -63,6 +63,9 @@ s'affiche, même avec `-v` : c'est un challenge.
 
 Un contrôle est bloquant : `modularize le projet en service garde ses machines`.
 Recréer les machines en service ne se rattrape pas : s'il échoue, le challenge est
-refusé quel que soit le score.
+refusé quel que soit le score. Il ne note que les machines elles-mêmes : tant que
+`equipe-web` ne passe pas encore par le module, il est ignoré et ne rapporte rien.
+Le passage d'`equipe-web` au module, avec un plan vide, est noté par un autre
+contrôle, qui ne bloque pas.
 
 Pour faire noter : `dsoxlab check`.
