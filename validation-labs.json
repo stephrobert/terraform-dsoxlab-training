@@ -1,5 +1,5 @@
 {
-  "genere_le": "2026-12-13 22:41:47",
+  "genere_le": "2026-12-14 08:50:20",
   "terraform": "Terraform v1.17.3",
   "dsoxlab": "dsoxlab 0.13.6",
   "labs": {
@@ -933,11 +933,11 @@
       "verdict": "VALIDE",
       "score_avant": 0,
       "score_apres": 100,
-      "tests": "10/10",
-      "duree_s": 50.4,
+      "tests": "11/11",
+      "duree_s": 53.5,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-13T08:27:20+01:00"
+      "horodatage": "2026-12-14T08:50:20+01:00"
     },
     "tf-challenge-premier-cycle-terraform": {
       "id": "tf-challenge-premier-cycle-terraform",
