@@ -1,5 +1,5 @@
 {
-  "genere_le": "2026-12-14 08:50:20",
+  "genere_le": "2026-12-14 09:30:31",
   "terraform": "Terraform v1.17.3",
   "dsoxlab": "dsoxlab 0.13.6",
   "labs": {
@@ -226,10 +226,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "7/7",
-      "duree_s": 29.0,
+      "duree_s": 27.8,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-12T19:04:10+01:00"
+      "horodatage": "2026-12-14T09:29:31+01:00"
     },
     "environments-separate-environments": {
       "id": "environments-separate-environments",
@@ -262,10 +262,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "14/14",
-      "duree_s": 48.1,
+      "duree_s": 45.9,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-12T19:05:23+01:00"
+      "horodatage": "2026-12-14T09:30:17+01:00"
     },
     "environments-when-to-use-workspaces": {
       "id": "environments-when-to-use-workspaces",
@@ -778,10 +778,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "6/6",
-      "duree_s": 14.8,
+      "duree_s": 13.4,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-12T19:04:34+01:00"
+      "horodatage": "2026-12-14T09:30:31+01:00"
     },
     "state-removed-block": {
       "id": "state-removed-block",
