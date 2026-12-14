@@ -3,12 +3,12 @@ title: Hand a reviewed plan over to an authorised apply
 description: Bind a saved plan to its commit, its lock file and its environment,
   then make the apply step refuse a substituted plan, another commit, another
   environment or a contribution branch, without leaking a sensitive value.
-  Professional objectives 3c (workflow in automation) and 1c (apply a saved plan).
+  Advanced objectives 3c (workflow in automation) and 1c (apply a saved plan).
 section: environments
 level: l2
 difficulty: intermediate
 lab_type: lab
-estimated_time: 45m
+estimated_time: 60m
 skills:
 - terraform
 - environnements

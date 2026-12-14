@@ -2,8 +2,8 @@
 
 ## La situation
 
-**Sous-objectifs d'examen visés : 3a (contraintes de version, Professional) et
-5b (mise à jour des providers, Professional).**
+**Sous-objectifs d'examen visés : 3a (contraintes de version, Advanced) et
+5b (mise à jour des providers, Advanced).**
 
 Le service de facturation tourne dans deux environnements, `dev` et `preprod`.
 Chacun est une racine Terraform avec son state et son lock file. Les deux

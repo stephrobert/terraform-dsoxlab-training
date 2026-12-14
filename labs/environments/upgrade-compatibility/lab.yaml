@@ -2,7 +2,7 @@ id: environments-upgrade-compatibility
 title: Upgrade Terraform, a provider and a module step by step
 description: Upgrade one version cycle at a time, the provider then the module,
   on a test root before promoting it, with a state snapshot before each change,
-  and make the previous Terraform binary refuse the configuration. Professional
+  and make the previous Terraform binary refuse the configuration. Advanced
   objectives 3a (version constraints) and 5b (provider upgrades).
 section: environments
 level: l2

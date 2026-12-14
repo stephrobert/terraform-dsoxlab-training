@@ -106,6 +106,13 @@ Plan: 1 to add, 0 to change, 1 to destroy.
 The change reads clearly: the message goes from `bonjour` to `bonjour v2`. The
 deployed file only holds the checksum of the token, never the token itself.
 
+Question: will the deployed file be changed in place or replaced, and which
+line of the plan says so?
+
+**Answer:** replaced. The first line says so (`must be replaced`), and
+`# forces replacement` names the attribute that requires it, `content`. The
+summary confirms it: `1 to add, 0 to change, 1 to destroy`.
+
 ## 📚 3. Apply the reviewed plan, and only that one
 
 The apply step checks the manifest first. `sha256sum -c` computes each
@@ -133,7 +140,8 @@ sha256sum: WARNING: 1 listed file could not be read
 1
 ```
 
-A code other than 0: the step stops there. Put the plan back and check again:
+`echo $?` prints the exit code of the previous command: 0 if it succeeded,
+something else if it failed. A code other than 0: the step stops there. Put the plan back and check again:
 
 ```bash
 mv mis-de-cote.tfplan alpha.tfplan
@@ -166,6 +174,24 @@ jeton_sha256=e8e49f434bc556138203e471d0235b829cbc5ce220970995b205ad2f63e07042
 
 A `terraform apply` without a file would compute a plan at apply time: it
 would no longer be the one that was reviewed.
+
+Predict: what does a second `terraform apply` of the same file do?
+
+```bash
+terraform apply alpha.tfplan
+```
+
+**Answer:**
+
+```text
+Error: Saved plan is stale
+
+The given plan file can no longer be applied because the state was changed by
+another operation after the plan was created.
+```
+
+The first apply moved the state forward. The plan was computed on the old
+state: Terraform refuses to apply it a second time.
 
 ## 📚 4. Substitute the plan, the commit, the environment
 
@@ -206,24 +232,24 @@ gives it away.
 Your turn: put the reviewed plan and its manifest back, with the three
 commands at the start of this step.
 
-**The changed commit.** A commit lands on `main` after the review:
+**The changed commit.** A commit lands on `main` after the review. Predict:
+does the manifest notice it?
 
 ```bash
 git commit --allow-empty -m "Commit arrivé après la revue"
 sha256sum -c alpha.manifeste
 ```
 
+**Answer:** no.
+
 ```text
 alpha.tfplan: OK
 .terraform.lock.hcl: OK
 ```
 
-The manifest sees nothing: the plan did not move. But the repository is no
-longer at the commit that produced it. Your turn: write the check that
-compares the current commit with `alpha.commit`. `cmp` compares two files;
-with `-` instead of a name, it reads what the pipe sends it.
-
-**Answer:**
+The plan did not move, but the repository is no longer at the commit that
+produced it. `alpha.commit` is what tells. `cmp` compares two files; with `-`
+instead of a name, it reads what the pipe sends it:
 
 ```bash
 git rev-parse HEAD | cmp - alpha.commit
@@ -262,6 +288,27 @@ Terraform refuses on its own. A plan carries the identity of the state it was
 computed on, its `lineage`, and `alpha` and `beta` each have their own. This
 refusal comes free; the two previous ones did not.
 
+This refusal depends on the states. The apply step can also check for itself
+which environment the artifacts were prepared for. Your turn: write `beta` into
+the file `../beta/beta.environnement`, as the preparation of `beta` would. Then
+write, from `alpha`, the check that refuses this file. `echo` writes a text,
+`>` stores it in a file, and the `-x` option of `grep` only accepts the whole
+line.
+
+**Answer:**
+
+```bash
+echo beta > ../beta/beta.environnement
+grep -x alpha ../beta/beta.environnement
+echo $?
+```
+
+```text
+1
+```
+
+The file says `beta`, not `alpha`: `grep` finds nothing and the check fails.
+
 ## 📚 5. An untrusted contribution
 
 The `essai` branch is a contribution nobody reviewed. Its author prepares their
@@ -295,11 +342,8 @@ alpha.tfplan: OK
 ```
 
 The question "where does this plan come from?" is missing.
-`git branch --show-current` prints the current branch. Your turn: write the
-check that fails outside `main`. The `-x` option of `grep` only accepts the
-whole line.
-
-**Answer:**
+`git branch --show-current` prints the current branch. The same `grep -x` as
+for the environment refuses anything that is not `main`:
 
 ```bash
 git branch --show-current | grep -x main
@@ -339,7 +383,156 @@ Go back to `main`:
 git switch main
 ```
 
-## 📚 6. Three protections, three questions
+## 📚 6. A script that stops at the first refusal
+
+So far, each check was typed by hand, followed by `echo $?`. In a pipeline,
+they live in a script, and the plan travels in another directory than the
+root. Store the plan and its manifest in `revue/`, next to `envs/`:
+
+```bash
+mkdir -p ../../revue
+terraform plan -var-file=../../../secrets/alpha.tfvars -var message=script -out=../../revue/alpha.tfplan
+sha256sum ../../revue/alpha.tfplan .terraform.lock.hcl > ../../revue/alpha.manifeste
+cat ../../revue/alpha.manifeste
+```
+
+```text
+f6dfeb2defd319afe8e11ae11c0a25029fb7920e95b0f0c7c4904a3c92a71cf0  ../../revue/alpha.tfplan
+0863b1e5ac7ded77b81a77daeeb282685433f061f118e4a62e3ce039483ef3b4  .terraform.lock.hcl
+```
+
+The manifest keeps the paths as you typed them. Predict: does the check pass
+from `cours/depot`, two directories up?
+
+```bash
+cd ../..
+sha256sum -c revue/alpha.manifeste
+```
+
+**Answer:** no, neither file is found.
+
+```text
+sha256sum: ../../revue/alpha.tfplan: No such file or directory
+../../revue/alpha.tfplan: FAILED open or read
+sha256sum: .terraform.lock.hcl: No such file or directory
+.terraform.lock.hcl: FAILED open or read
+sha256sum: WARNING: 2 listed files could not be read
+```
+
+The paths in the manifest start from the directory where it was written. The
+check runs from that same directory. Go back there:
+
+```bash
+cd envs/alpha
+```
+
+Now write the `verifier` script in this directory, with your editor
+(`nano verifier`). `set -eu` stops the script at the first command that fails.
+Fill in the two lines marked `...`:
+
+```bash
+set -eu
+# the plan and the lock file are the ones in the manifest
+...
+# we are on main
+...
+terraform apply ../../revue/alpha.tfplan
+```
+
+**Answer:**
+
+```bash
+set -eu
+# the plan and the lock file are the ones in the manifest
+sha256sum -c ../../revue/alpha.manifeste
+# we are on main
+git branch --show-current | grep -x main
+terraform apply ../../revue/alpha.tfplan
+```
+
+Run it on the reviewed plan:
+
+```bash
+bash verifier
+cat ../../../deploiement/alpha/accueil.txt
+```
+
+Excerpt:
+
+```text
+../../revue/alpha.tfplan: OK
+.terraform.lock.hcl: OK
+main
+...
+Apply complete! Resources: 1 added, 0 changed, 1 destroyed.
+```
+
+```text
+script
+jeton_sha256=e8e49f434bc556138203e471d0235b829cbc5ce220970995b205ad2f63e07042
+```
+
+Someone now replaces the plan stored in `revue/`, after the review:
+
+```bash
+terraform plan -var-file=../../../secrets/alpha.tfvars -var message=intrus -out=../../revue/alpha.tfplan
+```
+
+Predict: on which line does `verifier` stop, and does the deployed file
+change?
+
+```bash
+bash verifier
+echo $?
+cat ../../../deploiement/alpha/accueil.txt
+```
+
+**Answer:** it stops on `sha256sum -c`, and nothing changes.
+
+```text
+../../revue/alpha.tfplan: FAILED
+.terraform.lock.hcl: OK
+sha256sum: WARNING: 1 computed checksum did NOT match
+```
+
+```text
+1
+```
+
+```text
+script
+jeton_sha256=e8e49f434bc556138203e471d0235b829cbc5ce220970995b205ad2f63e07042
+```
+
+`set -e` stopped the script on the first failing check. Neither the branch
+check nor `terraform apply` ran.
+
+The script does not pass `-var-file` to the apply: a saved plan already carries
+the value of each variable, the sensitive one included. Predict: what does
+Terraform do if you still give it another value?
+
+```bash
+terraform apply -var message=autre ../../revue/alpha.tfplan
+```
+
+**Answer:** it refuses.
+
+```text
+Error: Can't change variable when applying a saved plan
+
+The variable message cannot be set using the -var and -var-file options when
+applying a saved plan file, because a saved plan includes the variable values
+that were set when it was created. The saved plan specifies "intrus" as the
+value whereas during apply the value "autre" was set by a CLI argument. To
+declare an ephemeral variable which is not saved in the plan file, use
+ephemeral = true.
+```
+
+With exactly the plan's value, Terraform 1.17 accepts the option without a
+word. So it cannot change anything about what is applied: when applying a saved
+plan, you leave it out.
+
+## 📚 7. Three protections, three questions
 
 Each protection answers a different question. None answers all three.
 
@@ -349,23 +542,33 @@ Each protection answers a different question. None answers all three.
 terraform plan -var-file=../../../secrets/alpha.tfvars -var message=double -out=alpha.tfplan
 ```
 
-Open a second terminal on your computer, and move to the same directory,
-`challenge/work/cours/depot/envs/alpha`. In the **first** terminal, run an
-apply without a saved plan, which stops to ask for confirmation. Do not answer
-yet:
+Open a second terminal. In the learning workspace, the "s Split the terminal"
+button, above the lab's terminal, opens one below the first. Elsewhere, open
+one on your computer. It does not necessarily open in the directory you are
+in. In the **first** terminal, print the full path of the current directory:
+
+```bash
+pwd
+```
+
+In the **second** one, move to that directory: type `cd`, a space, then the
+path printed.
+
+In the **first** terminal, run an apply without a saved plan, which stops to
+ask for confirmation. Do not answer yet:
 
 ```bash
 terraform apply -var-file=../../../secrets/alpha.tfvars -var message=autre
 ```
 
-While it waits, it holds the state lock. In the **second** terminal, apply the
-saved plan:
+While it waits, it holds the state lock. Predict: in the **second** terminal,
+does the apply of the saved plan wait, fail or go through?
 
 ```bash
 terraform apply alpha.tfplan
 ```
 
-Excerpt:
+**Answer:** it fails at once. Excerpt:
 
 ```text
 Error: Error acquiring the state lock
@@ -426,7 +629,7 @@ alpha.tfplan: OK
 | Job exclusion | a second step on the same environment | a single step, whatever its plan |
 | Approval | a plan nobody approved | an approved plan, applied from a wrong branch or another commit |
 
-## 📚 7. Check that no witness value gets out
+## 📚 8. Check that no witness value gets out
 
 The witness value of `alpha` is `EXEMPLE-cours-alpha-51d0`. `grep -r` searches
 for it in the whole directory:
@@ -440,13 +643,16 @@ echo $?
 1
 ```
 
-Not found. Now produce a review in JSON, as an automated review tool would,
-then search again. `-l` only prints the names of the files found:
+Not found. Now produce a review in JSON, as an automated review tool would. The
+variable is marked `sensitive`. Predict: does `grep` find the value in
+`revue.json`? `-l` only prints the names of the files found:
 
 ```bash
 terraform show -json alpha.tfplan > revue.json
 grep -r -l EXEMPLE-cours-alpha-51d0 .
 ```
+
+**Answer:** yes.
 
 ```text
 ./revue.json
@@ -464,7 +670,7 @@ The plan file also contains the value: it is a compressed archive, so `grep`
 does not see it there, but it is there. A saved plan is protected like a
 secret: you hand it over, you do not publish it.
 
-## 📚 8. Clean up
+## 📚 9. Clean up
 
 Remove the course objects in each root. `apply -destroy` computes a plan that
 removes everything the state manages; answer `yes`:
@@ -481,11 +687,13 @@ End of each output:
 Apply complete! Resources: 0 added, 0 changed, 1 destroyed.
 ```
 
-Then remove the course directory:
+Then remove the course directory. Git created read-only files in
+`cours/depot/.git`: `-f` removes them too, without asking for a confirmation
+for each one.
 
 ```bash
 cd ../../../..
-rm -r cours
+rm -rf cours
 ```
 
 ## 🎯 The challenge

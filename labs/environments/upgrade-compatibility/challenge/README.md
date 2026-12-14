@@ -2,8 +2,8 @@
 
 ## The situation
 
-**Exam objectives covered: 3a (version constraints, Professional) and 5b
-(provider upgrades, Professional).**
+**Exam objectives covered: 3a (version constraints, Advanced) and 5b
+(provider upgrades, Advanced).**
 
 The billing service runs in two environments, `dev` and `preprod`. Each one is
 a Terraform root with its state and its lock file. Both use the

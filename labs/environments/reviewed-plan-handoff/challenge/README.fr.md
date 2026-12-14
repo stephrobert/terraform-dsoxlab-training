@@ -3,7 +3,7 @@
 ## La situation
 
 **Sous-objectifs d'examen visés : 3c (workflow en automatisation,
-Professional) et 1c (appliquer un plan enregistré, Professional).**
+Advanced) et 1c (appliquer un plan enregistré, Advanced).**
 
 Le service tourne en `recette` et en `production`, deux racines Terraform du
 dépôt `depot/`. Sur `main`, la version 1.5.0 attend d'être livrée. La branche
