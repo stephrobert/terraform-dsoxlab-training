@@ -62,6 +62,9 @@ not even with `-v`: this is a challenge.
 
 One check is blocking: `modularize le projet en service garde ses machines`.
 Recreating the machines in service cannot be undone: if it fails, the challenge is
-refused whatever the score.
+refused whatever the score. It only grades the machines themselves: as long as
+`equipe-web` does not use the module yet, it is skipped and earns nothing. Moving
+`equipe-web` to the module with an empty plan is graded by another check, which
+does not block.
 
 To get graded: `dsoxlab check`.
