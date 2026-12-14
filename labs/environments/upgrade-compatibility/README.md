@@ -104,8 +104,19 @@ Excerpt:
 
 ## 📚 2. Upgrade the provider alone, on the test root
 
-Write down the accessor of the mount managed by the module. Vault gives a new
-one each time a mount is created: if it does not change, the mount was not
+Before touching an environment, you keep a snapshot of its state.
+`terraform state pull` prints the current state, and `>` writes it to a file.
+Your turn: keep a snapshot of the `qualif` state in the `photos/` directory.
+
+**Answer:**
+
+```bash
+mkdir photos
+terraform state pull > photos/avant-provider.tfstate
+```
+
+Now write down the accessor of the mount managed by the module. Vault gives a
+new one each time a mount is created: if it does not change, the mount was not
 recreated.
 
 ```bash
@@ -119,8 +130,8 @@ resource "vault_mount" "this" {
     accessor                     = "kv_e49abd58"
 ```
 
-You get another value. In `versions.tf`, move the Vault provider from `5.9.0`
-to `5.10.0`, then run a plan:
+Your accessor will differ from this one: write yours down, it will serve as
+proof. In `versions.tf`, move the Vault provider from `5.9.0` to `5.10.0`, then run a plan:
 
 ```bash
 terraform plan
@@ -240,10 +251,12 @@ The vault_token resource is maintained for legacy persistence; for better
 security and batch token support, use ephemeral "vault_token" instead.
 ```
 
-Nothing to change, and a warning. The new attribute does not show: it is
-empty, and an empty attribute changes no object. Only the deprecation shows.
-An empty plan after a provider upgrade therefore does not prove that nothing
-changed in the provider: also read its warnings and its CHANGELOG.
+Question: which CHANGELOG line does the plan repeat? Which one does not show
+up, and why?
+
+**Answer:** the plan repeats the deprecation of `vault_token`. It says nothing
+about `allow_overwrite`: the module's `vault_policy` does not set that
+attribute, so no object changes.
 
 Apply, then read the mount again. The plan being empty, Terraform does not ask
 for confirmation:
@@ -415,14 +428,11 @@ recreated.
 
 ## 📚 5. Take a snapshot before changing anything
 
-The test root is validated. Before touching `prod`, keep a snapshot of its
-state. `terraform state pull` prints the current state, and `>` writes it to a
-file:
+The test root is validated. Before touching `prod`, same move as in step 2:
+go to `prod` (`cd ../prod`) and keep a snapshot of its state in
+`photos/avant-montee.tfstate`. Then print the start of the snapshot:
 
 ```bash
-cd ../prod
-mkdir photos
-terraform state pull > photos/avant-montee.tfstate
 head -5 photos/avant-montee.tfstate
 ```
 
@@ -532,7 +542,8 @@ blank:
 ```
 
 Choose a constraint that accepts 1.17.3 and refuses 1.16.7, then run the older
-binary again:
+binary again. `echo $?` prints the exit code of the previous command: 0 if it
+succeeded, something else if it failed.
 
 ```bash
 ../../ancien/terraform plan
@@ -579,11 +590,13 @@ End of each output:
 Apply complete! Resources: 0 added, 0 changed, 4 destroyed.
 ```
 
-Then remove the course directory, with its repository:
+Then remove the course directory, with its repository. Git created read-only
+files in `cours/montage.git`: `-f` removes them too, without asking for a
+confirmation for each one.
 
 ```bash
 cd ../..
-rm -r cours
+rm -rf cours
 ```
 
 `dev`, `preprod` and `ancien` stay: they belong to the challenge.

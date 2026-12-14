@@ -104,8 +104,21 @@ Extrait :
 
 ## 📚 2. Monter le provider seul, sur le témoin
 
-Notez l'accessor du montage géré par le module. Vault en donne un neuf à chaque
-création d'un montage : s'il ne change pas, le montage n'a pas été recréé.
+Avant de toucher à un environnement, on garde une photo de son state.
+`terraform state pull` affiche le state courant, et `>` l'écrit dans un
+fichier. À vous : gardez une photo du state de `qualif` dans le dossier
+`photos/`.
+
+**Réponse :**
+
+```bash
+mkdir photos
+terraform state pull > photos/avant-provider.tfstate
+```
+
+Notez maintenant l'accessor du montage géré par le module. Vault en donne un
+neuf à chaque création d'un montage : s'il ne change pas, le montage n'a pas
+été recréé.
 
 ```bash
 terraform state show module.montage.vault_mount.this
@@ -118,8 +131,9 @@ resource "vault_mount" "this" {
     accessor                     = "kv_e49abd58"
 ```
 
-Vous obtenez une autre valeur. Dans `versions.tf`, passez le provider Vault de
-`5.9.0` à `5.10.0`, puis lancez un plan :
+Votre accessor sera différent de celui-ci : notez le vôtre, il servira de
+preuve. Dans `versions.tf`, passez le provider Vault de `5.9.0` à `5.10.0`,
+puis lancez un plan :
 
 ```bash
 terraform plan
@@ -240,10 +254,12 @@ The vault_token resource is maintained for legacy persistence; for better
 security and batch token support, use ephemeral "vault_token" instead.
 ```
 
-Rien à changer, et un avertissement. Le nouvel attribut n'apparaît pas : il est
-vide, et un attribut vide ne change aucun objet. Seule la dépréciation se
-montre. Un plan vide après une montée de provider ne prouve donc pas que rien
-n'a changé dans le provider : lisez aussi ses avertissements et son CHANGELOG.
+Question : quelle ligne du CHANGELOG le plan répète-t-il ? Laquelle n'y
+apparaît pas, et pourquoi ?
+
+**Réponse :** le plan répète la dépréciation de `vault_token`. Il ne dit rien de
+`allow_overwrite` : la `vault_policy` du module ne pose pas cet attribut, donc
+aucun objet ne change.
 
 Appliquez, puis relisez le montage. Le plan étant vide, Terraform ne demande
 pas de confirmation :
@@ -415,14 +431,11 @@ recréé.
 
 ## 📚 5. Photographier avant de muter
 
-Le témoin est validé. Avant de toucher à `prod`, gardez une photo de son state.
-`terraform state pull` affiche le state courant, et `>` l'écrit dans un
-fichier :
+Le témoin est validé. Avant de toucher à `prod`, même geste qu'à l'étape 2 :
+passez dans `prod` (`cd ../prod`) et gardez une photo de son state dans
+`photos/avant-montee.tfstate`. Puis affichez le début de la photo :
 
 ```bash
-cd ../prod
-mkdir photos
-terraform state pull > photos/avant-montee.tfstate
 head -5 photos/avant-montee.tfstate
 ```
 
@@ -532,7 +545,8 @@ accepte une contrainte sur la version du binaire. Ajoutez dans le bloc
 ```
 
 Choisissez une contrainte qui accepte 1.17.3 et refuse 1.16.7, puis relancez
-l'ancien binaire :
+l'ancien binaire. `echo $?` affiche le code de sortie de la commande
+précédente : 0 si elle a réussi, autre chose si elle a échoué.
 
 ```bash
 ../../ancien/terraform plan
@@ -579,11 +593,13 @@ Fin de chaque sortie :
 Apply complete! Resources: 0 added, 0 changed, 4 destroyed.
 ```
 
-Puis retirez le dossier du cours, avec son dépôt :
+Puis retirez le dossier du cours, avec son dépôt. Git a créé dans
+`cours/montage.git` des fichiers en lecture seule : `-f` les retire aussi, sans
+demander une confirmation pour chacun.
 
 ```bash
 cd ../..
-rm -r cours
+rm -rf cours
 ```
 
 `dev`, `preprod` et `ancien` restent : ce sont ceux du challenge.

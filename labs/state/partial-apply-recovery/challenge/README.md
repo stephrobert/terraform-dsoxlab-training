@@ -2,8 +2,8 @@
 
 ## The situation
 
-**Exam objectives covered: 1c (apply and its options, Professional) and 1e
-(manage state and import, Professional).**
+**Exam objectives covered: 1c (apply and its options, Advanced) and 1e
+(manage state and import, Advanced).**
 
 The order service is deployed with Terraform: a KV mount `commandes`, its
 configuration `commandes/config`, a mount `journal` and a policy

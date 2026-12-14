@@ -2,8 +2,8 @@
 
 ## The situation
 
-**Exam objectives covered: 3c (workflow in automation, Professional) and 1c
-(apply a saved plan, Professional).**
+**Exam objectives covered: 3c (workflow in automation, Advanced) and 1c
+(apply a saved plan, Advanced).**
 
 The service runs in `recette` and `production`, two Terraform roots of the
 `depot/` repository. On `main`, version 1.5.0 waits to be delivered. The

@@ -2,8 +2,8 @@
 
 ## La situation
 
-**Sous-objectifs d'examen visés : 1c (apply et ses options, Professional) et
-1e (gérer le state et importer, Professional).**
+**Sous-objectifs d'examen visés : 1c (apply et ses options, Advanced) et
+1e (gérer le state et importer, Advanced).**
 
 Le service des commandes se déploie par Terraform : un montage KV
 `commandes`, sa configuration `commandes/config`, un montage `journal` et une
