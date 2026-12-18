@@ -11,7 +11,8 @@ pas, passés par `-var-file`. Des valeurs calculées à la main pour le jeu four
 à partir de chaque jeu de données.
 
 Le code n'est lu que pour un fait : l'absence des valeurs du jeu fourni
-écrites en dur. La façon de produire l'extrait est libre (D-TF-22) : une
+écrites en dur. Les commentaires sont ignorés : la fixture fournie en porte un
+qui cite le service, et un commentaire n'est pas une valeur. La façon de produire l'extrait est libre (D-TF-22) : une
 fonction de provider est une piste, pas une exigence.
 
 Au départ, rien n'est initialisé : les six contrôles échouent. La fixture
@@ -49,6 +50,34 @@ JEUX = {
                 "environnement": "recette", "contact": "equipe-annuaire"},
 }
 VALEURS_EN_DUR = ("portail", "10.20.")
+
+
+def sans_commentaires(code: str) -> str:
+    """Le code HCL sans ses commentaires (`#`, `//`, `/* */`), chaînes intactes.
+
+    Un `#` ou un `//` dans une chaîne entre guillemets n'ouvre pas de
+    commentaire : la chaîne est recopiée telle quelle.
+    """
+    sortie: list[str] = []
+    i, n = 0, len(code)
+    while i < n:
+        c = code[i]
+        if c == '"':
+            fin = i + 1
+            while fin < n and code[fin] != '"':
+                fin += 2 if code[fin] == "\\" else 1
+            sortie.append(code[i:fin + 1])
+            i = fin + 1
+        elif c == "#" or code.startswith("//", i):
+            fin = code.find("\n", i)
+            i = n if fin < 0 else fin
+        elif code.startswith("/*", i):
+            fin = code.find("*/", i + 2)
+            i = n if fin < 0 else fin + 2
+        else:
+            sortie.append(c)
+            i += 1
+    return "".join(sortie)
 
 
 def attendu(service: dict) -> dict:
@@ -172,7 +201,7 @@ def test_l_extrait_vient_d_une_fonction_de_provider(joue: Path, appliques: dict)
 # --------------------------------------------------------------------------
 def test_aucune_valeur_n_est_ecrite_en_dur(joue: Path) -> None:
     for fichier in sorted(joue.glob("*.tf")):
-        texte = fichier.read_text(encoding="utf-8").lower()
+        texte = sans_commentaires(fichier.read_text(encoding="utf-8")).lower()
         for valeur in VALEURS_EN_DUR:
             assert valeur not in texte, message(
                 en=f"`{fichier.name}` still holds `{valeur}`, a value of the "
