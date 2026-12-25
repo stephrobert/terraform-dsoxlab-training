@@ -42,7 +42,7 @@ jobs:
       id-token: write          # OIDC to publish the score to score.getplumber.io
     steps:
       - name: Harden the runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
@@ -54,7 +54,7 @@ jobs:
       - name: Plumber compliance scan
         # No `version:` input: the action installs the binary of its own release
         # (the default in its action.yml), so Dependabot moves both together.
-        uses: getplumber/plumber@ec8cb3a7edd6a324b33e85109b627b2df6023d94 # v0.7.23
+        uses: getplumber/plumber@09facb2dc36d715eaa31dc0a4a97008cde99cf5e # v0.7.39
         with:
           verify-attestation: "true"   # check the binary's SLSA provenance before running
           # Gate on the Plumber Score itself. `threshold` is DEPRECATED and its
