@@ -4,7 +4,7 @@ title: Lire un plan avant de l'appliquer
 description: |
   Une configuration déjà appliquée doit évoluer. Avant de toucher quoi que ce
   soit, dites lesquelles de ses ressources seront modifiées en place et
-  lesquelles seront détruites puis recréées. La sortie humaine du plan annonce
-  les deux cas dans le même bloc de texte : la seule lecture fiable est le champ
-  des actions du plan converti en JSON. Appliquez ensuite exactement le plan que
-  vous avez relu, depuis un plan enregistré.
+  lesquelles seront détruites puis recréées. Le plan lisible les distingue par
+  ses symboles, `~` et `-/+` ; le même plan converti en JSON le dit dans le
+  champ des actions, que vous lirez pour écrire votre classement. Appliquez
+  ensuite exactement le plan que vous avez relu, depuis un plan enregistré.

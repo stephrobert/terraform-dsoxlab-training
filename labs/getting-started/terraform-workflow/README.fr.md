@@ -1,15 +1,18 @@
-# Ce que fait le cycle Terraform quand tout ne se passe pas bien
+# Lire un plan avant de l'appliquer
 
-La leçon déroule le cycle `init`, `plan`, `apply`, `destroy` dans le cas où
-tout marche. Ce cours regarde trois situations qu'elle ne montre pas : un
-`apply` qui échoue à mi-chemin, un `apply` lancé sans personne pour répondre
-`yes`, et un objet supprimé hors de Terraform, que l'on veut seulement
-enregistrer, avec `-refresh-only`.
+La leçon déroule le cycle `init`, `plan`, `apply`, `destroy` quand tout
+marche. Ce cours vous fait lire un plan qui annonce deux sortes de changement :
+un objet modifié en place, un autre détruit puis recréé. Vous enregistrez ce
+plan, vous le relisez, vous retrouvez ses actions en JSON, puis vous
+l'appliquez tel quel. L'apply échoue en route, et vous regardez ce qui reste.
 
-Vous travaillez dans un répertoire d'essai de votre dossier personnel, avec des
-ressources `terraform_data` et des fichiers `local_file`. Le challenge porte
-sur une autre configuration et une autre question, que vous traiterez seul, à
-la fin.
+Deux exercices plus courts suivent : un `apply` sans personne pour répondre
+`yes`, et un fichier supprimé hors de Terraform, que l'on veut seulement
+enregistrer avec `-refresh-only`.
+
+Vous travaillez dans un répertoire d'essai de votre dossier personnel, avec un
+fichier d'horaires et une date de relecture. Le challenge porte sur une autre
+configuration, que vous traiterez seul, à la fin.
 
 Page associée : [Le workflow Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/decouvrir/workflow-terraform/)
 
@@ -22,173 +25,340 @@ dsoxlab run getting-started-terraform-workflow
 ```
 
 Vous êtes maintenant dans `challenge/work`, le répertoire du challenge. N'y
-touchez pas pendant le cours.
-
-Les sorties ont été relevées le 4 décembre 2026 avec Terraform 1.17.2 et le
-provider `hashicorp/local` 2.9.1. Les identifiants affichés changent à chaque
-création : les vôtres seront différents.
-
-## 💥 Exercice 1 : un apply qui échoue à mi-chemin
-
-Écrivez trois ressources. La troisième doit écrire un fichier dans un dossier
-`archives`. Créez ensuite, à la place de ce dossier, un simple fichier qui
-porte le même nom :
+touchez pas pendant le cours : sortez-en tout de suite.
 
 ```bash
-mkdir -p ~/essai-workflow && cd ~/essai-workflow
-cat > main.tf <<'EOF'
+cd ~
+```
+
+Les identifiants affichés changent à chaque création : les vôtres seront
+différents.
+
+## 🔎 Exercice 1 : lire un plan, l'enregistrer, l'appliquer
+
+### Préparer l'essai
+
+Créez le répertoire d'essai et placez-vous dedans :
+
+```bash
+mkdir essai-horaires
+cd essai-horaires
+```
+
+Créez aussi un dossier `archives`, puis retirez-vous le droit d'y écrire.
+Un dossier d'archives où l'on n'a pas le droit d'écrire, cela se rencontre ;
+il servira plus loin.
+
+```bash
+mkdir archives
+chmod 555 archives
+ls -l
+```
+
+```text
+dr-xr-xr-x 2 ... archives
+```
+
+Ouvrez un fichier `main.tf` dans votre éditeur (`vim main.tf` ou
+`nano main.tf`) et écrivez-y ce contenu :
+
+```hcl
 terraform {
   required_providers {
     local = {
       source  = "hashicorp/local"
-      version = "~> 2.5"
+      version = "~> 2.9"
+    }
+    time = {
+      source  = "hashicorp/time"
+      version = "~> 0.14"
     }
   }
 }
 
-resource "terraform_data" "ticket" {
-  input = "ouvert"
+resource "local_file" "horaires" {
+  filename = "horaires.txt"
+  content  = "Ouvert du lundi au vendredi, de 9 h à 18 h\n"
 }
 
-resource "local_file" "accueil" {
-  filename = "${path.module}/accueil.txt"
-  content  = "bienvenue\n"
+resource "time_offset" "relecture" {
+  offset_days = 30
 }
-
-resource "local_file" "consigne" {
-  filename = "${path.module}/archives/consigne.txt"
-  content  = "ne pas toucher\n"
-}
-EOF
-echo "pas un dossier" > archives
-terraform init -input=false | grep -E "Installed|successfully"
 ```
 
-```text
-- Installed hashicorp/local v2.9.1 (signed by HashiCorp)
-Terraform has been successfully initialized!
-```
+Deux ressources : `local_file.horaires` écrit un fichier d'horaires, et
+`time_offset.relecture` calcule la date à laquelle relire ces horaires, 30
+jours plus tard.
 
-Le plan ne voit aucun problème : il ne regarde pas le disque à l'avance.
-Appliquez, en ne gardant que les lignes utiles :
+### Poser l'état de départ
 
 ```bash
-terraform apply -auto-approve 2>&1 | grep -E "complete|Error|not a directory"
+terraform init
+terraform apply
+```
+
+L'apply affiche le plan, `Plan: 2 to add, 0 to change, 0 to destroy.`, puis
+attend votre réponse. Tapez `yes`.
+
+```text
+Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
+```
+
+**À vous** : vérifiez avec `ls` et `cat horaires.txt` que le fichier existe,
+puis listez ce que Terraform suit avec `terraform state list`. Vous devez y
+voir les deux adresses.
+
+### Changer deux valeurs et prédire
+
+Dans `main.tf`, faites deux retouches :
+
+- `offset_days` passe de `30` à `60` ;
+- `filename` passe de `"horaires.txt"` à `"archives/horaires.txt"`.
+
+Avant de lancer quoi que ce soit, prédisez la ligne `Plan:` : combien d'objets
+ajoutés, modifiés, détruits ? Puis lancez le plan :
+
+```bash
+terraform plan
+```
+
+Extrait de la sortie, les lignes d'empreintes `content_*` retirées. Les valeurs
+entre chevrons remplacent des dates qui dépendent du jour où vous jouez le lab :
+
+```text
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  ~ update in-place
+-/+ destroy and then create replacement
+
+Terraform will perform the following actions:
+
+  # local_file.horaires must be replaced
+-/+ resource "local_file" "horaires" {
+      ~ filename             = "horaires.txt" -> "archives/horaires.txt" # forces replacement
+      ~ id                   = "dc6a37a4..." -> (known after apply)
+        # (3 unchanged attributes hidden)
+    }
+
+  # time_offset.relecture will be updated in-place
+  ~ resource "time_offset" "relecture" {
+        id           = "<date de création>"
+      ~ offset_days  = 30 -> 60
+      ~ rfc3339      = "<création + 30 jours>" -> "<création + 60 jours>"
+        # (...)
+    }
+
+Plan: 1 to add, 1 to change, 1 to destroy.
+```
+
+Le plan sépare clairement les deux cas :
+
+- `~` et `will be updated in-place` : la date de relecture reste le même
+  objet, avec le même `id`. Seules des valeurs changent ;
+- `-/+` et `must be replaced` : le fichier ne sera pas déplacé. L'ancien est
+  supprimé, un nouveau est créé. Son futur `id` est inconnu,
+  `(known after apply)`.
+
+Un remplacement compte deux fois dans la ligne `Plan:` : une fois dans
+`to add`, une fois dans `to destroy`.
+
+**À vous** : quel argument a provoqué le remplacement ? Cherchez la mention
+`# forces replacement` dans votre sortie.
+
+### Enregistrer le plan et le relire
+
+Un plan affiché à l'écran n'engage à rien : l'apply suivant recalcule le sien.
+Pour appliquer exactement ce que vous avez lu, enregistrez-le dans un fichier :
+
+```bash
+terraform plan -out=changement.tfplan
 ```
 
 ```text
-terraform_data.ticket: Creation complete after 0s [id=ac4bb65e-951d-ab47-9c24-c5bc617a8e5e]
-local_file.accueil: Creation complete after 0s [id=7ab47ee546d06b64fe545793dab7c7bfba841d0c]
+Saved the plan to: changement.tfplan
+
+To perform exactly these actions, run the following command to apply:
+    terraform apply "changement.tfplan"
+```
+
+Le fichier n'est pas lisible tel quel. `terraform show` le relit :
+
+```bash
+terraform show changement.tfplan
+```
+
+Vous retrouvez le même plan, jusqu'à la ligne
+`Plan: 1 to add, 1 to change, 1 to destroy.`
+
+### Retrouver les actions en JSON
+
+Le même plan se convertit en JSON, la forme que lit un programme :
+
+```bash
+terraform show -json changement.tfplan > changement.json
+jq '.resource_changes[] | .address, .change.actions' changement.json
+```
+
+```text
+"local_file.horaires"
+[
+  "delete",
+  "create"
+]
+"time_offset.relecture"
+[
+  "update"
+]
+```
+
+Chaque ressource touchée porte un champ `actions` :
+
+- `["update"]` : modification en place, le `~` du plan ;
+- `["delete", "create"]` : remplacement, le `-/+` du plan. Avec
+  `create_before_destroy`, l'ordre s'inverse, `["create", "delete"]`, mais
+  c'est toujours un remplacement.
+
+### Appliquer le plan enregistré
+
+**À vous** : avant de lancer la commande, rappelez-vous les droits du dossier
+`archives`. Que va-t-il arriver au fichier d'horaires ?
+
+```bash
+terraform apply changement.tfplan
+```
+
+L'apply ne pose pas de question : le plan a déjà été relu. Extrait de la
+sortie :
+
+```text
+local_file.horaires: Destroying... [id=dc6a37a4...]
+local_file.horaires: Destruction complete after 0s
+local_file.horaires: Creating...
+time_offset.relecture: Modifying... [id=<date de création>]
+time_offset.relecture: Modifications complete after 0s [id=<date de création>]
+
 │ Error: Create local file error
-│ +Original Error: open ./archives/consigne.txt: not a directory
+│ +Original Error: open archives/horaires.txt: permission denied
 ```
 
-Deux ressources sont créées, la troisième échoue. Terraform ne revient pas en
-arrière : un `apply` n'est pas tout ou rien. Le state garde ce qui a réussi :
+L'ordre des lignes `Creating` et `Modifying` peut varier d'une fois à l'autre :
+Terraform traite les deux ressources en même temps. La suppression, elle, vient
+toujours avant la création.
+
+Regardez ce qui reste :
 
 ```bash
+ls
+ls archives
 terraform state list
 ```
 
 ```text
-local_file.accueil
-terraform_data.ticket
+archives
+changement.json
+changement.tfplan
+main.tf
+terraform.tfstate
+terraform.tfstate.backup
+
+time_offset.relecture
 ```
 
-Corrigez la cause, puis demandez un plan :
+L'ancien fichier a été supprimé, le nouveau n'a pas pu être écrit : il n'y a
+plus de fichier d'horaires du tout. La date de relecture, elle, est passée à 60
+jours. Un `apply` n'est pas tout ou rien : ce qui a réussi reste fait, et le
+state le garde.
+
+### Corriger et relancer
+
+Rendez-vous le droit d'écrire dans `archives` :
 
 ```bash
-rm archives
-terraform plan | grep -E "^  # |^Plan:"
+chmod 755 archives
+```
+
+**À vous** : prédisez ce que va répondre Terraform si vous relancez le même
+plan enregistré, puis essayez :
+
+```bash
+terraform apply changement.tfplan
 ```
 
 ```text
-  # local_file.consigne will be created
+│ Error: Saved plan is stale
+│
+│ The given plan file can no longer be applied because the state was changed
+│ by another operation after the plan was created.
+```
+
+Le plan a été calculé sur un state qui n'existe plus : Terraform refuse de
+l'appliquer. Faites un nouveau plan, puis appliquez-le :
+
+```bash
+terraform plan -out=changement.tfplan
+terraform apply changement.tfplan
+ls archives
+```
+
+```text
 Plan: 1 to add, 0 to change, 0 to destroy.
-```
-
-Le plan ne propose que la ressource manquante. Les deux autres sont déjà dans
-le state, Terraform ne les recrée pas. Relancez l'apply :
-
-```bash
-terraform apply -auto-approve | tail -1
-```
-
-```text
+...
 Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+
+horaires.txt
 ```
 
-Après un apply en échec, on ne nettoie pas à la main ce qui a été créé : on
-corrige la cause et on relance. Le state sait où reprendre.
+Le nouveau plan ne propose plus que la création du fichier : la date est déjà
+à jour. Après un apply en échec, on ne nettoie pas à la main : on corrige la
+cause, on refait un plan, et le state sait où reprendre.
 
 ## 🤖 Exercice 2 : un apply sans personne pour répondre
 
-Sans `-auto-approve`, `terraform apply` affiche le plan puis attend que
-quelqu'un tape `yes`. Dans une CI ou un script, personne ne répond. Ajoutez une
-ressource, puis lancez l'apply en lui donnant une entrée vide, comme le fait
-une CI :
+Sans plan enregistré ni `-auto-approve`, `terraform apply` affiche le plan puis
+attend que quelqu'un tape `yes`. Dans une CI ou un script, personne ne répond.
+
+Dans `main.tf`, passez `offset_days` de `60` à `90`. Lancez ensuite l'apply en
+lui donnant une entrée vide, comme le fait une CI :
 
 ```bash
-cat >> main.tf <<'EOF'
-
-resource "terraform_data" "rappel" {
-  input = "lundi"
-}
-EOF
-terraform apply < /dev/null 2>&1 | grep Error
+terraform apply < /dev/null
 ```
 
 ```text
+Plan: 0 to add, 1 to change, 0 to destroy.
+
+Do you want to perform these actions?
+  Terraform will perform the actions described above.
+  Only 'yes' will be accepted to approve.
+
+  Enter a value:
 │ Error: error asking for approval: EOF
 ```
 
-`EOF` veut dire que l'entrée s'est terminée sans réponse. Terraform s'arrête
-en erreur, avec le code de sortie 1, et ne crée rien. Essayez maintenant une
-réponse qui n'est pas `yes` :
+`EOF` veut dire que l'entrée s'est terminée sans réponse. Terraform s'arrête en
+erreur, avec le code de sortie 1, et ne change rien.
+
+**À vous** : relancez `terraform apply` et répondez `non` au clavier.
+Terraform affiche `Apply cancelled.` : toute autre réponse que `yes` annule.
+Vérifiez que rien n'a changé :
 
 ```bash
-echo non | terraform apply | tail -2
+terraform state show time_offset.relecture
 ```
 
-```text
-  Enter a value: 
-Apply cancelled.
-```
+La ligne `offset_days` vaut toujours `60`. Relancez `terraform apply`, répondez
+`yes` cette fois, et vérifiez que la valeur est passée à `90`.
 
-Terraform l'annonce juste avant la question : `Only 'yes' will be accepted to
-approve`. Toute autre réponse annule l'apply, là aussi avec le code 1.
-Vérifiez que la ressource n'existe pas :
-
-```bash
-terraform state list
-```
-
-```text
-local_file.accueil
-local_file.consigne
-terraform_data.ticket
-```
-
-`terraform_data.rappel` n'y est pas. Envoyez enfin la bonne réponse :
-
-```bash
-echo yes | terraform apply | tail -1
-```
-
-```text
-Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
-```
-
-Dans un script, ne comptez pas sur ce `echo yes` : il approuve un plan que
-personne n'a lu. Les deux voies propres sont `-auto-approve`, quand le plan a
-été relu ailleurs, ou un plan enregistré, que montre la leçon.
+Dans un script, n'envoyez jamais un `yes` automatique : il approuve un plan que
+personne n'a lu. Enregistrez le plan, relisez-le, puis appliquez ce fichier,
+comme dans l'exercice 1.
 
 ## 🔍 Exercice 3 : enregistrer une suppression sans la corriger
 
-Supprimez à la main un fichier que Terraform gère :
+Supprimez à la main le fichier que Terraform gère :
 
 ```bash
-rm accueil.txt
+rm archives/horaires.txt
 ```
 
 Un `plan` normal proposerait de recréer le fichier. Parfois, vous voulez
@@ -196,51 +366,54 @@ seulement que Terraform prenne acte de la réalité, par exemple pour un objet
 supprimé volontairement. C'est le rôle de `-refresh-only` :
 
 ```bash
-terraform plan -refresh-only | grep -E "has been deleted|refresh-only"
+terraform plan -refresh-only
 ```
 
 ```text
-  # local_file.accueil has been deleted
+  # local_file.horaires has been deleted
+  - resource "local_file" "horaires" {
+...
 This is a refresh-only plan, so Terraform will not take any actions to undo
+these.
 ```
 
 Le plan constate la suppression et ne propose aucune action pour la défaire.
-Appliquez-le, puis regardez le state et un plan normal :
 
-```bash
-terraform apply -refresh-only -auto-approve | tail -1
-terraform state list
-terraform plan | grep -E "^  # |^Plan:"
-```
+**À vous** : appliquez-le avec `terraform apply -refresh-only` (répondez
+`yes`), puis lancez `terraform state list` et `terraform plan`.
 
 ```text
-Apply complete! Resources: 0 added, 0 changed, 0 destroyed.
-local_file.consigne
-terraform_data.rappel
-terraform_data.ticket
-  # local_file.accueil will be created
+time_offset.relecture
+
+  # local_file.horaires will be created
 Plan: 1 to add, 0 to change, 0 to destroy.
 ```
 
-`local_file.accueil` a quitté le state : Terraform a enregistré la suppression
-sans rien toucher. Mais le fichier est toujours décrit dans le code, donc le
-plan suivant propose de le créer. `-refresh-only` met le state à jour, il ne
-change pas ce que vous avez déclaré. Pour que le fichier disparaisse pour de
-bon, il faut aussi retirer son bloc du code.
+`local_file.horaires` a quitté le state : Terraform a enregistré la
+suppression sans rien toucher. Mais le fichier est toujours décrit dans le
+code, donc le plan suivant propose de le créer. `-refresh-only` met le state à
+jour, il ne change pas ce que vous avez déclaré. Pour que le fichier
+disparaisse pour de bon, il faut aussi retirer son bloc du code.
 
 ## 🧹 Nettoyage
 
-Toutes les ressources de l'essai sont locales : supprimer le répertoire
-supprime aussi les fichiers créés et le state. La dernière commande compte les
-répertoires d'essai qui restent :
+Détruisez ce qui reste, en répondant `yes` :
 
 ```bash
-cd ~
-rm -rf ~/essai-workflow; ls -d ~/essai-* 2>/dev/null | wc -l
+terraform destroy
 ```
 
 ```text
-0
+Destroy complete! Resources: 1 destroyed.
+```
+
+`destroy` retire les ressources, pas le répertoire d'essai : le dossier
+`archives`, les fichiers de plan et de state y sont encore. Supprimez le
+répertoire entier :
+
+```bash
+cd ~
+rm -r essai-horaires
 ```
 
 Quittez ensuite la session du lab et remettez le lab à zéro. `dsoxlab reset`
