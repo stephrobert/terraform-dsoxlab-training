@@ -36,11 +36,6 @@ Le répertoire n'est pas initialisé et il n'y a pas de state.
 
 ### 🧭 Ce que le lab vous fait constater
 
-- **Une seule des cinq ressources est mise à jour en place.** Les quatre autres
-  dépendent de l'étiquette par un argument qui force un remplacement :
-  `triggers_replace`, le contenu d'un fichier, des `keepers`, des `triggers`.
-- **`local_file` ne se met jamais à jour.** Chez ce provider, tout force un
-  remplacement, jusqu'aux permissions du fichier.
 - **L'ordre des actions varie, le sens non.** `["delete", "create"]` et
   `["create", "delete"]` désignent le même remplacement, le second avec
   `create_before_destroy`.

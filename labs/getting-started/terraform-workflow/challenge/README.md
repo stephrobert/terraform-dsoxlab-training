@@ -35,11 +35,6 @@ The directory is not initialised and there is no state.
 
 ### 🧭 What the lab makes you observe
 
-- **Only one of the five resources is updated in place.** The other four depend
-  on the label through an argument that forces a replacement:
-  `triggers_replace`, a file content, `keepers`, `triggers`.
-- **`local_file` never updates.** With that provider everything forces a
-  replacement, down to the file permissions.
 - **The order of actions varies, the meaning does not.**
   `["delete", "create"]` and `["create", "delete"]` mean the same replacement,
   the second one with `create_before_destroy`.

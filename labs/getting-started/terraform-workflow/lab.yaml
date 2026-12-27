@@ -4,9 +4,10 @@ title: Read a plan before applying it
 description: |
   An already applied configuration must change. Before touching anything, say
   which of its resources will be updated in place and which will be destroyed
-  then recreated. The human-facing plan announces both in the same block of
-  text: the only reliable reading is the actions field of the plan converted to
-  JSON. Then apply exactly the plan you read, from a saved plan file.
+  then recreated. The human-readable plan tells them apart by its symbols, `~`
+  and `-/+`; the same plan converted to JSON states it in the actions field,
+  which you read to write your classification. Then apply exactly the plan you
+  read, from a saved plan file.
 section: getting-started
 level: l1
 difficulty: beginner
