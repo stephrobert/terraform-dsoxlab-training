@@ -1,7 +1,7 @@
 {
-  "genere_le": "2026-12-18 17:41:26",
+  "genere_le": "2026-12-27 07:41:19",
   "terraform": "Terraform v1.17.3",
-  "dsoxlab": "dsoxlab 0.13.6",
+  "dsoxlab": "dsoxlab 0.13.14",
   "labs": {
     "aws-backend-s3-remote-state": {
       "id": "aws-backend-s3-remote-state",
@@ -478,10 +478,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 12.4,
+      "duree_s": 8.2,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-07T17:48:15+01:00"
+      "horodatage": "2026-12-27T07:41:19+01:00"
     },
     "hcp-terraform-hcp-terraform-overview": {
       "id": "hcp-terraform-hcp-terraform-overview",
