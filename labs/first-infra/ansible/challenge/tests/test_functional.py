@@ -143,7 +143,7 @@ def _exiger_outils() -> None:
         if "cloud.terraform" not in collections.stdout:
             manques.append(
                 "la collection `cloud.terraform` n'est pas installée "
-                "(`ansible-galaxy collection install cloud.terraform:4.0.0`)"
+                "(depuis Git au commit de la 4.0.0, voir le cours du lab)"
             )
     if shutil.which("ansible"):
         version = subprocess.run(

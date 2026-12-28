@@ -41,8 +41,15 @@ If ansible-core or the collection are missing, install them:
 
 ```bash
 pipx install ansible-core==2.20.1
-ansible-galaxy collection install cloud.terraform:==4.0.0
+ansible-galaxy collection install \
+  git+https://github.com/ansible-collections/cloud.terraform.git,e5d0718950b40d8b8ee0404d491fd689ad859c13 \
+  --no-deps
 ```
+
+The collection comes from its Git repository, at the commit of its 4.0.0
+release, never from Galaxy: the public server was compromised in December 2026.
+`--no-deps` changes nothing here, `cloud.terraform` 4.0.0 declares no
+dependency.
 
 Stay on 2.20: with ansible-core 2.22, the inventory plugin fails on
 `get_bin_path() got an unexpected keyword argument 'required'`.
