@@ -178,14 +178,49 @@
       ansible.builtin.command: incus exec {{ instance }} -- systemctl enable --now seaweedfs
       changed_when: true
 
+    # blog-roadmap#275 : un lecteur a eu « Connection refused » ici, après 60 s.
+    # Deux pannes donnent ce même message : SeaweedFS qui n'écoute pas encore
+    # (VM imbriquée lente), et un poste qui ne joint pas l'instance (pare-feu
+    # sur incusbr0). On les sépare : le port est d'abord sondé DANS l'instance,
+    # puis depuis le poste, et un échec affiche le journal du service.
     - name: Attendre l'API S3
-      ansible.builtin.uri:
-        url: "{{ endpoint }}"
-        status_code: [200, 403]
-      register: s3
-      until: s3.status in [200, 403]
-      retries: 30
-      delay: 2
+      block:
+        - name: Attendre que SeaweedFS écoute dans l'instance
+          ansible.builtin.command: incus exec {{ instance }} -- bash -c 'exec 3<>/dev/tcp/{{ ip_s3 }}/8333'
+          register: s3_dedans
+          until: s3_dedans.rc == 0
+          retries: 90
+          delay: 2
+          changed_when: false
+
+        - name: Joindre l'API S3 depuis le poste
+          ansible.builtin.uri:
+            url: "{{ endpoint }}"
+            status_code: [200, 403]
+          register: s3
+          until: s3.status in [200, 403]
+          retries: 15
+          delay: 2
+      rescue:
+        - name: Relever le journal de SeaweedFS
+          ansible.builtin.command: incus exec {{ instance }} -- journalctl -u seaweedfs --no-pager -n 20
+          register: journal_s3
+          changed_when: false
+          failed_when: false
+
+        - name: Dire laquelle des deux pannes
+          vars:
+            dedans: "{{ (s3_dedans.rc | default(1)) == 0 }}"
+          ansible.builtin.fail:
+            msg: >-
+              {{ ("SeaweedFS écoute dans l'instance " ~ instance ~ ", mais le poste ne joint pas " ~ endpoint
+              ~ " : un pare-feu du poste filtre le pont incusbr0 (nftables, ufw, règles de Docker)."
+              ~ " / SeaweedFS listens inside the instance, but the workstation cannot reach " ~ endpoint
+              ~ ": a workstation firewall filters the incusbr0 bridge.")
+              if dedans else
+              ("SeaweedFS n'écoute pas sur le port 8333 de l'instance " ~ instance ~ " après 3 minutes."
+              ~ " / SeaweedFS does not listen on port 8333 of the instance after 3 minutes.") }}
+              Journal / log: {{ journal_s3.stdout_lines | default([]) | join(' | ') }}
 
     - name: Créer le bucket du state
       ansible.builtin.command:
