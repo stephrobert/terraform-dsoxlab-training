@@ -1,7 +1,7 @@
 {
-  "genere_le": "2026-12-27 07:41:19",
+  "genere_le": "2026-12-30 12:49:35",
   "terraform": "Terraform v1.17.3",
-  "dsoxlab": "dsoxlab 0.13.14",
+  "dsoxlab": "dsoxlab 0.13.16",
   "labs": {
     "aws-backend-s3-remote-state": {
       "id": "aws-backend-s3-remote-state",
@@ -598,10 +598,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "10/10",
-      "duree_s": 132.7,
+      "duree_s": 127.5,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-07T17:56:39+01:00"
+      "horodatage": "2026-12-30T12:49:35+01:00"
     },
     "level-exams-write-provision": {
       "id": "level-exams-write-provision",
