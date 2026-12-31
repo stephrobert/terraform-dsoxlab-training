@@ -49,8 +49,8 @@ ansible-galaxy collection install \
 If pipx answers `already seems to be installed`, it changed nothing: run
 `pipx install --force ansible-core==2.21.7` again.
 
-The collection comes from its Git repository, at the commit of its 5.0.0
-release, never from Galaxy: the public server was compromised in December 2026.
+The collection is installed from its Git repository, at the exact commit of its
+5.0.0 release: you know precisely which code runs on your computer.
 `--no-deps` changes nothing here, `cloud.terraform` 5.0.0 declares no
 dependency.
 
@@ -66,9 +66,19 @@ dsoxlab run first-infra-ansible
 
 ## 📚 1. Prepare a working directory for the course
 
-The course works apart, so as not to touch the challenge. The lab directory
-holds the starting files: the VM is already described there. Copy them into a
-directory of your own:
+The course works apart, so as not to touch the challenge. `dsoxlab run` put you
+in `challenge/work`, the lab's working directory: it holds the starting files,
+where the VM is already described. Check that you are there:
+
+```bash
+pwd
+ls
+```
+
+`pwd` must end with `labs/first-infra/ansible/challenge/work`, and `ls` must
+list `main.tf`, `versions.tf`, `variables.tf`, `cloud-init.cfg` and
+`network-config.cfg`. Copy them, from this directory, into a directory of your
+own:
 
 ```bash
 mkdir ~/cours-relais
@@ -398,7 +408,138 @@ ssh -i cle_relais -o StrictHostKeyChecking=no operateur@192.168.122.236 cat /etc
 atelier configure par Ansible
 ```
 
-## 📚 8. Destroy, and the inventory with it
+## 📚 8. A systemd service managed by Ansible
+
+The challenge asks for a service that runs and starts at boot. The course sets
+up another one, `atelier-fichiers`, which serves the `/srv/atelier` directory
+on port 9000. Three pieces make it up:
+
+- a systemd **unit**, the file `/etc/systemd/system/atelier-fichiers.service`
+  that says which command to run;
+- the `ansible.builtin.systemd_service` module, which starts the service
+  (`state: started`) and enables it at boot (`enabled: true`);
+- a **handler**, a task that runs only when another one warns it with
+  `notify`, at the end of the play. Here, it restarts the service when the unit
+  changes.
+
+`python3 -m http.server` serves a directory over HTTP. It ships with Python,
+present on the Ubuntu image: no package to install.
+
+Create `service.yml` and fill in the `???`:
+
+```yaml
+- name: Servir le dossier de l'atelier
+  hosts: ateliers
+  become: true
+  tasks:
+    - name: Creer le dossier servi
+      ansible.builtin.file:
+        path: /srv/atelier
+        state: directory
+        mode: "0755"
+
+    - name: Poser la page
+      ansible.builtin.copy:
+        dest: /srv/atelier/index.html
+        content: "atelier servi par systemd\n"
+        mode: "0644"
+
+    - name: Poser l'unite systemd
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/atelier-fichiers.service
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Fichiers de l'atelier
+          After=network-online.target
+
+          [Service]
+          ExecStart=/usr/bin/python3 -m http.server 9000 --directory /srv/atelier
+          Restart=on-failure
+
+          [Install]
+          WantedBy=multi-user.target
+      notify: ???
+
+    - name: Activer et demarrer le service
+      ansible.builtin.systemd_service:
+        name: atelier-fichiers
+        enabled: ???
+        state: ???
+        daemon_reload: true
+
+  handlers:
+    - name: Redemarrer le service
+      ansible.builtin.systemd_service:
+        name: atelier-fichiers
+        state: ???
+        daemon_reload: true
+```
+
+**Answer:**
+
+`notify: Redemarrer le service` (the exact name of the handler),
+`enabled: true`, `state: started` in the task and `state: restarted` in the
+handler.
+
+Run it twice:
+
+```bash
+ansible-playbook -i inventory.yml service.yml
+ansible-playbook -i inventory.yml service.yml
+```
+
+The first run ends with `RUNNING HANDLER [Redemarrer le service]` and
+`changed=5`, the second with `changed=0`: the unit did not change, the handler
+does not run. Check from your computer:
+
+```bash
+curl http://192.168.122.236:9000/
+ssh -i cle_relais -o StrictHostKeyChecking=no operateur@192.168.122.236 systemctl is-enabled atelier-fichiers
+```
+
+```text
+atelier servi par systemd
+enabled
+```
+
+What is `daemon_reload: true` for? Try it by hand. Log in to the VM, change the
+port in the unit without reloading systemd, then restart the service:
+
+```bash
+ssh -i cle_relais -o StrictHostKeyChecking=no operateur@192.168.122.236
+sudo sed -i 's/9000/9001/' /etc/systemd/system/atelier-fichiers.service
+sudo systemctl restart atelier-fichiers
+sudo ss -ltnp
+```
+
+Predict: which port does `python3` listen on?
+
+**Answer:**
+
+Still 9000. systemd keeps units in memory, and `restart` starts the old version
+again. It says so:
+
+```text
+Warning: The unit file, source configuration file or drop-ins of atelier-fichiers.service changed on disk. Run 'systemctl daemon-reload' to reload units.
+```
+
+`daemon_reload: true` runs that `systemctl daemon-reload` before acting. Leave
+the VM (`exit`) and run the playbook again: `copy` puts the original unit back,
+and the handler reloads systemd then restarts the service. `curl` answers on
+port 9000 again.
+
+Last proof, starting at boot. Reboot the VM, wait about twenty seconds, then run
+the `curl` again:
+
+```bash
+ssh -i cle_relais -o StrictHostKeyChecking=no operateur@192.168.122.236 sudo systemctl reboot
+curl http://192.168.122.236:9000/
+```
+
+The page answers: `enabled: true` registered the service at boot.
+
+## 📚 9. Destroy, and the inventory with it
 
 Predict: how many resources will the destruction remove, and what will remain
 in the inventory?
@@ -433,7 +574,7 @@ The group and the host are gone with the state, and `relais` is no longer in
 the list of VMs. The inventory cannot lie about a machine that no longer
 exists.
 
-## 📚 9. Clean up
+## 📚 10. Clean up
 
 Remove the course directory:
 
@@ -442,11 +583,11 @@ cd
 rm -r ~/cours-relais
 ```
 
-The challenge has not moved: you find it in the lab directory.
+The challenge has not moved: you find it in `challenge/work`.
 
 ## 🎯 The challenge
 
-Go back to the lab directory and follow the statement (`dsoxlab challenge`).
+Go back to `challenge/work` and follow the statement (`dsoxlab challenge`).
 When you are done, run `dsoxlab check first-infra-ansible`.
 
 ## Troubleshooting
@@ -458,4 +599,5 @@ When you are done, run `dsoxlab check first-infra-ansible`.
 | `get_bin_path() got an unexpected keyword argument 'required'` | `cloud.terraform` 4.0.0 collection, too old for ansible-core 2.21 | install 5.0.0 from Git (start of the course) |
 | `Could not match supplied host pattern` | the plugin finds no state in the current directory | run Ansible in the Terraform directory, or set `project_path` |
 | `no such identity` | relative key path, Ansible run from elsewhere | `abspath()` on the key path |
+| `Run 'systemctl daemon-reload' to reload units` | the unit changed on disk, systemd keeps the old one | `daemon_reload: true` in `systemd_service` |
 | `changed=1` on every run | the task does not describe a stable state | a module that compares the state, like `copy` |

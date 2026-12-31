@@ -48,4 +48,4 @@ dsoxlab check first-infra-ansible
 
 Le test crée la VM, attend qu'elle réponde, puis lit l'état structuré (`terraform show -json`), l'inventaire (`ansible-inventory --list`) et la VM elle-même (service, page). Il rejoue le playbook pour vérifier qu'il ne change plus rien, puis détruit la VM. Comptez environ une minute.
 
-Prérequis : libvirt joignable en `qemu:///system`, le pool et le réseau `default`, l'image cloud `/var/tmp/dsoxlab-images/noble-server-cloudimg-amd64.img`, ansible-core 2.20 et la collection `cloud.terraform` 4.0.0. Le cours du lab donne les commandes.
+Prérequis : libvirt joignable en `qemu:///system`, le pool et le réseau `default`, l'image cloud `/var/tmp/dsoxlab-images/noble-server-cloudimg-amd64.img`, ansible-core 2.21.7 et la collection `cloud.terraform` 5.0.0. Le cours du lab donne les commandes.
