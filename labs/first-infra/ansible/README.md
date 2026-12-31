@@ -425,6 +425,11 @@ on port 9000. Three pieces make it up:
 `python3 -m http.server` serves a directory over HTTP. It ships with Python,
 present on the Ubuntu image: no package to install.
 
+The page shows the machine's name **as the inventory names it**. Ansible gives
+it in the `inventory_hostname` variable: here `relais`, the `name` of the
+`ansible_host` resource. Do not mix it up with `ansible_host`, which holds the
+address to connect to.
+
 Create `service.yml` and fill in the `???`:
 
 ```yaml
@@ -441,7 +446,7 @@ Create `service.yml` and fill in the `???`:
     - name: Poser la page
       ansible.builtin.copy:
         dest: /srv/atelier/index.html
-        content: "atelier servi par systemd\n"
+        content: "atelier servi par systemd sur {{ ??? }}\n"
         mode: "0644"
 
     - name: Poser l'unite systemd
@@ -478,9 +483,9 @@ Create `service.yml` and fill in the `???`:
 
 **Answer:**
 
-`notify: Redemarrer le service` (the exact name of the handler),
-`enabled: true`, `state: started` in the task and `state: restarted` in the
-handler.
+`{{ inventory_hostname }}` in the page, `notify: Redemarrer le service` (the
+exact name of the handler), `enabled: true`, `state: started` in the task and
+`state: restarted` in the handler.
 
 Run it twice:
 
@@ -499,9 +504,16 @@ ssh -i cle_relais -o StrictHostKeyChecking=no operateur@192.168.122.236 systemct
 ```
 
 ```text
-atelier servi par systemd
+atelier servi par systemd sur relais
 enabled
 ```
+
+Predict: what would the page show with `{{ ansible_host }}` instead?
+
+**Answer:**
+
+`192.168.122.236`, the address Terraform put in the state. The name comes from
+the inventory, and so does the address, but they are not the same variables.
 
 What is `daemon_reload: true` for? Try it by hand. Log in to the VM, change the
 port in the unit without reloading systemd, then restart the service:

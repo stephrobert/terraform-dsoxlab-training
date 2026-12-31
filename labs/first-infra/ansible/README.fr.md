@@ -423,6 +423,11 @@ un autre, `atelier-fichiers`, qui sert le dossier `/srv/atelier` sur le port
 `python3 -m http.server` sert un dossier en HTTP. Il est livré avec Python,
 présent sur l'image Ubuntu : aucun paquet à installer.
 
+La page affiche le nom de la machine **tel que l'inventaire le nomme**. Ansible
+le donne dans la variable `inventory_hostname` : ici `relais`, le `name` de la
+ressource `ansible_host`. À ne pas confondre avec `ansible_host`, qui porte
+l'adresse où se connecter.
+
 Créez `service.yml` et complétez les `???` :
 
 ```yaml
@@ -439,7 +444,7 @@ Créez `service.yml` et complétez les `???` :
     - name: Poser la page
       ansible.builtin.copy:
         dest: /srv/atelier/index.html
-        content: "atelier servi par systemd\n"
+        content: "atelier servi par systemd sur {{ ??? }}\n"
         mode: "0644"
 
     - name: Poser l'unite systemd
@@ -476,8 +481,9 @@ Créez `service.yml` et complétez les `???` :
 
 **Réponse :**
 
-`notify: Redemarrer le service` (le nom exact du handler), `enabled: true`,
-`state: started` dans la tâche et `state: restarted` dans le handler.
+`{{ inventory_hostname }}` dans la page, `notify: Redemarrer le service` (le
+nom exact du handler), `enabled: true`, `state: started` dans la tâche et
+`state: restarted` dans le handler.
 
 Jouez-le deux fois :
 
@@ -496,9 +502,16 @@ ssh -i cle_relais -o StrictHostKeyChecking=no operateur@192.168.122.236 systemct
 ```
 
 ```text
-atelier servi par systemd
+atelier servi par systemd sur relais
 enabled
 ```
+
+Prédisez : qu'afficherait la page avec `{{ ansible_host }}` à la place ?
+
+**Réponse :**
+
+`192.168.122.236`, l'adresse que Terraform a posée dans le state. Le nom vient
+de l'inventaire, l'adresse aussi, mais ce ne sont pas les mêmes variables.
 
 À quoi sert `daemon_reload: true` ? Faites l'essai à la main. Connectez-vous à
 la VM, changez le port dans l'unité sans recharger systemd, puis redémarrez le
