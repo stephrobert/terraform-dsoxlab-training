@@ -1,5 +1,5 @@
 {
-  "genere_le": "2026-12-30 12:49:35",
+  "genere_le": "2026-12-31 10:45:13",
   "terraform": "Terraform v1.17.3",
   "dsoxlab": "dsoxlab 0.13.16",
   "labs": {
@@ -297,11 +297,11 @@
       "verdict": "VALIDE",
       "score_avant": 0,
       "score_apres": 100,
-      "tests": "7/7",
-      "duree_s": 12.1,
+      "tests": "8/8",
+      "duree_s": 54.5,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-07T17:42:55+01:00"
+      "horodatage": "2026-12-31T10:45:13+01:00"
     },
     "first-infra-clean-destroy": {
       "id": "first-infra-clean-destroy",
