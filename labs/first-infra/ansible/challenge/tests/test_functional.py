@@ -8,11 +8,11 @@ Aucun test ne relit les `.tf` ni le playbook de l'apprenant. Tout se lit dans
 l'état structuré (`terraform show -json`), dans l'inventaire que le plugin
 produit (`ansible-inventory --list`) et sur la VM elle-même (SSH, HTTP).
 
-Versions MESURÉES le 2026-12-09 avant d'écrire une assertion : Terraform 1.17.3,
-dmacvicar/libvirt 0.9.9, ansible/ansible 1.5.2, ansible-core 2.20.1,
-cloud.terraform 4.0.0. Avec ansible-core 2.22 le plugin d'inventaire échoue sur
-`get_bin_path() got an unexpected keyword argument 'required'` : le test
-`_exiger_outils` le dit avant de lancer quoi que ce soit.
+Versions MESURÉES le 2026-12-31 avant d'écrire une assertion : Terraform 1.17.3,
+dmacvicar/libvirt 0.9.9, ansible/ansible 1.5.2, ansible-core 2.21.7,
+cloud.terraform 5.0.0. La 4.0.0 de la collection appelle
+`get_bin_path(..., required=True)`, que la 2.21 a retiré : son plugin d'inventaire
+y échoue. `_exiger_outils` exige donc la 5.0.0 avant de lancer quoi que ce soit.
 
 ## Comment on prouve que la VM a démarré
 
@@ -62,7 +62,7 @@ CLE = "cle_lab"
 IMAGE_DE_BASE = "/var/tmp/dsoxlab-images/noble-server-cloudimg-amd64.img"  # noqa: S108
 
 ATTENTE_SSH = 150
-MINEURE_ANSIBLE_MAXIMUM = (2, 20)
+COLLECTION_MINIMUM = (5, 0, 0)
 
 
 def _tf(*args: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
@@ -140,21 +140,24 @@ def _exiger_outils() -> None:
             ["ansible-galaxy", "collection", "list", "cloud.terraform", "--format", "json"],
             capture_output=True, text=True, check=False,
         )
-        if "cloud.terraform" not in collections.stdout:
+        versions: list[tuple[int, ...]] = []
+        try:
+            for chemin in json.loads(collections.stdout or "{}").values():
+                version = chemin.get("cloud.terraform", {}).get("version", "")
+                if re.fullmatch(r"\d+\.\d+\.\d+", version):
+                    versions.append(tuple(int(n) for n in version.split(".")))
+        except (json.JSONDecodeError, AttributeError):
+            versions = []
+        if not versions:
             manques.append(
                 "la collection `cloud.terraform` n'est pas installée "
-                "(depuis Git au commit de la 4.0.0, voir le cours du lab)"
+                "(depuis Git au commit de la 5.0.0, voir le cours du lab)"
             )
-    if shutil.which("ansible"):
-        version = subprocess.run(
-            ["ansible", "--version"], capture_output=True, text=True, check=False
-        ).stdout
-        trouve = re.search(r"\[core (\d+)\.(\d+)", version)
-        if trouve and (int(trouve[1]), int(trouve[2])) > MINEURE_ANSIBLE_MAXIMUM:
+        elif versions[0] < COLLECTION_MINIMUM:
             manques.append(
-                f"ansible-core {trouve[1]}.{trouve[2]} : le plugin d'inventaire "
-                "`cloud.terraform` 4.0.0 échoue au-delà de la 2.20 "
-                "(`pipx install ansible-core==2.20.1`)"
+                f"`cloud.terraform` {'.'.join(map(str, versions[0]))} : son plugin "
+                "d'inventaire échoue avec ansible-core 2.21 ou plus, installez la "
+                "5.0.0 depuis Git (voir le cours du lab)"
             )
     if not manques:
         return

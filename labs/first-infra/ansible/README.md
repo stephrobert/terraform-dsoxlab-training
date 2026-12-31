@@ -19,7 +19,7 @@ This lab creates a real virtual machine on your computer. It needs:
 - libvirt reachable at `qemu:///system`, with the `default` pool and the
   `default` network;
 - the Ubuntu 24.04 cloud image in `/var/tmp/dsoxlab-images/`;
-- ansible-core 2.20 and the `cloud.terraform` 4.0.0 collection.
+- ansible-core 2.21.7 and the `cloud.terraform` 5.0.0 collection.
 
 Check each point:
 
@@ -40,19 +40,22 @@ curl -fsSL -o /var/tmp/dsoxlab-images/noble-server-cloudimg-amd64.img https://cl
 If ansible-core or the collection are missing, install them:
 
 ```bash
-pipx install ansible-core==2.20.1
+pipx install ansible-core==2.21.7
 ansible-galaxy collection install \
-  git+https://github.com/ansible-collections/cloud.terraform.git,e5d0718950b40d8b8ee0404d491fd689ad859c13 \
+  git+https://github.com/ansible-collections/cloud.terraform.git,25254bfcad8916f88fe7204d122d133f7dc21d19 \
   --no-deps
 ```
 
-The collection comes from its Git repository, at the commit of its 4.0.0
+If pipx answers `already seems to be installed`, it changed nothing: run
+`pipx install --force ansible-core==2.21.7` again.
+
+The collection comes from its Git repository, at the commit of its 5.0.0
 release, never from Galaxy: the public server was compromised in December 2026.
-`--no-deps` changes nothing here, `cloud.terraform` 4.0.0 declares no
+`--no-deps` changes nothing here, `cloud.terraform` 5.0.0 declares no
 dependency.
 
-Stay on 2.20: with ansible-core 2.22, the inventory plugin fails on
-`get_bin_path() got an unexpected keyword argument 'required'`.
+Do not keep the 4.0.0 collection: with ansible-core 2.21, its inventory plugin
+fails on `get_bin_path() got an unexpected keyword argument 'required'`.
 
 Then start the lab from your computer, if it is not already started in the
 learning workspace (TUI):
@@ -117,8 +120,8 @@ terraform providers
 ```text
 Providers required by configuration:
 .
-├── provider[registry.terraform.io/dmacvicar/libvirt] 0.9.9
-└── provider[registry.terraform.io/ansible/ansible] 1.5.2
+├── provider[registry.terraform.io/ansible/ansible] 1.5.2
+└── provider[registry.terraform.io/dmacvicar/libvirt] 0.9.9
 ```
 
 Question: `versions.tf` pins `version = "0.9.9"`, not `~> 0.9`. Why?
@@ -246,18 +249,13 @@ ansible-inventory -i inventory.yml --graph
 **Answer:**
 
 ```text
-[WARNING]: Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
-[DEPRECATION WARNING]: The `required` parameter in `get_bin_path` API is deprecated. This feature will be removed from ansible-core version 2.21.
 @all:
   |--@ungrouped:
   |--@ateliers:
   |  |--relais
 ```
 
-The group and the host come from the state. The two warning lines come back
-with every Ansible command of this lab: the collection uses a function that
-ansible-core announces as end of life. They harm nothing, and the rest of the
-course no longer copies them.
+The group and the host come from the state.
 
 Your turn: print the variables of the `relais` host, with the `--host` option.
 
@@ -328,6 +326,11 @@ ansible -i ../inventory.yml ateliers -m ansible.builtin.ping
 ```text
 Plan: 0 to add, 1 to change, 0 to destroy.
 ```
+
+Before this result, ansible-core 2.21 prints a warning: `[WARNING]: Host 'relais' is using
+the discovered Python interpreter at '/usr/bin/python3.12'...`. Ansible found
+Python on its own on the VM and says so. It does no harm, and the course does
+not copy it again.
 
 ```text
 relais | SUCCESS => {
@@ -452,7 +455,7 @@ When you are done, run `dsoxlab check first-infra-ansible`.
 |---|---|---|
 | `Volume Creation Failed ... exists already` | a volume with this name already exists in the pool | change `nom_de_la_vm` |
 | `ssh: connect to host ... No route to host` | the VM has not finished booting | wait a few seconds, then run it again |
-| `get_bin_path() got an unexpected keyword argument 'required'` | ansible-core too recent for the collection | `pipx install ansible-core==2.20.1` |
+| `get_bin_path() got an unexpected keyword argument 'required'` | `cloud.terraform` 4.0.0 collection, too old for ansible-core 2.21 | install 5.0.0 from Git (start of the course) |
 | `Could not match supplied host pattern` | the plugin finds no state in the current directory | run Ansible in the Terraform directory, or set `project_path` |
 | `no such identity` | relative key path, Ansible run from elsewhere | `abspath()` on the key path |
 | `changed=1` on every run | the task does not describe a stable state | a module that compares the state, like `copy` |
