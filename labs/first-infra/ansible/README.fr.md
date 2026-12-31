@@ -19,7 +19,7 @@ Ce lab crée une vraie machine virtuelle sur votre poste. Il lui faut :
 - libvirt joignable en `qemu:///system`, avec le pool `default` et le réseau
   `default` ;
 - l'image cloud Ubuntu 24.04 dans `/var/tmp/dsoxlab-images/` ;
-- ansible-core 2.20 et la collection `cloud.terraform` 4.0.0.
+- ansible-core 2.21.7 et la collection `cloud.terraform` 5.0.0.
 
 Vérifiez chaque point :
 
@@ -40,19 +40,22 @@ curl -fsSL -o /var/tmp/dsoxlab-images/noble-server-cloudimg-amd64.img https://cl
 Si ansible-core ou la collection manquent, installez-les :
 
 ```bash
-pipx install ansible-core==2.20.1
+pipx install ansible-core==2.21.7
 ansible-galaxy collection install \
-  git+https://github.com/ansible-collections/cloud.terraform.git,e5d0718950b40d8b8ee0404d491fd689ad859c13 \
+  git+https://github.com/ansible-collections/cloud.terraform.git,25254bfcad8916f88fe7204d122d133f7dc21d19 \
   --no-deps
 ```
 
-La collection vient de son dépôt Git, au commit de sa version 4.0.0, et jamais
-de Galaxy : le serveur public a été compromis en décembre 2026.
-`--no-deps` n'y change rien ici, `cloud.terraform` 4.0.0 ne déclare aucune
+Si pipx répond `already seems to be installed`, il n'a rien changé : relancez
+avec `pipx install --force ansible-core==2.21.7`.
+
+La collection s'installe depuis son dépôt Git, au commit exact de sa version
+5.0.0 : vous savez ainsi précisément quel code tourne sur votre poste.
+`--no-deps` n'y change rien ici, `cloud.terraform` 5.0.0 ne déclare aucune
 dépendance.
 
-Restez en 2.20 : avec ansible-core 2.22, le plugin d'inventaire échoue sur
-`get_bin_path() got an unexpected keyword argument 'required'`.
+Ne gardez pas la 4.0.0 de la collection : avec ansible-core 2.21, son plugin
+d'inventaire échoue sur `get_bin_path() got an unexpected keyword argument 'required'`.
 
 Lancez ensuite le lab depuis votre poste, s'il ne l'est pas déjà dans l'espace
 de formation (TUI) :
@@ -63,9 +66,18 @@ dsoxlab run first-infra-ansible
 
 ## 📚 1. Préparer un dossier de travail pour le cours
 
-Le cours travaille à part, pour ne pas toucher au challenge. Le dossier du lab
-contient les fichiers de départ : la VM y est déjà décrite. Copiez-les dans un
-dossier à vous :
+Le cours travaille à part, pour ne pas toucher au challenge. `dsoxlab run` vous
+a placé dans `challenge/work`, le répertoire de travail du lab : il contient les
+fichiers de départ, où la VM est déjà décrite. Vérifiez que vous y êtes :
+
+```bash
+pwd
+ls
+```
+
+`pwd` doit se terminer par `labs/first-infra/ansible/challenge/work`, et `ls`
+lister `main.tf`, `versions.tf`, `variables.tf`, `cloud-init.cfg` et
+`network-config.cfg`. Copiez-les, depuis ce dossier, dans un dossier à vous :
 
 ```bash
 mkdir ~/cours-relais
@@ -116,8 +128,8 @@ terraform providers
 ```text
 Providers required by configuration:
 .
-├── provider[registry.terraform.io/dmacvicar/libvirt] 0.9.9
-└── provider[registry.terraform.io/ansible/ansible] 1.5.2
+├── provider[registry.terraform.io/ansible/ansible] 1.5.2
+└── provider[registry.terraform.io/dmacvicar/libvirt] 0.9.9
 ```
 
 Question : `versions.tf` épingle `version = "0.9.9"`, pas `~> 0.9`. Pourquoi ?
@@ -246,18 +258,13 @@ ansible-inventory -i inventory.yml --graph
 **Réponse :**
 
 ```text
-[WARNING]: Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
-[DEPRECATION WARNING]: The `required` parameter in `get_bin_path` API is deprecated. This feature will be removed from ansible-core version 2.21.
 @all:
   |--@ungrouped:
   |--@ateliers:
   |  |--relais
 ```
 
-Le groupe et l'hôte viennent du state. Les deux lignes d'avertissement
-reviennent à chaque commande Ansible de ce lab : la collection emploie une
-fonction qu'ansible-core annonce en fin de vie. Elles ne gênent rien, et la
-suite du cours ne les recopie plus.
+Le groupe et l'hôte viennent du state.
 
 À vous : affichez les variables de l'hôte `relais`, avec l'option `--host`.
 
@@ -329,6 +336,11 @@ ansible -i ../inventory.yml ateliers -m ansible.builtin.ping
 Plan: 0 to add, 1 to change, 0 to destroy.
 ```
 
+Avant ce résultat, ansible-core 2.21 affiche un avertissement : `[WARNING]: Host 'relais' is using
+the discovered Python interpreter at '/usr/bin/python3.12'...`. Ansible a trouvé
+Python seul sur la VM et le signale. Il ne gêne rien, et le cours ne le recopie
+plus.
+
 ```text
 relais | SUCCESS => {
     "ansible_facts": {
@@ -395,7 +407,150 @@ ssh -i cle_relais -o StrictHostKeyChecking=no operateur@192.168.122.236 cat /etc
 atelier configure par Ansible
 ```
 
-## 📚 8. Détruire, et l'inventaire avec
+## 📚 8. Un service systemd géré par Ansible
+
+Le challenge demande un service qui tourne et démarre au boot. Le cours en pose
+un autre, `atelier-fichiers`, qui sert le dossier `/srv/atelier` sur le port
+9000. Trois pièces le composent :
+
+- une **unité** systemd, le fichier `/etc/systemd/system/atelier-fichiers.service`
+  qui dit quelle commande lancer ;
+- le module `ansible.builtin.systemd_service`, qui démarre le service
+  (`state: started`) et l'active au boot (`enabled: true`) ;
+- un **handler**, une tâche qui ne tourne que si une autre la prévient par
+  `notify`, en fin de play. Ici, il redémarre le service quand l'unité change.
+
+`python3 -m http.server` sert un dossier en HTTP. Il est livré avec Python,
+présent sur l'image Ubuntu : aucun paquet à installer.
+
+La page affiche le nom de la machine **tel que l'inventaire le nomme**. Ansible
+le donne dans la variable `inventory_hostname` : ici `relais`, le `name` de la
+ressource `ansible_host`. À ne pas confondre avec `ansible_host`, qui porte
+l'adresse où se connecter.
+
+Créez `service.yml` et complétez les `???` :
+
+```yaml
+- name: Servir le dossier de l'atelier
+  hosts: ateliers
+  become: true
+  tasks:
+    - name: Creer le dossier servi
+      ansible.builtin.file:
+        path: /srv/atelier
+        state: directory
+        mode: "0755"
+
+    - name: Poser la page
+      ansible.builtin.copy:
+        dest: /srv/atelier/index.html
+        content: "atelier servi par systemd sur {{ ??? }}\n"
+        mode: "0644"
+
+    - name: Poser l'unite systemd
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/atelier-fichiers.service
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Fichiers de l'atelier
+          After=network-online.target
+
+          [Service]
+          ExecStart=/usr/bin/python3 -m http.server 9000 --directory /srv/atelier
+          Restart=on-failure
+
+          [Install]
+          WantedBy=multi-user.target
+      notify: ???
+
+    - name: Activer et demarrer le service
+      ansible.builtin.systemd_service:
+        name: atelier-fichiers
+        enabled: ???
+        state: ???
+        daemon_reload: true
+
+  handlers:
+    - name: Redemarrer le service
+      ansible.builtin.systemd_service:
+        name: atelier-fichiers
+        state: ???
+        daemon_reload: true
+```
+
+**Réponse :**
+
+`{{ inventory_hostname }}` dans la page, `notify: Redemarrer le service` (le
+nom exact du handler), `enabled: true`, `state: started` dans la tâche et
+`state: restarted` dans le handler.
+
+Jouez-le deux fois :
+
+```bash
+ansible-playbook -i inventory.yml service.yml
+ansible-playbook -i inventory.yml service.yml
+```
+
+Le premier passage se termine par `RUNNING HANDLER [Redemarrer le service]` et
+`changed=5`, le second par `changed=0` : l'unité n'a pas changé, le handler ne
+tourne pas. Vérifiez depuis votre poste :
+
+```bash
+curl http://192.168.122.236:9000/
+ssh -i cle_relais -o StrictHostKeyChecking=no operateur@192.168.122.236 systemctl is-enabled atelier-fichiers
+```
+
+```text
+atelier servi par systemd sur relais
+enabled
+```
+
+Prédisez : qu'afficherait la page avec `{{ ansible_host }}` à la place ?
+
+**Réponse :**
+
+`192.168.122.236`, l'adresse que Terraform a posée dans le state. Le nom vient
+de l'inventaire, l'adresse aussi, mais ce ne sont pas les mêmes variables.
+
+À quoi sert `daemon_reload: true` ? Faites l'essai à la main. Connectez-vous à
+la VM, changez le port dans l'unité sans recharger systemd, puis redémarrez le
+service :
+
+```bash
+ssh -i cle_relais -o StrictHostKeyChecking=no operateur@192.168.122.236
+sudo sed -i 's/9000/9001/' /etc/systemd/system/atelier-fichiers.service
+sudo systemctl restart atelier-fichiers
+sudo ss -ltnp
+```
+
+Prédisez : sur quel port écoute `python3` ?
+
+**Réponse :**
+
+Toujours 9000. systemd garde les unités en mémoire, et `restart` relance
+l'ancienne version. Il le signale :
+
+```text
+Warning: The unit file, source configuration file or drop-ins of atelier-fichiers.service changed on disk. Run 'systemctl daemon-reload' to reload units.
+```
+
+`daemon_reload: true` fait ce `systemctl daemon-reload` avant d'agir. Quittez la
+VM (`exit`) et rejouez le playbook : `copy` remet l'unité d'origine, et le
+handler recharge systemd puis redémarre le service. `curl` répond de nouveau sur
+le port 9000.
+
+Dernière preuve, le démarrage au boot. Redémarrez la VM, attendez une vingtaine
+de secondes, puis relancez le `curl` :
+
+```bash
+ssh -i cle_relais -o StrictHostKeyChecking=no operateur@192.168.122.236 sudo systemctl reboot
+curl http://192.168.122.236:9000/
+```
+
+La page répond : `enabled: true` a inscrit le service au démarrage.
+
+## 📚 9. Détruire, et l'inventaire avec
 
 Prédisez : combien de ressources la destruction va-t-elle retirer, et que
 restera-t-il dans l'inventaire ?
@@ -429,7 +584,7 @@ virsh -c qemu:///system list --all --name
 Le groupe et l'hôte ont disparu avec le state, et `relais` n'est plus dans la
 liste des VM. L'inventaire ne peut pas mentir sur une machine qui n'existe plus.
 
-## 📚 9. Nettoyer
+## 📚 10. Nettoyer
 
 Retirez le dossier du cours :
 
@@ -438,11 +593,11 @@ cd
 rm -r ~/cours-relais
 ```
 
-Le challenge n'a pas bougé : vous le retrouvez dans le dossier du lab.
+Le challenge n'a pas bougé : vous le retrouvez dans `challenge/work`.
 
 ## 🎯 Le challenge
 
-Retournez dans le dossier du lab et suivez l'énoncé (`dsoxlab challenge`).
+Retournez dans `challenge/work` et suivez l'énoncé (`dsoxlab challenge`).
 Quand vous avez fini, lancez `dsoxlab check first-infra-ansible`.
 
 ## Dépannage
@@ -451,7 +606,8 @@ Quand vous avez fini, lancez `dsoxlab check first-infra-ansible`.
 |---|---|---|
 | `Volume Creation Failed ... exists already` | un volume de ce nom existe déjà dans le pool | changez `nom_de_la_vm` |
 | `ssh: connect to host ... No route to host` | la VM n'a pas fini de démarrer | attendez quelques secondes, puis relancez |
-| `get_bin_path() got an unexpected keyword argument 'required'` | ansible-core trop récent pour la collection | `pipx install ansible-core==2.20.1` |
+| `get_bin_path() got an unexpected keyword argument 'required'` | collection `cloud.terraform` 4.0.0, trop ancienne pour ansible-core 2.21 | installez la 5.0.0 depuis Git (début du cours) |
 | `Could not match supplied host pattern` | le plugin ne trouve aucun state dans le dossier courant | lancez Ansible dans le dossier Terraform, ou posez `project_path` |
 | `no such identity` | chemin de clé relatif, Ansible lancé d'ailleurs | `abspath()` sur le chemin de la clé |
+| `Run 'systemctl daemon-reload' to reload units` | l'unité a changé sur le disque, systemd garde l'ancienne | `daemon_reload: true` dans `systemd_service` |
 | `changed=1` à chaque passage | la tâche ne décrit pas un état stable | un module qui compare l'état, comme `copy` |
