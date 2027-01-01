@@ -7,9 +7,8 @@ terraform {
       version = "~> 2.5"
     }
 
-    # ??? Il manque ici la declaration du provider INTEGRE `terraform`,
-    #     sans laquelle l'appel `provider::terraform::encode_tfvars` echoue
-    #     sur « Unknown provider ». Sa source est terraform.io/builtin/terraform.
-    #     Pensez a relancer `terraform init` apres l'avoir ajoute.
+    # ??? Il manque ici la declaration du provider INTEGRE `terraform`, dont
+    #     une fonction produit local.tfvars_rendu. Sans elle, l'appel echoue
+    #     sur « Unknown provider function ».
   }
 }

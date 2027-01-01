@@ -1,16 +1,16 @@
-# Découper un réseau, éviter un diff perpétuel, voir une fonction échouer trop tard
+# Prévoir ce que rend une fonction, avant que le plan ne le dise
 
 La leçon parcourt les familles de fonctions et la façon de les tester dans
-`terraform console`. Ce cours vous fait pratiquer trois points qu'elle signale
-sans les faire pratiquer : dériver un plan d'adressage d'un seul préfixe,
-neutraliser une fonction qui change à chaque plan, et constater qu'une fonction
-appliquée à une valeur inconnue au plan n'échoue qu'à l'apply, après avoir créé
-des ressources.
+`terraform console`. Ce cours vous fait prévoir le résultat de celles qui
+piègent le plus : découper et dédupliquer une liste, lire une position hors
+bornes ou une clé absente, fusionner des maps, arrondir. Vous alimenterez
+ensuite un `for_each`, vous rendrez un template qui contient des `$` à garder,
+vous appellerez une fonction du provider intégré `terraform`, et vous
+neutraliserez une fonction qui change à chaque plan.
 
 Vous travaillez dans des répertoires d'essai de votre dossier personnel, avec
-un plan d'adressage et des ressources `terraform_data`, sans aucun provider à
-télécharger. Le challenge porte sur d'autres fonctions, que vous combinerez
-seul, à la fin.
+des villes, des fiches d'accueil, des réglages et une livraison. Le challenge
+porte sur d'autres valeurs, que vous composerez seul, à la fin.
 
 Page associée : [Les fonctions Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/fonctions-terraform/)
 
@@ -23,94 +23,412 @@ dsoxlab run write-code-functions
 ```
 
 Vous êtes maintenant dans `challenge/work`, le répertoire du challenge. N'y
-touchez pas pendant le cours. Ce cours utilise `jq` pour lire du JSON :
+touchez pas pendant le cours.
+
+## ✂️ Exercice 1 : découper et dédupliquer une liste
+
+Ouvrez la console dans un répertoire vide :
 
 ```bash
-jq --version
+mkdir -p ~/essai-console && cd ~/essai-console
+terraform console
+```
+
+`split` découpe une chaîne sur un séparateur. Tapez :
+
+```text
+> split(",", "lyon,nantes,lyon")
+tolist([
+  "lyon",
+  "nantes",
+  "lyon",
+])
+```
+
+La liste garde le doublon et l'ordre. Que rend `split` sur une chaîne vide ?
+Prévoyez la longueur, puis vérifiez :
+
+```text
+> length(split(",", ""))
+```
+
+<details>
+<summary>La réponse</summary>
+
+```text
+1
+```
+
+`split(",", "")` rend une liste qui contient une chaîne vide, pas une liste
+vide. Une variable CSV laissée vide produit donc un élément, vide.
+
+</details>
+
+Deux fonctions retirent les doublons : `toset` et `distinct`. Tapez les deux
+sur la même liste et comparez le type de résultat :
+
+```text
+> toset(split(",", "lyon,nantes,lyon"))
+toset([
+  "lyon",
+  "nantes",
+])
+> distinct(split(",", "lyon,nantes,lyon"))
+tolist([
+  "lyon",
+  "nantes",
+])
+```
+
+`toset` rend un set, une collection sans ordre ni doublon. `distinct` rend une
+liste, dans l'ordre de première apparition. Écrivez maintenant l'expression qui
+rend les villes de `"nantes,lyon,nantes"` sans doublon et dans l'ordre
+alphabétique, sous forme de liste. La fonction qui trie s'appelle `sort`.
+
+<details>
+<summary>L'expression et la réponse</summary>
+
+```text
+> sort(distinct(split(",", "nantes,lyon,nantes")))
+tolist([
+  "lyon",
+  "nantes",
+])
+```
+
+</details>
+
+## 🎯 Exercice 2 : position, clé absente, fusion et arrondi
+
+Restez dans la console. Une liste se lit par position avec `[i]` ou avec
+`element()`. Sur une liste de trois éléments, prévoyez ce que rendent ces deux
+expressions avec la position 4 :
+
+```text
+> ["a", "b", "c"][4]
+> element(["a", "b", "c"], 4)
+```
+
+<details>
+<summary>Les réponses</summary>
+
+```text
+> ["a", "b", "c"][4]
+╷
+│ Error: Invalid index
+│
+│   on <console-input> line 1:
+│   (source code not available)
+│
+│ The given key does not identify an element in this collection value.
+╵
+> element(["a", "b", "c"], 4)
+"b"
+```
+
+`[4]` refuse une position qui n'existe pas. `element()` reboucle : il prend le
+reste de la division, `4 % 3 = 1`, soit le deuxième élément.
+
+</details>
+
+Même question pour une clé absente d'une map. `lookup` lit une clé :
+
+```text
+> lookup({ lyon = 2, nantes = 3 }, "lille")
+╷
+│ Error: Invalid function argument
+│
+│   on <console-input> line 1:
+│   (source code not available)
+│
+│ Invalid value for "inputMap" parameter: the given object has no attribute
+│ "lille".
+╵
+```
+
+Sans troisième argument, une clé absente est une erreur, et une erreur arrête
+le plan. Ajoutez un troisième argument pour que `lille` donne `1`.
+
+<details>
+<summary>L'expression</summary>
+
+```text
+> lookup({ lyon = 2, nantes = 3 }, "lille", 1)
+1
+```
+
+Le troisième argument est la valeur de repli.
+
+</details>
+
+`merge` fusionne des maps. Quand deux maps ont la même clé, laquelle gagne ?
+Prévoyez la valeur de `env`, puis inversez l'ordre des deux maps :
+
+```text
+> merge({ env = "dev", equipe = "web" }, { env = "prod" })
+```
+
+<details>
+<summary>Les deux résultats</summary>
+
+```text
+> merge({ env = "dev", equipe = "web" }, { env = "prod" })
+{
+  "env" = "prod"
+  "equipe" = "web"
+}
+> merge({ env = "prod" }, { env = "dev", equipe = "web" })
+{
+  "env" = "dev"
+  "equipe" = "web"
+}
+```
+
+La dernière map gagne. Pour qu'une valeur l'emporte toujours, on la met en
+dernier.
+
+</details>
+
+Dernier point : l'arrondi. 2500 Mio font combien de Gio ? Tapez la division,
+puis prévoyez ce que rendent `floor` et `ceil` :
+
+```text
+> 2500 / 1024
+2.44140625
+> floor(2500 / 1024)
+> ceil(2500 / 1024)
+```
+
+<details>
+<summary>Les réponses</summary>
+
+```text
+> floor(2500 / 1024)
+2
+> ceil(2500 / 1024)
+3
+```
+
+`floor` arrondit vers le bas, `ceil` vers le haut. Pour réserver assez de
+mémoire, c'est `ceil`.
+
+</details>
+
+Quittez la console avec `exit`.
+
+## 📄 Exercice 3 : un for_each alimenté par un CSV, et un template
+
+Créez une fiche par ville, à partir d'une variable CSV qui contient un
+doublon :
+
+```bash
+mkdir -p ~/essai-fiches && cd ~/essai-fiches
+cat > main.tf <<'EOF'
+variable "villes_csv" {
+  type    = string
+  default = "nantes,lyon,nantes"
+}
+
+resource "local_file" "fiche" {
+  for_each = split(",", var.villes_csv)
+
+  filename = "${path.module}/fiche-${each.value}.txt"
+  content  = "ville = ${each.value}\n"
+}
+EOF
+terraform init -input=false
+terraform plan -input=false
 ```
 
 ```text
-jq-1.7
+Error: Invalid for_each argument
+
+  on main.tf line 7, in resource "local_file" "fiche":
+   7:   for_each = split(",", var.villes_csv)
+    ├────────────────
+    │ var.villes_csv is a string
+
+The given "for_each" argument value is unsuitable: the "for_each" argument
+must be a map, or set of strings, and you have provided a value of type list
+of string.
 ```
 
-Les sorties ont été relevées le 1er décembre 2026 avec Terraform 1.17.2 et
-jq 1.7.
-
-## 🌐 Exercice 1 : dériver un plan d'adressage d'un seul préfixe
-
-Déclarez un réseau `/16` et trois zones. `cidrsubnet` découpe un sous-réseau
-par zone, `cidrhost` donne l'adresse de la passerelle, `cidrnetmask` le masque :
+`for_each` refuse une liste : elle peut contenir des doublons, et deux
+instances auraient la même clé. Corrigez la valeur de `for_each` avec une
+fonction de l'exercice 1. Appliquez, puis listez les instances :
 
 ```bash
-mkdir -p ~/essai-reseau && cd ~/essai-reseau
+terraform apply -auto-approve -input=false
+terraform state list
+```
+
+<details>
+<summary>La valeur et la sortie</summary>
+
+La valeur est `toset(split(",", var.villes_csv))`.
+
+```text
+Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
+local_file.fiche["lyon"]
+local_file.fiche["nantes"]
+```
+
+Deux fiches, pas trois, et chacune est adressée par sa ville et non par un
+numéro. Retirer une ville ne décale pas les autres.
+
+</details>
+
+Le contenu de chaque fiche va maintenant venir d'un template. Créez le fichier
+`accueil.tftpl`. Ses deux dernières lignes sont du shell, qui doit arriver
+intact dans la fiche :
+
+```text
+Bienvenue a ${ville}
+export PROMPT="${PS1}"
+echo "connecte depuis $(hostname) en tant que $USER"
+```
+
+`templatefile(<chemin>, <map des variables>)` lit un template et remplace
+chaque `${nom}` par la variable de ce nom. Dans `main.tf`, remplacez la valeur
+de `content` par un appel à `templatefile`, qui lit
+`"${path.module}/accueil.tftpl"` et passe `ville` avec la valeur
+`each.value`. Lancez le plan :
+
+```bash
+terraform plan -input=false
+```
+
+```text
+Error: Invalid function argument
+
+  on main.tf line 10, in resource "local_file" "fiche":
+  10:   content  = templatefile("${path.module}/accueil.tftpl", { ville = each.value })
+    ├────────────────
+    │ while calling templatefile(path, vars)
+
+Invalid value for "vars" parameter: vars map does not contain key "PS1",
+referenced at ./accueil.tftpl:2,18-21.
+```
+
+Terraform lit `${PS1}` comme une variable du template, et vous ne l'avez pas
+passée. Pour écrire `${` tel quel, on double le `$` : `$${`. Corrigez la ligne
+2 du template. Avant d'appliquer, prévoyez : que deviennent `$(hostname)` et
+`$USER`, que vous n'avez pas touchés ?
+
+```bash
+terraform apply -auto-approve -input=false
+cat fiche-lyon.txt
+```
+
+<details>
+<summary>La correction et la fiche</summary>
+
+La ligne 2 devient `export PROMPT="$${PS1}"`.
+
+```text
+Bienvenue a lyon
+export PROMPT="${PS1}"
+echo "connecte depuis $(hostname) en tant que $USER"
+```
+
+Seul `${` est une séquence spéciale. `$(hostname)` et `$USER` ne sont pas
+suivis d'une accolade : ils passent tels quels.
+
+</details>
+
+Beaucoup d'exemples conseillent de doubler tous les `$`. Essayez sur la ligne
+3 : écrivez `$$(hostname)` et `$$USER`, appliquez et relisez la fiche.
+
+<details>
+<summary>La fiche</summary>
+
+```text
+echo "connecte depuis $$(hostname) en tant que $$USER"
+```
+
+Les `$` doublés restent doublés dans la fiche, et le script est cassé : `$$`
+est le numéro du processus en shell. Remettez la ligne 3 comme au départ et
+appliquez à nouveau.
+
+</details>
+
+## 🧩 Exercice 4 : une fonction du provider intégré
+
+Un provider peut fournir ses propres fonctions. Elles s'appellent
+`provider::<nom local>::<fonction>`. Terraform embarque un provider nommé
+`terraform`, qui sait par exemple écrire une valeur sous forme d'expression
+HCL avec `encode_expr`. Essayez-la :
+
+```bash
+mkdir -p ~/essai-integre && cd ~/essai-integre
 cat > main.tf <<'EOF'
-variable "reseau" {
-  type    = string
-  default = "10.40.0.0/16"
-}
-
 locals {
-  zones = ["front", "back", "admin"]
-
-  sous_reseaux = {
-    for i, z in local.zones : z => cidrsubnet(var.reseau, 8, i)
+  reglages = {
+    region = "eu-west-3"
+    taille = 2
   }
 }
 
-output "plan_adressage" {
-  value = {
-    for z, plage in local.sous_reseaux : z => {
-      plage      = plage
-      passerelle = cidrhost(plage, 1)
-      masque     = cidrnetmask(plage)
+output "expression" {
+  value = provider::terraform::encode_expr(local.reglages)
+}
+EOF
+terraform init -input=false
+terraform plan -input=false
+```
+
+```text
+Error: Unknown provider function
+
+  on main.tf line 9, in output "expression":
+   9:   value = provider::terraform::encode_expr(local.reglages)
+    ├────────────────
+    │ local.reglages is object with 2 attributes
+
+There is no function named "provider::terraform::encode_expr". Ensure that
+provider name "terraform" is declared in this module's required_providers
+block, and that this provider offers a function named "encode_expr".
+```
+
+Même intégré, le provider doit être déclaré sous un nom local. Créez
+`versions.tf` avec un bloc `terraform` qui déclare, dans `required_providers`,
+le nom local `terraform` avec la source `terraform.io/builtin/terraform`. Le
+bloc a la même forme que pour `hashicorp/local`, sans version. Relancez le plan,
+puis appliquez et lisez l'output :
+
+```bash
+terraform plan -input=false
+terraform apply -auto-approve -input=false
+terraform output -raw expression
+```
+
+<details>
+<summary>Le fichier et la sortie</summary>
+
+```hcl
+terraform {
+  required_providers {
+    terraform = {
+      source = "terraform.io/builtin/terraform"
     }
   }
 }
-EOF
-terraform init -input=false | grep successfully
-terraform apply -auto-approve | sed -n '/^Outputs:/,$p'
 ```
 
 ```text
-Terraform has been successfully initialized!
-Outputs:
-
-plan_adressage = {
-  "admin" = {
-    "masque" = "255.255.255.0"
-    "passerelle" = "10.40.2.1"
-    "plage" = "10.40.2.0/24"
-  }
-  "back" = {
-    "masque" = "255.255.255.0"
-    "passerelle" = "10.40.1.1"
-    "plage" = "10.40.1.0/24"
-  }
-  "front" = {
-    "masque" = "255.255.255.0"
-    "passerelle" = "10.40.0.1"
-    "plage" = "10.40.0.0/24"
-  }
+{
+  region = "eu-west-3"
+  taille = 2
 }
 ```
 
-Le `8` ajoute 8 bits au préfixe : un `/16` donne des `/24`. Le numéro de la
-zone dans la liste choisit le sous-réseau. Changez le réseau de départ :
+Le plan passe sans nouvel `init` : ce provider fait partie du binaire
+Terraform, il n'y a rien à télécharger. Le même provider fournit aussi
+`encode_tfvars` et `decode_tfvars`, pour le format des fichiers `.tfvars`.
 
-```bash
-terraform apply -auto-approve -var reseau=172.18.0.0/20 > /dev/null; terraform output -json plan_adressage | jq -c 'map_values(.plage)'
-```
+</details>
 
-```text
-{"admin":"172.18.0.32/28","back":"172.18.0.16/28","front":"172.18.0.0/28"}
-```
-
-Tout suit : un `/20` plus 8 bits donne des `/28`. Une seule valeur à changer,
-au lieu de trois plages et trois passerelles écrites à la main. Attention, le
-numéro vient de la position dans la liste : insérer une zone au milieu décale
-les plages des zones suivantes.
-
-## ⏰ Exercice 2 : une fonction qui change à chaque plan
+## ⏰ Exercice 5 : une fonction qui change à chaque plan
 
 `timestamp()` rend l'heure du moment. Mettez-la dans une ressource :
 
@@ -121,106 +439,68 @@ resource "terraform_data" "livraison" {
   input = "deploye le ${timestamp()}"
 }
 EOF
-terraform init -input=false | grep successfully
-terraform apply -auto-approve | tail -1
-terraform plan -detailed-exitcode | grep -E "^  # |input|^Plan:"; echo "code : ${PIPESTATUS[0]}"
+terraform init -input=false
+terraform apply -auto-approve
 ```
 
-```text
-Terraform has been successfully initialized!
-Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
-  # terraform_data.livraison will be updated in-place
-      ~ input  = "deploye le 2026-12-01T16:38:05Z" -> (known after apply)
-Plan: 0 to add, 1 to change, 0 to destroy.
-code : 2
-```
-
-Juste après l'apply, le plan propose déjà une modification. `timestamp()` a
-une nouvelle valeur à chaque exécution, donc le plan n'est jamais vide. En CI,
-le code 2 permanent cache les vrais changements. `${PIPESTATUS[0]}` lit le code
-de `terraform` et non celui de `grep`. Si la valeur ne doit être posée qu'à la
-création, demandez à Terraform d'ignorer ses changements :
+Juste après l'apply, prévoyez le code que rendra `-detailed-exitcode` : 0 si
+rien ne reste à faire, 2 sinon.
 
 ```bash
-cat > main.tf <<'EOF'
-resource "terraform_data" "livraison" {
-  input = "deploye le ${timestamp()}"
+terraform plan -detailed-exitcode
+echo $?
+```
 
+<details>
+<summary>La réponse</summary>
+
+Les lignes à lire :
+
+```text
+  # terraform_data.livraison will be updated in-place
+      ~ input  = "deploye le 2027-01-01T13:20:14Z" -> (known after apply)
+Plan: 0 to add, 1 to change, 0 to destroy.
+2
+```
+
+`timestamp()` a une nouvelle valeur à chaque exécution, donc le plan n'est
+jamais vide. En CI, un code 2 permanent cache les vrais changements. Votre date
+sera différente.
+
+</details>
+
+Si la valeur ne doit être posée qu'à la création, on demande à Terraform
+d'ignorer ses changements. Ajoutez à la ressource un bloc `lifecycle` qui
+contient `ignore_changes = [input]`, puis relancez le même plan et lisez le
+code.
+
+<details>
+<summary>Le bloc et la sortie</summary>
+
+```hcl
   lifecycle {
     ignore_changes = [input]
   }
-}
-EOF
-terraform plan -detailed-exitcode > /dev/null; echo "code : $?"
 ```
 
 ```text
-code : 0
+No changes. Your infrastructure matches the configuration.
+0
 ```
 
-La date de la première création reste dans le state, et le plan redevient
-vide. Votre date sera différente.
+La date de la première création reste dans le state, et le plan redevient vide.
 
-## 💥 Exercice 3 : une fonction qui échoue à l'apply
-
-Convertissez en nombre la sortie d'une ressource. Cette sortie n'existe
-qu'après la création :
-
-```bash
-mkdir -p ~/essai-tardif && cd ~/essai-tardif
-cat > main.tf <<'EOF'
-resource "terraform_data" "ticket" {
-  input = "TCK-42"
-}
-
-output "numero" {
-  value = tonumber(terraform_data.ticket.output)
-}
-EOF
-terraform init -input=false | grep successfully
-terraform plan -detailed-exitcode | grep -E "^  # |numero|^Plan:"; echo "code : ${PIPESTATUS[0]}"
-```
-
-```text
-Terraform has been successfully initialized!
-  # terraform_data.ticket will be created
-Plan: 1 to add, 0 to change, 0 to destroy.
-  + numero = (known after apply)
-code : 2
-```
-
-Le plan réussit : il propose une création, sans erreur. `TCK-42` ne peut
-pourtant pas devenir un nombre. Au plan, `terraform_data.ticket.output` est
-inconnu, donc `tonumber` n'est pas encore évalué. Appliquez :
-
-```bash
-terraform apply -auto-approve 2>&1 | grep -E "Creating|Creation complete|Error|Invalid value"
-terraform state list
-```
-
-```text
-terraform_data.ticket: Creating...
-terraform_data.ticket: Creation complete after 0s [id=ba7dc857-d19e-3ccf-f943-e76170eaa618]
-Error: Invalid function argument
-Invalid value for "v" parameter: cannot convert "TCK-42" to number; given
-terraform_data.ticket
-```
-
-La ressource est créée, puis l'output échoue. L'apply s'arrête en erreur, mais
-le state garde la ressource : sur une vraie infrastructure, vous auriez un
-déploiement à moitié fait. Une `precondition` ou une `validation` sur une
-valeur connue au plan arrête ce genre d'erreur avant toute création. Votre
-identifiant sera différent.
+</details>
 
 ## 🧹 Nettoyage
 
-Tout ce que ces exercices ont créé se trouve dans les trois répertoires
-d'essai. Supprimez-les. La dernière commande compte les répertoires d'essai qui
-restent :
+Tout ce que ces exercices ont créé se trouve dans les quatre répertoires
+d'essai. Supprimez-les, puis comptez les répertoires d'essai qui restent :
 
 ```bash
 cd ~
-rm -rf ~/essai-reseau ~/essai-horodatage ~/essai-tardif; ls -d ~/essai-* 2>/dev/null | wc -l
+rm -rf ~/essai-console ~/essai-fiches ~/essai-integre ~/essai-horodatage
+ls -d ~/essai-* 2>/dev/null | wc -l
 ```
 
 ```text
@@ -250,8 +530,8 @@ dsoxlab check write-code-functions
 
 À vous, seul cette fois : transformer un CSV en fichiers adressés par
 environnement, lire une table avec une valeur de repli, fusionner des tags,
-arrondir une taille, et produire un fichier où certaines séquences restent
-littérales.
+arrondir une taille, rendre un template où certaines séquences restent
+littérales, et appeler une fonction du provider intégré.
 
 ```bash
 dsoxlab run write-code-functions
