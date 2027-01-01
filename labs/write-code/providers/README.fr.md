@@ -1,16 +1,16 @@
 # D'où vient un provider, et quelle configuration sert une ressource
 
 La leçon explique l'adresse source, la différence entre nom local et alias, et
-le passage d'une configuration à un module. Ce cours vous fait constater ce que
-Terraform fait de chacun. Vous verrez l'adresse qu'il complète quand la source
-manque, la configuration qu'il choisit quand le nom local ne correspond pas au
-type de ressource, et l'erreur qu'il rend quand un module attend une
-configuration qu'on ne lui passe pas.
+le passage d'une configuration à un module. Ce cours vous fait écrire chacun de
+ces éléments et lire ce que Terraform en fait. Vous verrez l'adresse qu'il
+complète quand la source manque, la configuration qu'il choisit quand le nom
+local ne correspond pas au type, l'erreur qu'il rend pour deux configurations
+sans alias, et celle qu'il rend quand un module attend une configuration qu'on
+ne lui passe pas.
 
-Vous travaillez dans des répertoires d'essai de votre dossier personnel, avec
-le provider `hashicorp/local` et des fichiers `memo.txt`, `original.txt` et
-`double.txt`. Le challenge porte sur un autre provider et d'autres ressources,
-que vous traiterez seul, à la fin.
+Vous travaillez dans trois répertoires d'essai de votre dossier personnel, avec
+le provider `hashicorp/local` et des fichiers texte. Le challenge porte sur un
+autre provider et d'autres ressources, que vous traiterez seul, à la fin.
 
 Page associée : [Les providers en Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/providers-terraform/)
 
@@ -32,9 +32,6 @@ jq --version
 ```text
 jq-1.7
 ```
-
-Les sorties ont été relevées le 1er décembre 2026 avec Terraform 1.17.2, le
-provider `hashicorp/local` 2.9.1 et jq 1.7.
 
 ## 📍 Exercice 1 : l'adresse que Terraform complète
 
@@ -65,38 +62,32 @@ Error: Failed to query available provider packages
 Could not retrieve the list of available versions for provider
 hashicorp/fichier: provider registry registry.terraform.io does not have a
 provider named registry.terraform.io/hashicorp/fichier
-
-All modules should specify their required_providers so that external
-consumers will get the correct providers when using a module. To see which
-modules are currently depending on hashicorp/fichier, run the following
-command:
-    terraform providers
 ```
 
 Sans `source`, Terraform fabrique l'adresse à partir du nom local : il ajoute
 le registre public `registry.terraform.io` et l'espace de noms `hashicorp`.
 `hashicorp/fichier` n'existe pas, donc l'`init` échoue. Ce complément ne marche
-que par chance, quand le nom local tombe sur un provider HashiCorp. Écrivez la
-source :
+que par chance, quand le nom local tombe sur un provider HashiCorp.
+
+Ouvrez `main.tf` et ajoutez, au-dessus de `version`, la ligne `source` qui
+désigne le provider `local` publié par HashiCorp. Une source s'écrit
+`<espace de noms>/<type>`. Avant de relancer, prévoyez l'adresse complète que
+Terraform affichera :
 
 ```bash
-cat > main.tf <<'EOF'
-terraform {
-  required_providers {
-    fichier = {
-      source  = "hashicorp/local"
-      version = "~> 2.5"
-    }
-  }
-}
-EOF
-terraform init -input=false | grep -E "Finding|Installed|successfully"
+terraform init -input=false
 terraform version -json | jq .provider_selections
 ```
+
+<details>
+<summary>La ligne et la sortie</summary>
+
+La ligne est `source  = "hashicorp/local"`. Les lignes à lire :
 
 ```text
 - Finding hashicorp/local versions matching "~> 2.5"...
 - Installed hashicorp/local v2.9.1 (signed by HashiCorp)
+
 Terraform has been successfully initialized!
 {
   "registry.terraform.io/hashicorp/local": "2.9.1"
@@ -105,7 +96,9 @@ Terraform has been successfully initialized!
 
 `provider_selections` donne l'adresse complète, registre compris, et la version
 retenue. C'est la réponse à la question « quel provider ce projet utilise-t-il
-vraiment ? ».
+vraiment ? ». Votre numéro de version peut être plus récent.
+
+</details>
 
 ## 🏷️ Exercice 2 : un nom local qui ne correspond pas au type
 
@@ -120,64 +113,201 @@ resource "local_file" "memo" {
   content  = "relire le plan\n"
 }
 EOF
-terraform plan -out=essai.tfplan | grep -E "Warning|^Plan:|implicitly|resource name"
+terraform plan -out=essai.tfplan
+```
+
+Le plan passe, avec un avertissement :
+
+```text
+Warning: Duplicate required provider
+```
+
+Le plan JSON dit quelle configuration sert chaque ressource, dans le champ
+`provider_config_key` :
+
+```bash
 terraform show -json essai.tfplan | jq -c '.configuration.root_module.resources[] | {adresse: .address, config: .provider_config_key}'
 ```
 
 ```text
-Plan: 1 to add, 0 to change, 0 to destroy.
-Warning: Duplicate required provider
-Provider "registry.terraform.io/hashicorp/local" was implicitly required via
-Either the local name in required_providers must match the resource name, or
 {"adresse":"local_file.memo","config":"local"}
 ```
 
-Le plan passe, avec un avertissement. Terraform rattache la ressource par son
-préfixe : il crée un provider implicite de nom local `local`, et ignore votre
-`fichier`. Le JSON le confirme avec `"config":"local"`. Rattachez la ressource
-explicitement :
+Terraform rattache la ressource par son préfixe. Il crée un provider implicite
+de nom local `local`, et ignore votre `fichier`. Pour choisir la configuration
+d'une ressource, on lui ajoute le meta-argument `provider`, qui prend un nom
+local sans guillemets. Ajoutez-le en première ligne du bloc `memo`, refaites le
+plan et relisez le JSON. Qu'attendez-vous dans `config` ?
 
-```bash
-cat > main.tf <<'EOF'
-terraform {
-  required_providers {
-    fichier = {
-      source  = "hashicorp/local"
-      version = "~> 2.5"
-    }
-  }
-}
+<details>
+<summary>La ligne et la sortie</summary>
 
-resource "local_file" "memo" {
-  provider = fichier
-
-  filename = "${path.module}/memo.txt"
-  content  = "relire le plan\n"
-}
-EOF
-terraform plan -out=essai.tfplan | grep -E "Warning|^Plan:"
-terraform show -json essai.tfplan | jq -c '.configuration.root_module.resources[] | {adresse: .address, config: .provider_config_key}'
-terraform apply essai.tfplan | tail -1
-cat memo.txt
-```
+La ligne est `provider = fichier`.
 
 ```text
 Plan: 1 to add, 0 to change, 0 to destroy.
 {"adresse":"local_file.memo","config":"fichier"}
-Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
-relire le plan
 ```
 
 L'avertissement a disparu et la ressource pointe sur `fichier`. Avec un nom
 local différent du type, il faut ce `provider =` sur chaque ressource. C'est
 pourquoi on garde en général le nom local égal au type.
 
-## 📦 Exercice 3 : passer une configuration à un module
+</details>
 
-Écrivez un module `archive` qui écrit deux fichiers. Le second doit passer par
-une configuration supplémentaire, que le module déclare attendre avec
-`configuration_aliases`. La racine définit une configuration aliasée
-`secours`, mais ne la passe pas encore au module :
+Appliquez le plan :
+
+```bash
+terraform apply essai.tfplan
+cat memo.txt
+```
+
+```text
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+relire le plan
+```
+
+## 🔀 Exercice 3 : deux configurations du même provider
+
+Un même provider peut servir deux fois, par exemple sur deux régions d'un
+cloud. Chaque configuration est un bloc `provider`. Déclarez-en deux pour
+`local`, et deux fichiers, un journal et sa copie :
+
+```bash
+mkdir -p ~/essai-alias && cd ~/essai-alias
+cat > main.tf <<'EOF'
+terraform {
+  required_providers {
+    local = {
+      source  = "hashicorp/local"
+      version = "~> 2.5"
+    }
+  }
+}
+
+provider "local" {}
+
+provider "local" {}
+
+resource "local_file" "journal" {
+  filename = "${path.module}/journal.txt"
+  content  = "entree du jour\n"
+}
+
+resource "local_file" "copie" {
+  filename = "${path.module}/copie.txt"
+  content  = "entree du jour\n"
+}
+EOF
+terraform init -input=false
+```
+
+Terraform refuse avant d'installer quoi que ce soit. Il affiche la même erreur
+deux fois :
+
+```text
+Error: Duplicate provider configuration
+
+  on main.tf line 12:
+  12: provider "local" {}
+
+A default (non-aliased) provider configuration for "local" was already given
+at main.tf:10,1-17. If multiple configurations are required, set the "alias"
+argument for alternative configurations.
+```
+
+Un provider n'a qu'une configuration par défaut. Toute autre doit porter un
+nom, l'argument `alias`. Dans le second bloc `provider`, ajoutez un alias nommé
+`sauvegarde`, puis relancez l'`init` et lisez les configurations que le plan
+déclare :
+
+```bash
+terraform init -input=false
+terraform plan -out=essai.tfplan
+terraform show -json essai.tfplan | jq '.configuration.provider_config'
+```
+
+<details>
+<summary>Le bloc et la sortie</summary>
+
+```hcl
+provider "local" {
+  alias = "sauvegarde"
+}
+```
+
+```text
+{
+  "local": {
+    "name": "local",
+    "full_name": "registry.terraform.io/hashicorp/local",
+    "version_constraint": "~> 2.5"
+  },
+  "local.sauvegarde": {
+    "name": "local",
+    "full_name": "registry.terraform.io/hashicorp/local",
+    "alias": "sauvegarde",
+    "version_constraint": "~> 2.5"
+  }
+}
+```
+
+Deux configurations du même provider : la clé de la seconde est
+`<nom local>.<alias>`, et elle porte son `alias`.
+
+</details>
+
+Quelle configuration sert la copie, à votre avis ? Vérifiez :
+
+```bash
+terraform show -json essai.tfplan | jq -c '.configuration.root_module.resources[] | {adresse: .address, config: .provider_config_key}'
+```
+
+```text
+{"adresse":"local_file.copie","config":"local"}
+{"adresse":"local_file.journal","config":"local"}
+```
+
+Déclarer un alias ne suffit pas : une ressource reste sur la configuration par
+défaut tant qu'elle ne désigne pas l'autre. Rattachez `local_file.copie` à la
+configuration `sauvegarde` avec le meta-argument de l'exercice 2. Cette fois,
+la valeur est la clé que vous venez de lire. Refaites le plan et relisez les
+clés, puis appliquez et vérifiez que rien ne reste à faire :
+
+```bash
+terraform plan -out=essai.tfplan
+terraform show -json essai.tfplan | jq -c '.configuration.root_module.resources[] | {adresse: .address, config: .provider_config_key}'
+terraform apply essai.tfplan
+terraform plan -detailed-exitcode
+echo $?
+```
+
+<details>
+<summary>La ligne et la sortie</summary>
+
+La ligne est `provider = local.sauvegarde`. Les lignes à lire :
+
+```text
+{"adresse":"local_file.copie","config":"local.sauvegarde"}
+{"adresse":"local_file.journal","config":"local"}
+Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
+No changes. Your infrastructure matches the configuration.
+0
+```
+
+Le journal reste sur la configuration par défaut, la copie passe par
+`sauvegarde`. Le code 0 de `-detailed-exitcode` dit qu'il n'y a plus rien à
+faire.
+
+</details>
+
+## 📦 Exercice 4 : passer une configuration à un module
+
+Un module hérite seul de la configuration par défaut, mais pas d'une
+configuration aliasée. Écrivez un module `archive` qui écrit deux fichiers. Le
+second doit passer par une configuration supplémentaire, que le module déclare
+attendre avec `configuration_aliases`. La racine définit une configuration
+aliasée `secours`, mais ne la passe pas encore au module :
 
 ```bash
 mkdir -p ~/essai-modules/modules/archive && cd ~/essai-modules
@@ -227,11 +357,6 @@ terraform init -input=false
 ```
 
 ```text
-Initializing the backend...
-
-Initializing modules...
-- archive in modules/archive
-
 Error: Missing required provider configuration
 
   on main.tf line 16:
@@ -246,78 +371,65 @@ in the "providers" meta-argument in the module block to choose which provider
 configuration the module should use for that purpose.
 ```
 
-Le module hérite seul de la configuration par défaut, mais pas d'une
-configuration aliasée. Terraform refuse dès l'`init`, et le message nomme
-l'entrée manquante. Passez les deux configurations avec `providers` :
+Le message nomme l'entrée qui manque. Dans le bloc `module`, sous `source`,
+ajoutez ce bloc et complétez la valeur de la seconde ligne avec la clé de la
+configuration aliasée de la racine :
 
-```bash
-cat > main.tf <<'EOF'
-terraform {
-  required_providers {
-    local = {
-      source  = "hashicorp/local"
-      version = "~> 2.5"
-    }
-  }
-}
-
-provider "local" {}
-
-provider "local" {
-  alias = "secours"
-}
-
-module "archive" {
-  source = "./modules/archive"
-
+```hcl
   providers = {
     local       = local
-    local.copie = local.secours
+    local.copie = ___
   }
-}
-EOF
-terraform init -input=false | grep -E "archive in|successfully"
-terraform plan -out=essai.tfplan | grep -E "^  # |^Plan:"
 ```
 
-```text
-- archive in modules/archive
-Terraform has been successfully initialized!
-  # module.archive.local_file.double will be created
-  # module.archive.local_file.original will be created
-Plan: 2 to add, 0 to change, 0 to destroy.
-```
-
-Le nom `copie` n'existe que dans le module. La racine décide quelle
-configuration se cache derrière. Le plan JSON montre le résultat :
+À gauche, le nom attendu par le module. À droite, la configuration de la
+racine qui le remplit. Relancez l'`init`, puis le plan :
 
 ```bash
+terraform init -input=false
+terraform plan -out=essai.tfplan
 terraform show -json essai.tfplan | jq -c '.configuration.root_module.module_calls.archive.module.resources[] | {adresse: .address, config: .provider_config_key}'
-terraform apply essai.tfplan | tail -1
-ls *.txt
 ```
+
+<details>
+<summary>La valeur et la sortie</summary>
+
+La ligne est `local.copie = local.secours`.
 
 ```text
 {"adresse":"local_file.double","config":"local.secours"}
 {"adresse":"local_file.original","config":"local"}
+```
+
+`double` utilise `local.secours`, la configuration de la racine. Le nom `copie`
+n'existe que dans le module : pour diriger `double` ailleurs, on modifie
+`providers` dans la racine, sans toucher au module.
+
+</details>
+
+Appliquez, puis listez les fichiers créés :
+
+```bash
+terraform apply essai.tfplan
+ls *.txt
+```
+
+```text
 Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
 double.txt
 original.txt
 ```
 
-`double` utilise `local.secours`, la configuration de la racine, et non un nom
-propre au module. Pour la diriger ailleurs, on modifie `providers` dans la
-racine, sans toucher au module.
-
 ## 🧹 Nettoyage
 
-Tout ce que ces exercices ont créé se trouve dans les deux répertoires d'essai :
-les fichiers, le state et les providers téléchargés. Supprimez-les. La dernière
-commande compte les répertoires d'essai qui restent :
+Tout ce que ces exercices ont créé se trouve dans les trois répertoires
+d'essai : les fichiers, le state et les providers téléchargés. Supprimez-les,
+puis comptez les répertoires d'essai qui restent :
 
 ```bash
 cd ~
-rm -rf ~/essai-providers ~/essai-modules; ls -d ~/essai-* 2>/dev/null | wc -l
+rm -rf ~/essai-providers ~/essai-alias ~/essai-modules
+ls -d ~/essai-* 2>/dev/null | wc -l
 ```
 
 ```text
