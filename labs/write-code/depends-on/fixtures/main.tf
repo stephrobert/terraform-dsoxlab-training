@@ -8,8 +8,7 @@ resource "local_file" "manifeste" {
     livraison = random_pet.nom.id
   })
 
-  # ??? Ce depends_on est REDONDANT : le content ci-dessus référence déjà
-  #     random_pet.nom.id, ce qui ordonne les deux ressources. Supprimez-le.
+  # Ce depends_on est-il utile ? Le content ci-dessus cite-t-il déjà l'amont ?
   depends_on = [random_pet.nom]
 }
 
@@ -22,13 +21,8 @@ resource "terraform_data" "socle" {
 }
 
 resource "terraform_data" "publication" {
-  # ??? Deux corrections ici.
-  #  1. La commande écrit le chemin du manifeste EN DUR. Remplacez-le par une
-  #     référence à local_file.manifeste.filename : la dépendance devient alors
-  #     implicite, comme la doc le recommande dès qu'une donnée de l'amont sert.
-  #  2. Rien ne relie cette ressource au socle, alors qu'elle a besoin de .pret.
-  #     terraform_data.socle n'expose aucune donnée : ajoutez un depends_on
-  #     explicite vers lui, la seule dépendance qu'aucune référence ne peut dire.
+  # Cette ressource échoue à l'apply. Lisez l'erreur : de quoi la commande
+  # a-t-elle besoin, qui le produit, et Terraform le sait-il ?
   provisioner "local-exec" {
     command = "test -f ${var.racine}/.pret && cp ${var.racine}/manifeste.json ${var.racine}/publie.json"
   }

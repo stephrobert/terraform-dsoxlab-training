@@ -4,42 +4,29 @@
 
 ### Point de départ
 
-`challenge/work` orchestre une petite livraison : un manifeste JSON, un service
-qui prépare un répertoire, une copie, une lecture. `terraform.tf` et
-`variables.tf` sont **complets, à ne pas modifier**. Le reste mélange
-volontairement les deux erreurs opposées : un `depends_on` **de trop**, et une
-dépendance **cachée** qui manque.
+`challenge/work` orchestre une petite livraison : un manifeste JSON, un socle
+qui prépare un répertoire, une publication qui copie le manifeste, et une
+lecture du fichier publié. `terraform.tf` et `variables.tf` sont **complets, à
+ne pas modifier**. Le reste mélange les deux erreurs opposées : un `depends_on`
+**de trop**, et des dépendances **cachées** qui manquent.
 
-Trois fichiers sont à corriger :
+Trois fichiers sont à corriger : `main.tf`, `data.tf` et `outputs.tf`. Les
+`???` marquent les valeurs à écrire.
 
-- `main.tf` : un `depends_on` redondant sur `local_file.manifeste`, et un
-  `terraform_data.publication` à relier au socle (chemin en dur, aucun lien).
-- `data.tf` : le `depends_on` de la data source, troué par `???`.
-- `outputs.tf` : deux valeurs trouées par `???`.
-
-Lancez `terraform init` puis `terraform apply` : vous verrez d'abord des erreurs
-de syntaxe sur les `???`, puis, une fois ceux-ci remplis, l'échec du provisioner
-`Error running command '... exit status 1'` tant que `publication` n'est pas
-reliée au socle.
+Lancez `terraform init` puis `terraform apply`. Vous verrez d'abord des erreurs
+de syntaxe sur les `???`. Une fois ceux-ci remplis, lisez les erreurs qui
+restent : elles disent quel bloc s'exécute trop tôt.
 
 ### ✅ Objectif
 
-1. **Retirer le `depends_on` redondant.** `local_file.manifeste` référence déjà
-   `random_pet.nom.id` dans son `content` : l'ordre est garanti sans lui.
-
-2. **Rendre une dépendance implicite.** La commande de `terraform_data.publication`
-   écrit le chemin du manifeste **en dur**. Remplacez-le par une référence à
-   `local_file.manifeste.filename`.
-
-3. **Poser le seul `depends_on` légitime.** `terraform_data.publication` a besoin
-   du marqueur `.pret` posé par `terraform_data.socle`, qui n'expose aucune
-   donnée. Aucune référence ne peut exprimer ce lien : ajoutez
-   `depends_on = [terraform_data.socle]`, et rien d'autre.
-
-4. **Câbler la data source et les outputs.** `data.local_file.publie` lit un
-   chemin littéral : posez son `depends_on` vers `terraform_data.publication`.
-   `nom_livraison` vaut l'`id` du `random_pet`, `taille_publie` la longueur du
-   contenu lu.
+1. Aucun bloc ne garde un `depends_on` qui double une référence qu'il porte
+   déjà.
+2. Chaque fois qu'une commande a besoin d'une donnée d'une autre ressource, elle
+   la lit par une référence, pas par un nom écrit en dur.
+3. Chaque ordre qu'aucune référence ne peut exprimer est déclaré, et seulement
+   celui-là.
+4. L'output `nom_livraison` vaut le nom tiré au sort pour la livraison, et
+   `taille_publie` la longueur du contenu publié, tel que la data source le lit.
 
 Après votre `apply`, `terraform plan` ne doit plus rien proposer.
 

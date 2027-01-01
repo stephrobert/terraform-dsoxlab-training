@@ -4,44 +4,29 @@
 
 ### Starting point
 
-`challenge/work` orchestrates a small delivery: a JSON manifest, a service
-preparing a directory, a copy, a read. `terraform.tf` and `variables.tf` are
-**complete, not to be modified**. The rest deliberately mixes the two opposite
-mistakes: a `depends_on` **too many**, and a **hidden** dependency that is
-missing.
+`challenge/work` orchestrates a small delivery: a JSON manifest, a foundation
+that prepares a directory, a publication that copies the manifest, and a read
+of the published file. `terraform.tf` and `variables.tf` are **complete, not to
+be modified**. The rest mixes the two opposite mistakes: a `depends_on` **too
+many**, and **hidden** dependencies that are missing.
 
-Three files need fixing:
+Three files need fixing: `main.tf`, `data.tf` and `outputs.tf`. The `???`
+mark the values to write.
 
-- `main.tf`: a redundant `depends_on` on `local_file.manifeste`, and a
-  `terraform_data.publication` to wire to the platform (hard-coded path, no link
-  at all).
-- `data.tf`: the data source's `depends_on`, holed with `???`.
-- `outputs.tf`: two values holed with `???`.
-
-Run `terraform init` then `terraform apply`: you will first see syntax errors on
-the `???`, then, once those are filled, the provisioner failure
-`Error running command '... exit status 1'` while `publication` is not wired to
-the platform.
+Run `terraform init` then `terraform apply`. You will first see syntax errors on
+the `???`. Once those are filled, read the errors that remain: they tell which
+block runs too early.
 
 ### ✅ Objective
 
-1. **Remove the redundant `depends_on`.** `local_file.manifeste` already
-   references `random_pet.nom.id` in its `content`: the order is guaranteed
-   without it.
-
-2. **Make a dependency implicit.** `terraform_data.publication`'s command
-   hard-codes the manifest's path. Replace it with a reference to
-   `local_file.manifeste.filename`.
-
-3. **Add the only legitimate `depends_on`.** `terraform_data.publication` needs
-   the `.pret` marker placed by `terraform_data.socle`, which exposes no data. No
-   reference can express that link: add `depends_on = [terraform_data.socle]`,
-   and nothing else.
-
-4. **Wire the data source and the outputs.** `data.local_file.publie` reads a
-   literal path: add its `depends_on` towards `terraform_data.publication`.
-   `nom_livraison` is the `random_pet`'s `id`, `taille_publie` the length of the
-   content read.
+1. No block keeps a `depends_on` that duplicates a reference it already
+   carries.
+2. Whenever a command needs data from another resource, it reads it through a
+   reference, not through a hard-coded name.
+3. Every order that no reference can express is declared, and only that one.
+4. The `nom_livraison` output is the name drawn at random for the delivery, and
+   `taille_publie` the length of the published content, as the data source reads
+   it.
 
 After your `apply`, `terraform plan` must propose nothing.
 
