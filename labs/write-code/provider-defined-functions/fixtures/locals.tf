@@ -9,7 +9,7 @@ locals {
   config = ???
 
   # ??? n2 : re-encoder config en syntaxe tfvars APRES y avoir ajoute
-  #          environment = "prod" (indice : merge(local.config, { ... })).
+  #          environment = "prod".
   aval = ???
 
   # ??? n3 : produire la representation en syntaxe d'EXPRESSION Terraform de la

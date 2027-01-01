@@ -1,12 +1,11 @@
 output "ref_hote" {
-  # ??? : l'id de la ressource random_pet nommee "hote". Une ressource geree se
-  # reference SANS prefixe (aucun mot-cle "resource" dans une expression).
+  # ??? : l'id de la ressource random_pet nommee "hote".
   value = ???
 }
 
 output "egalite_stricte" {
-  # ??? : var.seuil (un nombre) est-il egal a la CHAINE "3" ? L'operateur ==
-  # ne convertit PAS les types : anticipez le resultat.
+  # ??? : var.seuil (un nombre) est-il egal a la CHAINE "3" ? Ecrivez la
+  # comparaison, et anticipez son resultat.
   value = ???
 }
 

@@ -1,16 +1,17 @@
 # Where a provider comes from, and which configuration serves a resource
 
 The lesson explains the source address, the difference between local name and
-alias, and how a configuration is passed to a module. This course makes you see
-what Terraform does with each of them. You will see the address it fills in
-when the source is missing, the configuration it picks when the local name does
-not match the resource type, and the error it returns when a module expects a
-configuration that is not passed to it.
+alias, and how a configuration is passed to a module. This course makes you
+write each of them and read what Terraform does with it. You will see the
+address it fills in when the source is missing, the configuration it picks when
+the local name does not match the type, the error it returns for two
+configurations without an alias, and the one it returns when a module expects a
+configuration it is not given.
 
-You work in scratch directories in your home directory, with the
-`hashicorp/local` provider and the files `memo.txt`, `original.txt` and
-`double.txt`. The challenge is about another provider and other resources,
-which you will handle on your own at the end.
+The examples keep French names, the same as the French course. You work in
+three scratch directories in your home directory, with the `hashicorp/local`
+provider and text files. The challenge is about another provider and other
+resources, which you will handle on your own, at the end.
 
 Related lesson: [Providers in Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/providers-terraform/) (in French)
 
@@ -33,12 +34,9 @@ jq --version
 jq-1.7
 ```
 
-The outputs were captured on 1 December 2026 with Terraform 1.17.2, the
-`hashicorp/local` provider 2.9.1 and jq 1.7.
-
 ## 📍 Exercise 1: the address Terraform fills in
 
-Declare a provider under the local name `fichier`, without a `source`:
+Declare a provider under the local name `fichier`, without `source`:
 
 ```bash
 mkdir -p ~/essai-providers && cd ~/essai-providers
@@ -65,38 +63,32 @@ Error: Failed to query available provider packages
 Could not retrieve the list of available versions for provider
 hashicorp/fichier: provider registry registry.terraform.io does not have a
 provider named registry.terraform.io/hashicorp/fichier
-
-All modules should specify their required_providers so that external
-consumers will get the correct providers when using a module. To see which
-modules are currently depending on hashicorp/fichier, run the following
-command:
-    terraform providers
 ```
 
-Without a `source`, Terraform builds the address from the local name: it adds
+Without `source`, Terraform builds the address from the local name: it adds
 the public registry `registry.terraform.io` and the `hashicorp` namespace.
 `hashicorp/fichier` does not exist, so `init` fails. This fill-in only works by
-luck, when the local name happens to match a HashiCorp provider. Write the
-source:
+luck, when the local name happens to match a HashiCorp provider.
+
+Open `main.tf` and add, above `version`, the `source` line that designates the
+`local` provider published by HashiCorp. A source is written
+`<namespace>/<type>`. Before running again, predict the full address Terraform
+will show:
 
 ```bash
-cat > main.tf <<'EOF'
-terraform {
-  required_providers {
-    fichier = {
-      source  = "hashicorp/local"
-      version = "~> 2.5"
-    }
-  }
-}
-EOF
-terraform init -input=false | grep -E "Finding|Installed|successfully"
+terraform init -input=false
 terraform version -json | jq .provider_selections
 ```
+
+<details>
+<summary>The line and the output</summary>
+
+The line is `source  = "hashicorp/local"`. The lines to read:
 
 ```text
 - Finding hashicorp/local versions matching "~> 2.5"...
 - Installed hashicorp/local v2.9.1 (signed by HashiCorp)
+
 Terraform has been successfully initialized!
 {
   "registry.terraform.io/hashicorp/local": "2.9.1"
@@ -105,7 +97,9 @@ Terraform has been successfully initialized!
 
 `provider_selections` gives the full address, registry included, and the
 selected version. It answers the question "which provider does this project
-really use?".
+really use?". Your version number may be newer.
+
+</details>
 
 ## 🏷️ Exercise 2: a local name that does not match the type
 
@@ -120,64 +114,200 @@ resource "local_file" "memo" {
   content  = "relire le plan\n"
 }
 EOF
-terraform plan -out=essai.tfplan | grep -E "Warning|^Plan:|implicitly|resource name"
+terraform plan -out=essai.tfplan
+```
+
+The plan goes through, with a warning:
+
+```text
+Warning: Duplicate required provider
+```
+
+The plan JSON tells which configuration serves each resource, in the
+`provider_config_key` field:
+
+```bash
 terraform show -json essai.tfplan | jq -c '.configuration.root_module.resources[] | {adresse: .address, config: .provider_config_key}'
 ```
 
 ```text
-Plan: 1 to add, 0 to change, 0 to destroy.
-Warning: Duplicate required provider
-Provider "registry.terraform.io/hashicorp/local" was implicitly required via
-Either the local name in required_providers must match the resource name, or
 {"adresse":"local_file.memo","config":"local"}
 ```
 
-The plan goes through, with a warning. Terraform attaches the resource by its
-prefix: it creates an implicit provider with the local name `local`, and
-ignores your `fichier`. The JSON confirms it with `"config":"local"`. Attach
-the resource explicitly:
+Terraform attaches the resource by its prefix. It creates an implicit provider
+with the local name `local`, and ignores your `fichier`. To choose a resource's
+configuration, you add the `provider` meta-argument, which takes a local name
+without quotes. Add it as the first line of the `memo` block, run the plan again
+and read the JSON again. What do you expect in `config`?
+
+<details>
+<summary>The line and the output</summary>
+
+The line is `provider = fichier`.
+
+```text
+Plan: 1 to add, 0 to change, 0 to destroy.
+{"adresse":"local_file.memo","config":"fichier"}
+```
+
+The warning is gone and the resource points to `fichier`. With a local name
+different from the type, every resource needs this `provider =`. That is why
+the local name usually stays equal to the type.
+
+</details>
+
+Apply the plan:
 
 ```bash
+terraform apply essai.tfplan
+cat memo.txt
+```
+
+```text
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+relire le plan
+```
+
+## 🔀 Exercise 3: two configurations of the same provider
+
+The same provider can serve twice, for example on two regions of a cloud.
+Each configuration is a `provider` block. Declare two for `local`, and two
+files, a log and its copy:
+
+```bash
+mkdir -p ~/essai-alias && cd ~/essai-alias
 cat > main.tf <<'EOF'
 terraform {
   required_providers {
-    fichier = {
+    local = {
       source  = "hashicorp/local"
       version = "~> 2.5"
     }
   }
 }
 
-resource "local_file" "memo" {
-  provider = fichier
+provider "local" {}
 
-  filename = "${path.module}/memo.txt"
-  content  = "relire le plan\n"
+provider "local" {}
+
+resource "local_file" "journal" {
+  filename = "${path.module}/journal.txt"
+  content  = "entree du jour\n"
+}
+
+resource "local_file" "copie" {
+  filename = "${path.module}/copie.txt"
+  content  = "entree du jour\n"
 }
 EOF
-terraform plan -out=essai.tfplan | grep -E "Warning|^Plan:"
-terraform show -json essai.tfplan | jq -c '.configuration.root_module.resources[] | {adresse: .address, config: .provider_config_key}'
-terraform apply essai.tfplan | tail -1
-cat memo.txt
+terraform init -input=false
+```
+
+Terraform refuses before installing anything. It shows the same error twice:
+
+```text
+Error: Duplicate provider configuration
+
+  on main.tf line 12:
+  12: provider "local" {}
+
+A default (non-aliased) provider configuration for "local" was already given
+at main.tf:10,1-17. If multiple configurations are required, set the "alias"
+argument for alternative configurations.
+```
+
+A provider has only one default configuration. Any other one must carry a name,
+the `alias` argument. In the second `provider` block, add an alias named
+`sauvegarde`, then run `init` again and read the configurations the plan
+declares:
+
+```bash
+terraform init -input=false
+terraform plan -out=essai.tfplan
+terraform show -json essai.tfplan | jq '.configuration.provider_config'
+```
+
+<details>
+<summary>The block and the output</summary>
+
+```hcl
+provider "local" {
+  alias = "sauvegarde"
+}
 ```
 
 ```text
-Plan: 1 to add, 0 to change, 0 to destroy.
-{"adresse":"local_file.memo","config":"fichier"}
-Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
-relire le plan
+{
+  "local": {
+    "name": "local",
+    "full_name": "registry.terraform.io/hashicorp/local",
+    "version_constraint": "~> 2.5"
+  },
+  "local.sauvegarde": {
+    "name": "local",
+    "full_name": "registry.terraform.io/hashicorp/local",
+    "alias": "sauvegarde",
+    "version_constraint": "~> 2.5"
+  }
+}
 ```
 
-The warning is gone and the resource points to `fichier`. With a local name
-that differs from the type, every resource needs this `provider =`. That is why
-the local name is usually kept equal to the type.
+Two configurations of the same provider: the second one's key is
+`<local name>.<alias>`, and it carries its `alias`.
 
-## 📦 Exercise 3: pass a configuration to a module
+</details>
 
-Write an `archive` module that writes two files. The second one must go through
-an extra configuration, which the module declares it expects with
-`configuration_aliases`. The root defines an aliased configuration `secours`,
-but does not pass it to the module yet:
+Which configuration serves the copy, in your view? Check:
+
+```bash
+terraform show -json essai.tfplan | jq -c '.configuration.root_module.resources[] | {adresse: .address, config: .provider_config_key}'
+```
+
+```text
+{"adresse":"local_file.copie","config":"local"}
+{"adresse":"local_file.journal","config":"local"}
+```
+
+Declaring an alias is not enough: a resource stays on the default
+configuration until it designates the other one. Attach `local_file.copie` to
+the `sauvegarde` configuration with the meta-argument from exercise 2. This
+time, the value is the key you just read. Run the plan again and read the keys
+again, then apply and check that nothing is left to do:
+
+```bash
+terraform plan -out=essai.tfplan
+terraform show -json essai.tfplan | jq -c '.configuration.root_module.resources[] | {adresse: .address, config: .provider_config_key}'
+terraform apply essai.tfplan
+terraform plan -detailed-exitcode
+echo $?
+```
+
+<details>
+<summary>The line and the output</summary>
+
+The line is `provider = local.sauvegarde`. The lines to read:
+
+```text
+{"adresse":"local_file.copie","config":"local.sauvegarde"}
+{"adresse":"local_file.journal","config":"local"}
+Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
+No changes. Your infrastructure matches the configuration.
+0
+```
+
+The log stays on the default configuration, the copy goes through
+`sauvegarde`. The 0 code from `-detailed-exitcode` says there is nothing left
+to do.
+
+</details>
+
+## 📦 Exercise 4: pass a configuration to a module
+
+A module inherits the default configuration on its own, but not an aliased
+configuration. Write an `archive` module that writes two files. The second one
+must go through an additional configuration, which the module declares it
+expects with `configuration_aliases`. The root defines an aliased configuration
+`secours`, but does not pass it to the module yet:
 
 ```bash
 mkdir -p ~/essai-modules/modules/archive && cd ~/essai-modules
@@ -227,11 +357,6 @@ terraform init -input=false
 ```
 
 ```text
-Initializing the backend...
-
-Initializing modules...
-- archive in modules/archive
-
 Error: Missing required provider configuration
 
   on main.tf line 16:
@@ -246,78 +371,65 @@ in the "providers" meta-argument in the module block to choose which provider
 configuration the module should use for that purpose.
 ```
 
-The module inherits the default configuration on its own, but not an aliased
-one. Terraform refuses as early as `init`, and the message names the missing
-entry. Pass both configurations with `providers`:
+The message names the missing entry. In the `module` block, under `source`,
+add this block and fill in the second line's value with the key of the root's
+aliased configuration:
 
-```bash
-cat > main.tf <<'EOF'
-terraform {
-  required_providers {
-    local = {
-      source  = "hashicorp/local"
-      version = "~> 2.5"
-    }
-  }
-}
-
-provider "local" {}
-
-provider "local" {
-  alias = "secours"
-}
-
-module "archive" {
-  source = "./modules/archive"
-
+```hcl
   providers = {
     local       = local
-    local.copie = local.secours
+    local.copie = ___
   }
-}
-EOF
-terraform init -input=false | grep -E "archive in|successfully"
-terraform plan -out=essai.tfplan | grep -E "^  # |^Plan:"
 ```
 
-```text
-- archive in modules/archive
-Terraform has been successfully initialized!
-  # module.archive.local_file.double will be created
-  # module.archive.local_file.original will be created
-Plan: 2 to add, 0 to change, 0 to destroy.
-```
-
-The name `copie` only exists inside the module. The root decides which
-configuration stands behind it. The plan JSON shows the result:
+On the left, the name the module expects. On the right, the root configuration
+that fills it. Run `init` again, then the plan:
 
 ```bash
+terraform init -input=false
+terraform plan -out=essai.tfplan
 terraform show -json essai.tfplan | jq -c '.configuration.root_module.module_calls.archive.module.resources[] | {adresse: .address, config: .provider_config_key}'
-terraform apply essai.tfplan | tail -1
-ls *.txt
 ```
+
+<details>
+<summary>The value and the output</summary>
+
+The line is `local.copie = local.secours`.
 
 ```text
 {"adresse":"local_file.double","config":"local.secours"}
 {"adresse":"local_file.original","config":"local"}
+```
+
+`double` uses `local.secours`, the root's configuration. The name `copie` only
+exists inside the module: to send `double` elsewhere, you change `providers` in
+the root, without touching the module.
+
+</details>
+
+Apply, then list the files created:
+
+```bash
+terraform apply essai.tfplan
+ls *.txt
+```
+
+```text
 Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
 double.txt
 original.txt
 ```
 
-`double` uses `local.secours`, the root's configuration, and not a name of the
-module's own. To send it elsewhere, you change `providers` in the root, without
-touching the module.
+## 🧹 Cleanup
 
-## 🧹 Clean up
-
-Everything these exercises created lives in the two scratch directories: the
-files, the state and the downloaded providers. Remove them. The last command
-counts the scratch directories left:
+Everything these exercises created is in the three scratch directories: the
+files, the state and the downloaded providers. Delete them, then count the
+scratch directories left:
 
 ```bash
 cd ~
-rm -rf ~/essai-providers ~/essai-modules; ls -d ~/essai-* 2>/dev/null | wc -l
+rm -rf ~/essai-providers ~/essai-alias ~/essai-modules
+ls -d ~/essai-* 2>/dev/null | wc -l
 ```
 
 ```text
@@ -325,7 +437,7 @@ rm -rf ~/essai-providers ~/essai-modules; ls -d ~/essai-* 2>/dev/null | wc -l
 ```
 
 Then leave the lab session and reset the lab. `dsoxlab reset` copies the
-challenge starting files back into `challenge/work`. It asks you to confirm:
+challenge's starting files back into `challenge/work`. It asks you to confirm:
 answer `y`.
 
 ```bash

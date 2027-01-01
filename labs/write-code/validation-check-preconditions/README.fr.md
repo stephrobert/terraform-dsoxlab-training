@@ -1,17 +1,16 @@
-# Le piège de count = 0, des messages qui citent la valeur, un check qui ne lit rien
+# Le piège de count = 0, self après la création, un check qui ne bloque jamais
 
 La leçon présente les quatre niveaux de validation : `validation`,
-`precondition`, `postcondition` et bloc `check`. Elle signale qu'une
-`precondition` n'est jamais évaluée sur une ressource à zéro instance, sans le
-faire constater. Ce cours vous fait vivre ce piège et sa correction, écrire
-plusieurs règles sur une même variable avec des messages qui citent la valeur
-refusée, et voir ce que fait un bloc `check` quand son data source ne peut rien
-lire.
+`precondition`, `postcondition` et bloc `check`. Ce cours vous les fait écrire
+un par un et vous fait constater ce que chacun arrête, ou n'arrête pas : une
+`precondition` muette quand il n'y a aucune instance, une validation qui lit une
+autre variable, un `terraform validate` qui ne juge aucune valeur, une
+`postcondition` qui lit `self`, la `precondition` d'un output, et un bloc
+`check` qui rend un plan « jamais à jour ».
 
-Vous travaillez dans un répertoire d'essai de votre dossier personnel, avec des
-variables `replicas`, `zone` et `port` et des ressources `terraform_data`. Le
-challenge porte sur d'autres variables et fait coexister les quatre niveaux :
-vous l'écrirez seul, à la fin.
+Vous travaillez dans deux répertoires d'essai de votre dossier personnel, avec
+des réplicas, une zone, un port et un tirage au sort. Le challenge porte sur
+d'autres variables et d'autres ressources : vous l'écrirez seul, à la fin.
 
 Page associée : [Les conditions personnalisées](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/custom-conditions/)
 
@@ -24,23 +23,15 @@ dsoxlab run write-code-validation-check-preconditions
 ```
 
 Vous êtes maintenant dans `challenge/work`, le répertoire du challenge. N'y
-touchez pas pendant le cours. Ce cours utilise `jq` pour lire du JSON :
-
-```bash
-jq --version
-```
-
-```text
-jq-1.7
-```
-
-Les sorties ont été relevées le 1er décembre 2026 avec Terraform 1.17.2, le
-provider `hashicorp/local` 2.9.1 et jq 1.7.
+touchez pas pendant le cours. Les exemples utilisent `terraform_data` et les
+providers `random` et `local`, qui ne créent que des valeurs et des fichiers
+sur votre disque.
 
 ## 🕳️ Exercice 1 : une precondition muette à zéro instance
 
-Une ressource en `count` porte une `precondition` : la zone doit être
-renseignée.
+Une `precondition` se vérifie pour chaque instance d'une ressource. Cet
+exercice montre ce qu'il se passe quand il n'y en a aucune. Créez le
+répertoire d'essai et son fichier :
 
 ```bash
 mkdir -p ~/essai-garde && cd ~/essai-garde
@@ -67,75 +58,165 @@ resource "terraform_data" "replica" {
   }
 }
 EOF
-terraform init -input=false | grep successfully
-terraform plan -input=false 2>&1 | grep -E "^Error|renseignée"
+terraform init -input=false
 ```
+
+La dernière ligne utile de l'`init` :
 
 ```text
 Terraform has been successfully initialized!
-Error: Resource precondition failed
-La zone doit être renseignée.
 ```
 
-Avec un réplica, la zone vide est refusée. Passez à zéro réplica, la zone
-toujours vide :
+Avec un réplica et une zone vide, le plan est refusé :
 
 ```bash
-terraform plan -input=false -var replicas=0 2>&1 | grep -E "^(Error|No changes)"
+terraform plan -input=false
+```
+
+```text
+Planning failed. Terraform encountered an error while generating this plan.
+
+│ Error: Resource precondition failed
+│
+│   on main.tf line 17, in resource "terraform_data" "replica":
+│   17:       condition     = var.zone != ""
+│     ├────────────────
+│     │ var.zone is ""
+│
+│ La zone doit être renseignée.
+```
+
+Demandez zéro réplica, la zone toujours vide :
+
+```bash
+terraform plan -input=false -var replicas=0
 ```
 
 ```text
 No changes. Your infrastructure matches the configuration.
 ```
 
-Le plan passe. La `precondition` est évaluée pour chaque instance, et il n'y en
-a aucune : la règle n'est plus vérifiée du tout. Quand une règle porte sur une
-entrée et doit tenir quel que soit le nombre d'instances, sa place est dans la
-`validation` de la variable. Réécrivez `main.tf` :
+Le plan passe : sans instance, la règle n'est vérifiée nulle part. Une règle
+qui porte sur une entrée, et qui doit tenir quel que soit le nombre
+d'instances, va dans la `validation` de la variable.
+
+Ouvrez `main.tf` dans votre éditeur. Supprimez le bloc `lifecycle` de la
+ressource, et placez ses deux lignes `condition` et `error_message` dans un
+bloc `validation` de la variable `zone`, sous `default`. Relancez le même plan :
 
 ```bash
-cat > main.tf <<'EOF'
-variable "replicas" {
-  type    = number
-  default = 1
-}
+terraform plan -input=false -var replicas=0
+```
 
-variable "zone" {
-  type    = string
-  default = ""
+```text
+│ Error: Invalid value for variable
+│
+│   on main.tf line 6:
+│    6: variable "zone" {
+│     ├────────────────
+│     │ var.zone is ""
+│
+│ La zone doit être renseignée.
+│
+│ This was checked by the validation rule at main.tf:10,3-13.
+```
 
+À zéro réplica, la zone vide est maintenant refusée. Le numéro de ligne dépend
+de votre fichier. Vérifiez qu'une zone renseignée passe :
+
+```bash
+terraform plan -input=false -var replicas=0 -var zone=eu
+```
+
+```text
+No changes. Your infrastructure matches the configuration.
+```
+
+## 🔗 Exercice 2 : une validation qui lit une autre variable
+
+Une validation peut comparer sa variable à une autre : c'est une validation
+croisée. Le nombre de réplicas ne doit pas dépasser un maximum, lui-même
+réglable.
+
+Créez un fichier `limites.tf` qui déclare une variable `replicas_max`, de type
+`number`, valeur par défaut `3`. Puis ajoutez à la variable `replicas` de
+`main.tf` ce bloc, et complétez la condition :
+
+```hcl
   validation {
-    condition     = var.zone != ""
-    error_message = "La zone doit être renseignée."
+    condition     = ___
+    error_message = "${var.replicas} réplicas demandés, le maximum est ${var.replicas_max}."
   }
-}
+```
 
-resource "terraform_data" "replica" {
-  count = var.replicas
-  input = "replica-${count.index}"
-}
-EOF
-terraform plan -input=false -var replicas=0 2>&1 | grep -E "^(Error|No changes)|renseignée"
-terraform plan -input=false -var replicas=0 -var zone=eu 2>&1 | grep -E "^(Error|No changes)"
+Avant de lancer la commande, prévoyez : `-var replicas=5` est-il refusé ? Et si
+vous ajoutez `-var replicas_max=8` ?
+
+```bash
+terraform plan -input=false -var zone=eu -var replicas=5
+```
+
+<details>
+<summary>La condition et la sortie</summary>
+
+La condition est `var.replicas <= var.replicas_max`.
+
+```text
+│ Error: Invalid value for variable
+│
+│   on main.tf line 1:
+│    1: variable "replicas" {
+│     ├────────────────
+│     │ var.replicas is 5
+│     │ var.replicas_max is 3
+│
+│ 5 réplicas demandés, le maximum est 3.
+```
+
+Terraform affiche les deux valeurs que la condition a lues. Avec
+`-var replicas_max=8` en plus, le plan passe et annonce
+`Plan: 5 to add, 0 to change, 0 to destroy.`
+
+</details>
+
+Passez maintenant la valeur par défaut de `replicas` à `5` dans `main.tf`. La
+règle est violée sans aucun `-var`. Avant de lancer `terraform validate -json`,
+prévoyez : que vaut `valid` ?
+
+```bash
+terraform validate -json
 ```
 
 ```text
-Error: Invalid value for variable
-La zone doit être renseignée.
-No changes. Your infrastructure matches the configuration.
+{
+  "format_version": "1.0",
+  "valid": true,
+  "error_count": 0,
+  "warning_count": 0,
+  "diagnostics": []
+}
 ```
 
-À zéro réplica, la zone vide est maintenant refusée. Avec une zone, le plan
-passe.
-
-## 💬 Exercice 2 : plusieurs règles, un message par règle
-
-Une variable peut porter plusieurs blocs `validation`. Chaque bloc a son
-message, et ce message peut citer la valeur refusée. Ajoutez une variable
-`port` avec deux règles, et une ressource qui l'utilise :
+`validate` contrôle la syntaxe et les types. Il ne juge aucune valeur, pas même
+une valeur par défaut écrite dans le fichier. Le plan, lui, refuse :
 
 ```bash
-cat > port.tf <<'EOF'
+terraform plan -input=false -var zone=eu
+```
+
+```text
+│ 5 réplicas demandés, le maximum est 3.
+```
+
+Un `validate` vert ne dit donc rien des règles de vos variables. Remettez la
+valeur par défaut de `replicas` à `1`.
+
+## 💬 Exercice 3 : deux règles, un message par règle
+
+Une variable peut porter plusieurs blocs `validation`, chacun avec son message.
+Créez `port.tf` avec une variable `port` et sa première règle :
+
+```hcl
 variable "port" {
   type    = number
   default = 8080
@@ -144,53 +225,196 @@ variable "port" {
     condition     = var.port >= 1024
     error_message = "Le port ${var.port} est privilégié : choisissez 1024 ou plus."
   }
+}
+```
 
-  validation {
-    condition     = floor(var.port) == var.port
-    error_message = "Le port doit être un entier, pas ${var.port}."
+Ajoutez vous-même un second bloc `validation` : le port doit être un entier,
+avec le message `Le port doit être un entier, pas ${var.port}.` La fonction
+`floor()` arrondit un nombre à l'entier inférieur.
+
+Prévoyez combien d'erreurs affiche chacun de ces trois plans : port `80`, port
+`80.5`, port `8080.5`.
+
+```bash
+terraform plan -input=false -var zone=eu -var port=80.5
+```
+
+<details>
+<summary>La règle et les sorties</summary>
+
+La condition est `floor(var.port) == var.port`. Pour `80.5`, les deux règles
+sont violées :
+
+```text
+│ Error: Invalid value for variable
+│ Le port 80.5 est privilégié : choisissez 1024 ou plus.
+│ This was checked by the validation rule at port.tf:5,3-13.
+
+│ Error: Invalid value for variable
+│ Le port doit être un entier, pas 80.5.
+│ This was checked by the validation rule at port.tf:10,3-13.
+```
+
+Le port `80` n'affiche que la première erreur, et `8080.5` que la seconde.
+Terraform évalue toutes les règles et affiche une erreur par règle violée. Une
+seule condition qui testerait tout n'aurait qu'un message, sans dire ce qui
+cloche.
+
+</details>
+
+## 🎲 Exercice 4 : une postcondition lit self
+
+Une `postcondition` se vérifie après la création, sur l'objet créé, que
+Terraform nomme `self`. Elle sert pour une valeur qu'on ne connaît qu'une fois
+la ressource créée : ici le résultat d'un tirage au sort. Avec une graine
+(`seed`), le tirage donne toujours le même nombre.
+
+```bash
+mkdir -p ~/essai-tirage && cd ~/essai-tirage
+cat > main.tf <<'EOF'
+terraform {
+  required_providers {
+    random = {
+      source  = "hashicorp/random"
+      version = "3.9.1"
+    }
   }
 }
 
-resource "terraform_data" "service" {
-  input = var.port
+resource "random_integer" "tirage" {
+  min  = 1
+  max  = 100
+  seed = "lundi"
+
+  lifecycle {
+    postcondition {
+      condition     = self.result % 2 == 0
+      error_message = "Le tirage ${self.result} est impair."
+    }
+  }
 }
 EOF
-terraform plan -input=false -var zone=eu -var port=80 2>&1 | grep -E "^Error|Le port"
+terraform init -input=false
+terraform apply -auto-approve -input=false
+```
+
+La fin de l'apply :
+
+```text
+random_integer.tirage: Creating...
+random_integer.tirage: Creation complete after 0s [id=37]
+
+│ Error: Resource postcondition failed
+│
+│   on main.tf line 17, in resource "random_integer" "tirage":
+│   17:       condition     = self.result % 2 == 0
+│     ├────────────────
+│     │ self.result is 37
+│
+│ Le tirage 37 est impair.
+```
+
+L'apply échoue. La ressource a pourtant été créée. Est-elle dans le state ?
+
+```bash
+terraform state list
 ```
 
 ```text
-Error: Invalid value for variable
-Le port 80 est privilégié : choisissez 1024 ou plus.
+random_integer.tirage
 ```
 
-Le message dit quelle valeur a été refusée. Donnez maintenant une valeur qui
-viole les deux règles :
+Oui : une `postcondition` ne défait pas ce qui vient d'être créé. Elle arrête
+l'apply, et marque le résultat comme refusé. Dans `main.tf`, changez la graine
+en `mercredi`, puis relancez l'apply. Lisez dans la sortie ce que Terraform fait
+du tirage 37 et le nouveau tirage.
+
+```text
+  ~ seed   = "lundi" -> "mercredi" # forces replacement
+random_integer.tirage: Destroying... [id=37]
+random_integer.tirage: Creation complete after 0s [id=80]
+Apply complete! Resources: 1 added, 0 changed, 1 destroyed.
+```
+
+Changer la graine remplace la ressource, et 80 est pair. Dernier essai : dans
+`main.tf`, remplacez le mot `postcondition` par `precondition`, puis lancez
+`terraform validate`. Lisez l'erreur : elle dit dans quels blocs `self` est
+permis.
+
+```text
+│ Error: Invalid "self" reference
+│
+│   on main.tf line 17, in resource "random_integer" "tirage":
+│   17:       condition     = self.result % 2 == 0
+│
+│ The "self" object is not available in this context. This object can be used
+│ only in resource provisioner, connection, and postcondition blocks.
+```
+
+Avant la création, l'objet n'existe pas encore : une `precondition` ne peut pas
+lire `self`. Remettez `postcondition`.
+
+## 📤 Exercice 5 : la precondition d'un output
+
+Un `output` peut porter une `precondition` : elle refuse de publier une valeur
+qui ne respecte pas une règle. Créez `sorties.tf` : une variable `seuil` de type
+`number`, valeur par défaut `50`, et un output `tirage` qui publie
+`random_integer.tirage.result`. Dans l'output, ajoutez un bloc `precondition` :
+le tirage doit être supérieur ou égal au seuil, avec le message
+`Tirage ${random_integer.tirage.result} sous le seuil ${var.seuil}.`
+
+Appliquez. La sortie doit se terminer par :
+
+```text
+Outputs:
+
+tirage = 80
+```
+
+Prévoyez le résultat d'un plan avec `-var seuil=90`, puis lancez-le :
 
 ```bash
-terraform plan -input=false -var zone=eu -var port=80.5 2>&1 | grep -E "^Error|Le port"
-terraform plan -input=false -var zone=eu 2>&1 | grep -E "^(Error|Plan)"
+terraform plan -input=false -var seuil=90
+```
+
+<details>
+<summary>Le bloc et la sortie</summary>
+
+```hcl
+output "tirage" {
+  value = random_integer.tirage.result
+
+  precondition {
+    condition     = random_integer.tirage.result >= var.seuil
+    error_message = "Tirage ${random_integer.tirage.result} sous le seuil ${var.seuil}."
+  }
+}
 ```
 
 ```text
-Error: Invalid value for variable
-Le port 80.5 est privilégié : choisissez 1024 ou plus.
-Error: Invalid value for variable
-Le port doit être un entier, pas 80.5.
-Plan: 2 to add, 0 to change, 0 to destroy.
+│ Error: Module output value precondition failed
+│
+│   on sorties.tf line 10, in output "tirage":
+│   10:     condition     = random_integer.tirage.result >= var.seuil
+│     ├────────────────
+│     │ random_integer.tirage.result is 80
+│     │ var.seuil is 90
+│
+│ Tirage 80 sous le seuil 90.
 ```
 
-Terraform évalue toutes les règles et affiche une erreur par règle violée. Une
-seule règle qui testerait tout à la fois ne pourrait afficher qu'un seul
-message, sans dire ce qui cloche. Avec la valeur par défaut, 8080, le plan
-passe.
+Le plan est refusé. Le tirage, lui, n'a pas bougé : la règle porte sur ce que
+le module publie, pas sur la ressource.
 
-## 🩺 Exercice 3 : un check dont le data source échoue
+</details>
 
-Un bloc `check` vérifie qu'un rapport de sauvegarde existe et n'est pas vide.
-Son data source lit un fichier `rapport.txt` qui n'existe pas encore :
+## 🩺 Exercice 6 : un check avertit, et le plan n'est jamais à jour
 
-```bash
-cat > sante.tf <<'EOF'
+Un bloc `check` surveille sans bloquer. Celui-ci vérifie qu'un rapport de
+sauvegarde existe et n'est pas vide, en le lisant avec un data source placé dans
+le `check`. Créez `sante.tf` :
+
+```hcl
 check "rapport_present" {
   data "local_file" "rapport" {
     filename = "${path.module}/rapport.txt"
@@ -201,71 +425,91 @@ check "rapport_present" {
     error_message = "Le rapport est vide."
   }
 }
-EOF
-terraform init -input=false | grep -E "Installed|successfully"
-terraform apply -auto-approve -input=false -var zone=eu 2>&1 | sed -n '/^Warning/,$p'
 ```
 
-```text
-- Installed hashicorp/local v2.9.1 (signed by HashiCorp)
-Terraform has been successfully initialized!
-Warning: Read local file data source error
-
-  with data.local_file.rapport,
-  on sante.tf line 2, in check "rapport_present":
-   2:   data "local_file" "rapport" {
-
-The file at given path cannot be read.
-
-+Original Error: open ./rapport.txt: no such file or directory
-
-Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
-```
-
-Hors d'un `check`, un data source qui ne peut pas lire son fichier fait
-échouer le plan. Dans un `check`, son erreur devient un avertissement, et
-l'apply crée les ressources. Le message de l'`assert` n'apparaît pas : la
-condition n'a pas pu être évaluée. Le verdict reste lisible dans le state :
+Le data source vient du provider `local`. Ajoutez-le dans `required_providers`,
+écrit comme `random`, source `hashicorp/local`, version `2.9.1`. Puis relancez
+`terraform init -input=false` et appliquez, alors que `rapport.txt` n'existe
+pas :
 
 ```bash
-terraform show -json | jq -c '.checks[] | {kind: .address.kind, status}'
+terraform apply -auto-approve -input=false
 ```
 
 ```text
-{"kind":"check","status":"fail"}
-{"kind":"var","status":"pass"}
-{"kind":"var","status":"pass"}
-```
+│ Warning: Read local file data source error
+│
+│   with data.local_file.rapport,
+│   on sante.tf line 2, in check "rapport_present":
+│    2:   data "local_file" "rapport" {
+│
+│ The file at given path cannot be read.
 
-Créez le rapport, puis appliquez à nouveau :
-
-```bash
-echo "sauvegarde OK" > rapport.txt
-terraform apply -auto-approve -input=false -var zone=eu 2>&1 | grep -E "^(Warning|Apply)"
-terraform show -json | jq -c '.checks[] | {kind: .address.kind, status}'
-```
-
-```text
 Apply complete! Resources: 0 added, 0 changed, 0 destroyed.
-{"kind":"check","status":"pass"}
-{"kind":"var","status":"pass"}
-{"kind":"var","status":"pass"}
 ```
 
-L'avertissement disparaît et le `check` passe en `pass`. Un `check` peut donc
-surveiller une chose qui n'existe pas encore, ou plus, sans jamais bloquer le
-déploiement : c'est son rôle. Pour le suivre, lisez son `status` plutôt que la
-sortie de l'apply.
+Hors d'un `check`, ce data source ferait échouer le plan. Dans un `check`, son
+erreur devient un avertissement, et l'apply réussit. Le verdict des conditions
+se lit dans le state, dans le tableau `checks` de `terraform show -json` :
+
+```bash
+terraform show -json | jq -c '.checks[] | [.address.kind, .status]'
+```
+
+```text
+["check","fail"]
+["output_value","pass"]
+["resource","pass"]
+```
+
+Chaque ligne donne un niveau et son état : le `check` en échec, la
+`precondition` de l'output et la `postcondition` de la ressource en succès. La
+variable `seuil` n'a pas de `validation`, donc pas de ligne `var`.
+
+Créez le rapport avec `echo "sauvegarde OK" > rapport.txt`, appliquez, et
+relisez le tableau : le `check` passe en `pass`. Puis ouvrez `rapport.txt` dans
+votre éditeur, effacez son contenu, enregistrez et appliquez encore : cette fois l'avertissement cite le message
+de l'`assert`, et l'apply réussit quand même.
+
+```text
+│ Warning: Check block assertion failed
+│     │ data.local_file.rapport.content is ""
+│
+│ Le rapport est vide.
+
+Apply complete! Resources: 0 added, 0 changed, 0 destroyed.
+```
+
+Remettez `sauvegarde OK` dans le rapport et appliquez. Tout est en place.
+Une chaîne d'intégration demande souvent `terraform plan -detailed-exitcode`,
+qui rend 0 quand il n'y a rien à faire et 2 quand il reste des changements.
+Prévoyez le code, puis lancez le plan et lisez-le :
+
+```bash
+terraform plan -input=false -detailed-exitcode
+echo $?
+```
+
+```text
+ <= data "local_file" "rapport" {
+Plan: 0 to add, 0 to change, 0 to destroy.
+2
+```
+
+Le plan n'annonce aucun changement, et le code vaut pourtant 2. Le data source
+d'un `check` est relu à chaque plan : le plan contient toujours cette lecture.
+Pour le vérifier, renommez `sante.tf` en `sante.tf.off`, relancez les deux
+commandes : le code tombe à 0. Remettez ensuite le nom `sante.tf`.
 
 ## 🧹 Nettoyage
 
-Tout ce que ces exercices ont créé se trouve dans le répertoire d'essai.
-Supprimez-le. La dernière commande compte les répertoires d'essai qui
-restent :
+Tout ce que ces exercices ont créé se trouve dans les deux répertoires
+d'essai. Supprimez-les, puis comptez les répertoires d'essai qui restent :
 
 ```bash
 cd ~
-rm -rf ~/essai-garde; ls -d ~/essai-* 2>/dev/null | wc -l
+rm -rf ~/essai-garde ~/essai-tirage
+ls -d ~/essai-* 2>/dev/null | wc -l
 ```
 
 ```text
