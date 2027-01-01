@@ -1,5 +1,5 @@
 {
-  "genere_le": "2026-12-31 10:45:13",
+  "genere_le": "2027-01-01 14:35:25",
   "terraform": "Terraform v1.17.3",
   "dsoxlab": "dsoxlab 0.13.16",
   "labs": {
@@ -1042,10 +1042,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 7.6,
+      "duree_s": 10.6,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-07T18:03:23+01:00"
+      "horodatage": "2027-01-01T14:34:58+01:00"
     },
     "write-code-dynamic-blocks": {
       "id": "write-code-dynamic-blocks",
@@ -1066,10 +1066,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "6/6",
-      "duree_s": 5.8,
+      "duree_s": 9.0,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-07T18:03:36+01:00"
+      "horodatage": "2027-01-01T14:35:08+01:00"
     },
     "write-code-for-each": {
       "id": "write-code-for-each",
@@ -1102,10 +1102,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "12/12",
-      "duree_s": 4.5,
+      "duree_s": 7.3,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-07T18:03:55+01:00"
+      "horodatage": "2027-01-01T14:35:16+01:00"
     },
     "write-code-lifecycle": {
       "id": "write-code-lifecycle",
@@ -1150,10 +1150,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "6/6",
-      "duree_s": 5.5,
+      "duree_s": 7.9,
       "traces": [],
       "pourquoi": "",
-      "horodatage": "2026-12-07T18:04:24+01:00"
+      "horodatage": "2027-01-01T14:35:25+01:00"
     },
     "write-code-providers": {
       "id": "write-code-providers",
