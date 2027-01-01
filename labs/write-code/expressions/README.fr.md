@@ -1,15 +1,15 @@
-# Générer du texte, prévoir une conversion, lire les valeurs nommées
+# Prévoir ce que calcule une expression, omettre un argument, générer du texte
 
 La leçon présente les expressions : références, types et conversions, `null`,
-opérateurs et valeurs inconnues au plan. Ce cours vous fait pratiquer trois
-gestes qu'elle ne détaille pas : générer un fichier texte avec les directives
-`%{ for }` et `%{ if }`, prévoir quand Terraform convertit une valeur d'un type
-à l'autre, et lire les valeurs nommées `path.module`, `path.root` et
-`terraform.workspace`.
+opérateurs, directives de gabarit et valeurs nommées. Ce cours vous fait
+prévoir le résultat de chacune avant de le lire. Vous testerez les conversions,
+l'égalité et la priorité des opérateurs dans la console, vous référencerez une
+ressource, vous rendrez un argument facultatif avec `null`, puis vous
+générerez un fichier texte et lirez les chemins d'un module.
 
 Vous travaillez dans des répertoires d'essai de votre dossier personnel, avec
-une configuration `[upstream]` générée et un module `sonde`, sans aucun
-provider. Le challenge porte sur d'autres expressions, que vous écrirez seul, à
+un serveur tiré au sort, une fiche, une configuration `[upstream]` et un module
+`sonde`. Le challenge porte sur d'autres expressions, que vous écrirez seul, à
 la fin.
 
 Page associée : [Les expressions en Terraform](https://www.stephane-robert.info/docs/infra-as-code/provisionnement/terraform/ecrire-code/expressions-terraform/)
@@ -23,20 +23,277 @@ dsoxlab run write-code-expressions
 ```
 
 Vous êtes maintenant dans `challenge/work`, le répertoire du challenge. N'y
-touchez pas pendant le cours. Ce cours utilise `jq` pour lire du JSON :
+touchez pas pendant le cours.
+
+## 🧮 Exercice 1 : conversions, égalité et priorité dans la console
+
+`terraform console` évalue une expression et affiche son résultat. Elle n'a
+besoin d'aucune configuration. Ouvrez-la dans un répertoire vide :
 
 ```bash
-jq --version
+mkdir -p ~/essai-console && cd ~/essai-console
+terraform console
+```
+
+Tapez les expressions une par une. Avant chaque `Entrée`, prévoyez le
+résultat :
+
+```text
+> "5" + 1
+6
+> "cinq" + 1
+╷
+│ Error: Invalid operand
+│
+│   on <console-input> line 1:
+│   (source code not available)
+│
+│ Unsuitable value for left operand: a number is required.
+╵
+```
+
+`+` attend des nombres. Terraform convertit seul la chaîne `"5"` en nombre,
+mais `"cinq"` ne peut pas l'être. Passez à l'égalité. Que rend `5 == "5"` ?
+
+```text
+> 5 == "5"
+```
+
+<details>
+<summary>La réponse</summary>
+
+```text
+false
+```
+
+`==` ne convertit rien : un nombre et une chaîne ne sont jamais égaux, même
+quand la chaîne contient ce nombre. Pour comparer, il faut convertir soi-même :
+
+```text
+> 5 == tonumber("5")
+true
+```
+
+</details>
+
+Dernière règle : la priorité des opérateurs. Prévoyez ces trois résultats,
+puis tapez-les :
+
+```text
+> 2 + 3 * 4
+> (2 + 3) * 4
+> 10 - 4 / 2
+```
+
+<details>
+<summary>Les réponses</summary>
+
+```text
+> 2 + 3 * 4
+14
+> (2 + 3) * 4
+20
+> 10 - 4 / 2
+8
+```
+
+`*` et `/` passent avant `+` et `-`. Les parenthèses imposent un autre ordre.
+
+</details>
+
+La console donne aussi le type d'un résultat avec `type()`, une fonction qui
+n'existe que dans la console. Écrivez l'expression qui vérifie le type de
+`"5" + 1`. Nombre ou chaîne ?
+
+<details>
+<summary>L'expression et la réponse</summary>
+
+```text
+> type("5" + 1)
+number
+```
+
+Le résultat d'une opération arithmétique est toujours un nombre, même quand
+l'un des opérandes était une chaîne.
+
+</details>
+
+Quittez la console avec `exit`.
+
+## 🔗 Exercice 2 : référencer une ressource
+
+Une ressource gérée se référence par son type, son nom et l'attribut voulu.
+Déclarez un serveur tiré au sort et une fiche à son nom :
+
+```bash
+mkdir -p ~/essai-fiche && cd ~/essai-fiche
+cat > main.tf <<'EOF'
+resource "random_pet" "serveur" {
+  length = 2
+}
+
+resource "local_file" "fiche" {
+  filename = "${path.module}/fiches/${random_pet.serveur.id}.txt"
+  content  = "serveur=${random_pet.serveur.id}\n"
+}
+
+output "nom_serveur" {
+  value = data.random_pet.serveur.id
+}
+EOF
+terraform init -input=false
+terraform validate
 ```
 
 ```text
-jq-1.7
+Error: Reference to undeclared resource
+
+  on main.tf line 11, in output "nom_serveur":
+  11:   value = data.random_pet.serveur.id
+
+A data resource "random_pet" "serveur" has not been declared in the root
+module.
 ```
 
-Les sorties ont été relevées le 1er décembre 2026 avec Terraform 1.17.2 et
-jq 1.7.
+Le préfixe `data.` désigne une data source, pas une ressource gérée. Corrigez
+la valeur de l'output pour qu'elle désigne le serveur déclaré plus haut. La
+fiche vous montre déjà la forme. Validez, puis appliquez :
 
-## 📝 Exercice 1 : générer un fichier avec des directives
+```bash
+terraform validate
+terraform apply -auto-approve -input=false
+ls fiches
+```
+
+<details>
+<summary>La valeur et la sortie</summary>
+
+La valeur est `random_pet.serveur.id`. Les lignes à lire :
+
+```text
+Success! The configuration is valid.
+Outputs:
+
+nom_serveur = "wealthy-leopard"
+wealthy-leopard.txt
+```
+
+Votre nom sera différent : il est tiré au sort. Terraform accepte aussi la
+forme longue `resource.random_pet.serveur.id`, qui donne la même valeur. La
+forme courte est celle qu'on écrit en pratique.
+
+</details>
+
+## 🚫 Exercice 3 : omettre un argument avec null
+
+Une variable dont la valeur par défaut est `""` sert souvent à dire « pas de
+valeur ». Passez-la aux droits du dossier de la fiche. Créez `droits.tf` :
+
+```hcl
+variable "droits_dossier" {
+  type    = string
+  default = ""
+}
+```
+
+Dans `main.tf`, ajoutez au bloc `local_file.fiche`, juste sous la ligne
+`content`, la ligne `directory_permission = var.droits_dossier`. Puis lancez
+le plan :
+
+```bash
+terraform plan -input=false
+```
+
+```text
+Error: Invalid File Permission String Value
+
+  with local_file.fiche,
+  on main.tf line 8, in resource "local_file" "fiche":
+   8:   directory_permission = var.droits_dossier
+
+bad mode permission: string length should be 3 or 4 digits:
+```
+
+Une chaîne vide est une valeur, et ce n'est pas des droits valides. Pour que
+l'argument soit omis, comme s'il n'était pas écrit, il faut lui donner `null`.
+Une expression conditionnelle s'écrit
+`<condition> ? <valeur si vrai> : <valeur si faux>`. Remplacez la valeur de
+`directory_permission` par une condition qui donne `null` quand la variable
+vaut `""`, et la variable sinon.
+
+Ajoutez ensuite à `droits.tf` un output `droits_appliques`, qui lit l'attribut
+`directory_permission` de la fiche. Prévoyez sa valeur : que met le provider
+quand l'argument est omis ? Appliquez :
+
+```bash
+terraform apply -auto-approve -input=false
+```
+
+<details>
+<summary>La condition, l'output et la sortie</summary>
+
+```hcl
+  directory_permission = var.droits_dossier == "" ? null : var.droits_dossier
+```
+
+```hcl
+output "droits_appliques" {
+  value = local_file.fiche.directory_permission
+}
+```
+
+```text
+Apply complete! Resources: 0 added, 0 changed, 0 destroyed.
+
+Outputs:
+
+droits_appliques = "0777"
+nom_serveur = "wealthy-leopard"
+```
+
+`0777` est la valeur par défaut du provider. La fiche n'a pas changé : avec
+`null`, la configuration est la même que sans la ligne.
+
+</details>
+
+Forcez maintenant des droits. Avant de lancer le plan, prévoyez : la fiche
+sera-t-elle modifiée sur place, ou remplacée ?
+
+```bash
+terraform plan -input=false -var droits_dossier=0750
+```
+
+Dans la sortie, lisez les lignes qui commencent par `#`, la ligne
+`directory_permission` et la ligne `Plan:`.
+
+<details>
+<summary>La réponse</summary>
+
+```text
+  # local_file.fiche must be replaced
+      ~ directory_permission = "0777" -> "0750" # forces replacement
+Plan: 1 to add, 0 to change, 1 to destroy.
+```
+
+Le provider `local` ne sait pas changer les droits d'un fichier existant : il le
+recrée. Le plan le dit avec `forces replacement`.
+
+</details>
+
+Vous n'avez rien appliqué avec `0750`. La configuration par défaut est donc
+toujours en place. Vérifiez qu'il ne reste rien à faire :
+
+```bash
+terraform plan -input=false -detailed-exitcode
+echo $?
+```
+
+```text
+No changes. Your infrastructure matches the configuration.
+0
+```
+
+## 📝 Exercice 4 : générer un fichier avec des directives
 
 Un heredoc (`<<EOT` ... `EOT`) écrit un texte sur plusieurs lignes. À
 l'intérieur, `%{ for }` répète des lignes et `%{ if }` en choisit une.
@@ -69,12 +326,12 @@ mode = normal
 EOT
 }
 EOF
-terraform init -input=false | grep successfully
-terraform apply -auto-approve > /dev/null; terraform output -raw config
+terraform init -input=false
+terraform apply -auto-approve
+terraform output -raw config
 ```
 
 ```text
-Terraform has been successfully initialized!
 [upstream]
 server lyon.interne:8080
 server nantes.interne:8080
@@ -82,28 +339,24 @@ server lille.interne:8080
 mode = normal
 ```
 
-Une ligne `server` par site, et le mode choisi par la variable. Changez la
-variable :
+Une ligne `server` par site, et le mode choisi par la variable. Quelle option
+faut-il ajouter à `terraform apply` pour obtenir `mode = maintenance` ?
+Essayez, puis relisez `config`.
 
-```bash
-terraform apply -auto-approve -var maintenance=true > /dev/null; terraform output -raw config
-```
+<details>
+<summary>L'option</summary>
 
-```text
-[upstream]
-server lyon.interne:8080
-server nantes.interne:8080
-server lille.interne:8080
-mode = maintenance
-```
+`-var maintenance=true`. La dernière ligne devient `mode = maintenance`.
+
+</details>
 
 Le `~` avant l'accolade fermante retire le saut de ligne qui suit la
-directive. Retirez-le sur la ligne du `for`, pour voir son effet :
+directive. Ouvrez `main.tf`, retirez le `~` de la ligne du `for` seulement, et
+prévoyez ce qui change dans le texte. Appliquez sans option, puis relisez
+`config`.
 
-```bash
-sed -i 's/^%{ for s in var.sites ~}/%{ for s in var.sites }/' main.tf
-terraform apply -auto-approve > /dev/null; terraform output -raw config
-```
+<details>
+<summary>La sortie</summary>
 
 ```text
 [upstream]
@@ -117,78 +370,12 @@ mode = normal
 ```
 
 Sans le `~`, le saut de ligne de la directive reste dans le texte à chaque
-tour de boucle. D'où les lignes vides. Pour un fichier qu'un autre programme
-va lire, ces lignes peuvent suffire à le rendre invalide.
+tour de boucle. D'où une ligne vide avant chaque `server`. Pour un fichier
+qu'un autre programme va lire, ces lignes peuvent suffire à le rendre invalide.
 
-## 🧮 Exercice 2 : quand Terraform convertit une valeur
+</details>
 
-Terraform convertit seul une valeur quand une opération attend un autre type.
-Testez-le dans la console, qui n'a besoin d'aucune configuration :
-
-```bash
-echo '"5" + 1' | terraform console
-echo '"cinq" + 1' | terraform console
-```
-
-```text
-6
-
-Error: Invalid operand
-
-  on <console-input> line 1:
-  (source code not available)
-
-Unsuitable value for left operand: a number is required.
-
-```
-
-`+` attend des nombres. La chaîne `"5"` se convertit, `"cinq"` ne le peut pas.
-Même logique pour les collections. Une liste entre crochets qui mélange les
-types est en fait un tuple :
-
-```bash
-echo 'type(["a", 1, true])' | terraform console
-echo 'tolist(["a", 1, true])' | terraform console
-```
-
-```text
-tuple([
-    string,
-    number,
-    bool,
-])
-tolist([
-  "a",
-  "1",
-  "true",
-])
-```
-
-Un tuple accepte un type par position. Une liste n'en accepte qu'un seul pour
-tous ses éléments. Pour passer de l'un à l'autre, Terraform cherche un type
-commun : ici `string`, et `1` devient `"1"`. Sans type commun, il refuse :
-
-```bash
-echo 'tolist(["a", {nom = "b"}])' | terraform console
-```
-
-```text
-
-Error: Invalid function argument
-
-  on <console-input> line 1:
-  (source code not available)
-
-Invalid value for "v" parameter: cannot convert tuple to list of any single
-type.
-
-```
-
-C'est la même conversion qui s'applique quand vous passez un tuple à une
-variable typée `list(string)` : elle réussit ou elle échoue selon ce que
-contient le tuple.
-
-## 📍 Exercice 3 : path.module, path.root et terraform.workspace
+## 📍 Exercice 5 : path.module, path.root et terraform.workspace
 
 Créez un module `sonde` qui affiche les deux chemins vus depuis l'intérieur,
 et une racine qui affiche les siens :
@@ -219,13 +406,19 @@ output "dans_le_module" {
   value = module.sonde.chemins
 }
 EOF
-terraform init -input=false | grep -E "sonde in|successfully"
-terraform apply -auto-approve | sed -n '/^Outputs:/,$p'
+terraform init -input=false
 ```
 
+Avant d'appliquer, prévoyez les deux valeurs de `dans_le_module`. Puis :
+
+```bash
+terraform apply -auto-approve
+```
+
+<details>
+<summary>La sortie</summary>
+
 ```text
-- sonde in modules/sonde
-Terraform has been successfully initialized!
 Outputs:
 
 dans_le_module = {
@@ -241,18 +434,25 @@ racine = {
 `path.module` désigne le répertoire du module où l'expression est écrite.
 `path.root` désigne toujours la racine. Un module qui lit un fichier livré avec
 lui doit donc utiliser `path.module`, sinon il cherche le fichier dans le
-projet de l'appelant. `terraform.workspace` donne le workspace courant.
-Créez-en un autre :
+projet de l'appelant.
+
+</details>
+
+`terraform.workspace` donne le workspace courant. Créez-en un autre, appliquez
+et relisez l'output `racine` :
 
 ```bash
-terraform workspace new recette | head -1
-terraform apply -auto-approve > /dev/null; terraform output -json racine | jq -r .workspace
+terraform workspace new recette
+terraform apply -auto-approve
+terraform output racine
 terraform workspace list
 ```
 
 ```text
-Created and switched to workspace "recette"!
-recette
+{
+  "module" = "."
+  "workspace" = "recette"
+}
   default
 * recette
 ```
@@ -262,13 +462,14 @@ un nom ou une taille selon le workspace.
 
 ## 🧹 Nettoyage
 
-Tout ce que ces exercices ont créé se trouve dans les deux répertoires d'essai,
-workspaces compris. Supprimez-les. La dernière commande compte les répertoires
+Tout ce que ces exercices ont créé se trouve dans les quatre répertoires
+d'essai, workspaces compris. Supprimez-les, puis comptez les répertoires
 d'essai qui restent :
 
 ```bash
 cd ~
-rm -rf ~/essai-gabarit ~/essai-chemins; ls -d ~/essai-* 2>/dev/null | wc -l
+rm -rf ~/essai-console ~/essai-fiche ~/essai-gabarit ~/essai-chemins
+ls -d ~/essai-* 2>/dev/null | wc -l
 ```
 
 ```text
@@ -296,7 +497,7 @@ dsoxlab check write-code-expressions
 
 ## 🎯 Le challenge
 
-À vous, seul cette fois : rendre un argument optionnel sans écrire de chaîne
+À vous, seul cette fois : rendre un argument facultatif sans écrire de chaîne
 vide, référencer une ressource, prévoir le résultat d'une comparaison entre
 types, et respecter la priorité des opérateurs.
 
